@@ -254,7 +254,7 @@ export const FIGHTERS = [
       { name: 'Hyper Saber Finisher', input: 'SUPER (100%)', desc: 'Overcharged lunging slash that launches & breaks guard' },
       { name: 'Flip Kick', input: 'Air + Attack', desc: 'Overhead flip kick (block standing!)' },
       { name: 'Low Sweep', input: 'Down + Kick', desc: 'Trips opponent into knockdown' },
-      { name: 'Force Toss', input: 'Close + Grab', desc: 'Unblockable back-throw that switches sides' },
+      { name: 'Force Hold', input: 'Close + Grab', desc: 'Darth Vader Force lift, turn & pull to the opposite side' },
     ],
     moves: {
       special1: {
@@ -351,7 +351,8 @@ export const FIGHTERS = [
       throw: {
         ...COMMON_MOVES.throw,
         anim: 'throw',
-        recovery: 24,
+        range: 148,
+        recovery: 40,
       },
     },
   },
@@ -384,7 +385,7 @@ export const FIGHTERS = [
       { name: 'Super Star Surge', input: 'SUPER (100%)', desc: 'High-speed golden star projectile blast' },
       { name: 'Dash / Evade', input: 'Tap Fwd / Back x2', desc: 'Snappy forward rush & acrobatic backdash' },
       { name: 'Low Sweep', input: 'Down + Kick', desc: 'Sliding sweep into hard knockdown' },
-      { name: 'Hip Throw', input: 'Close + Grab', desc: 'Unblockable hip throw that switches sides' },
+      { name: 'Bear Hug Toss', input: 'Close + Grab', desc: 'Jumping spinning bear hug launching foes high behind you' },
     ],
     moves: {
       special1: {
@@ -491,10 +492,14 @@ export const FIGHTERS = [
         },
         canCancelInto: [],
       },
+      crouchPunch: {
+        ...COMMON_MOVES.crouchPunch,
+        hitbox: { x: 40, y: -215, w: 132, h: 74 },
+      },
       throw: {
         ...COMMON_MOVES.throw,
         anim: 'throw',
-        recovery: 24,
+        recovery: 36,
       },
     },
   },

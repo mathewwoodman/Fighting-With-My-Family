@@ -743,45 +743,96 @@ export class FightingEngine {
     attacker.vx = 0;
     attacker.setAnim(move.anim, true);
 
-    // Side-switching back-throw! Clamp attacker away from wall if needed so defender always lands behind them cleanly
-    const wallPad = 140;
+    const wallPad = 165;
     if (oldFacing === 1 && attacker.x < GAME_CONFIG.stageLeft + wallPad) {
       attacker.x = GAME_CONFIG.stageLeft + wallPad;
     } else if (oldFacing === -1 && attacker.x > GAME_CONFIG.stageRight - wallPad) {
       attacker.x = GAME_CONFIG.stageRight - wallPad;
     }
 
-    // Lock defender into a snappy overhead arc across the attacker's head (synced to throw anim frames 1..5!)
     defender.state = 'thrown';
     defender.grounded = false;
     defender.crouching = false;
     defender.isBlocking = false;
-    defender.stunTimer = move.hitstun;
-    defender.throwData = {
-      attacker,
-      dir: -oldFacing, // Launches behind attacker -> switches sides!
-      frame: 0,
-      duration: 14,
-      startX: attacker.x + oldFacing * 68,
-      startY: this.stage.floorY - 40,
-      endX: Math.max(GAME_CONFIG.stageLeft + 24, Math.min(GAME_CONFIG.stageRight - 24, attacker.x - oldFacing * 118)),
-      peakY: this.stage.floorY - 265,
-      endY: this.stage.floorY - 120,
-      launchVx: -oldFacing * (move.knockback * 0.72),
-      launchVy: -360,
-    };
-    defender.x = defender.throwData.startX;
-    defender.y = defender.throwData.startY;
+    defender.stunTimer = Math.max(move.hitstun, 42);
     defender.vx = 0;
     defender.vy = 0;
     defender.setAnim('hitAir', true);
 
-    const throwLabel = attacker.def.id === 'mat' ? 'FORCE TOSS!' : attacker.def.id === 'britt' ? 'HIP THROW!' : 'MONKEY FLIP!';
+    const clampX = (x) => Math.max(GAME_CONFIG.stageLeft + 24, Math.min(GAME_CONFIG.stageRight - 24, x));
+    let throwLabel;
+
+    if (attacker.def.id === 'mat') {
+      // Darth Vader Force Hold: zero touching — levitate in front -> turn -> Force-pull overhead to new side!
+      defender.throwData = {
+        kind: 'forceHold',
+        attacker,
+        oldFacing,
+        frame: 0,
+        liftFrames: 14,
+        duration: 30,
+        startX: clampX(attacker.x + oldFacing * 180),
+        startY: this.stage.floorY - 12,
+        holdY: this.stage.floorY - 155,
+        endX: clampX(attacker.x - oldFacing * 180),
+        peakY: this.stage.floorY - 255,
+        endY: this.stage.floorY - 140,
+        launchVx: -oldFacing * 430,
+        launchVy: -240,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'FORCE HOLD!';
+      sound.play('saber');
+      this.spawnSpark(defender.x, this.stage.floorY - 130, 'block');
+    } else if (attacker.def.id === 'britt') {
+      // Britt Jumping Spinning Bear Hug: pull tight -> leap up spinning -> huge high-arching throw behind!
+      defender.throwData = {
+        kind: 'bearHug',
+        attacker,
+        oldFacing,
+        frame: 0,
+        hugFrames: 10,
+        duration: 24,
+        startX: clampX(attacker.x + oldFacing * 36),
+        startY: this.stage.floorY - 18,
+        endX: clampX(attacker.x - oldFacing * 96),
+        peakY: this.stage.floorY - 210,
+        endY: this.stage.floorY - 185,
+        launchVx: -oldFacing * 670,
+        launchVy: -680, // High-arching soaring throw kept cleanly below the HUD bar!
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'BEAR HUG!';
+      this.spawnSpark(attacker.x + oldFacing * 38, this.stage.floorY - 165, 'heavy');
+      sound.play('throw');
+    } else {
+      // Robin Monkey Flip: fast low duck-under overhead boot toss!
+      defender.throwData = {
+        kind: 'monkeyFlip',
+        attacker,
+        oldFacing,
+        frame: 0,
+        duration: 14,
+        startX: clampX(attacker.x + oldFacing * 68),
+        startY: this.stage.floorY - 40,
+        endX: clampX(attacker.x - oldFacing * 118),
+        peakY: this.stage.floorY - 265,
+        endY: this.stage.floorY - 120,
+        launchVx: -oldFacing * (move.knockback * 0.72),
+        launchVy: -360,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'MONKEY FLIP!';
+      this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 175, 'heavy');
+      sound.play('throw');
+    }
+
     this.applyDamage(attacker, defender, move.damage, 0, true, throwLabel);
-    this.hitstop = move.hitstop;
+    this.hitstop = attacker.def.id === 'mat' ? 5 : move.hitstop;
     this.triggerShake(10, 12);
-    this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 175, 'heavy');
-    sound.play('throw');
   }
 
   triggerSuperFlash(f) {
@@ -873,19 +924,57 @@ export class FightingEngine {
     if (f.state === 'thrown' && f.throwData) {
       const td = f.throwData;
       td.frame++;
-      const t = Math.min(1, td.frame / td.duration);
-      // Smooth quadratic overhead arc from front of attacker to behind their back!
-      const u = 1 - t;
-      f.x = u * u * td.startX + 2 * u * t * td.attacker.x + t * t * td.endX;
-      f.y = u * u * td.startY + 2 * u * t * td.peakY + t * t * td.endY;
+      if (td.kind === 'forceHold') {
+        if (td.frame <= td.liftFrames) {
+          // Phase 1: Floating straight UP in front of Mat (NOT touching!) with subtle telekinetic shake
+          const lt = td.frame / td.liftFrames;
+          const ease = 1 - Math.pow(1 - lt, 3);
+          f.x = td.startX + Math.sin(td.frame * 1.9) * 3.5;
+          f.y = td.startY + (td.holdY - td.startY) * ease;
+        } else {
+          // Phase 2: Mat turns 180° & Force-pulls them soaring overhead to his NEW facing direction!
+          const t = Math.min(1, (td.frame - td.liftFrames) / (td.duration - td.liftFrames));
+          const u = 1 - t;
+          f.x = u * u * td.startX + 2 * u * t * td.attacker.x + t * t * td.endX;
+          f.y = u * u * td.holdY + 2 * u * t * td.peakY + t * t * td.endY;
+        }
+      } else if (td.kind === 'bearHug') {
+        // Britt leaps upward & spins 180° holding defender tightly before launching them HIGH behind her!
+        const p = Math.min(1, td.frame / td.duration);
+        const hop = td.frame >= 6 ? Math.sin(Math.min(1, (td.frame - 6) / 18) * Math.PI) * 82 : 0;
+        if (td.frame <= td.hugFrames) {
+          // Bear hug clinch tight against Britt
+          f.x = td.attacker.x + td.oldFacing * (32 * (1 - td.frame / td.hugFrames));
+          f.y = this.stage.floorY - 16 - hop;
+        } else {
+          // Spinning toss up toward the opposite side
+          const st = Math.min(1, (td.frame - td.hugFrames) / (td.duration - td.hugFrames));
+          f.x = td.attacker.x - td.oldFacing * (96 * st);
+          f.y = this.stage.floorY - 16 - hop - 125 * st;
+        }
+        td.attacker.y = this.stage.floorY - hop;
+        td.attacker.grounded = hop <= 1;
+      } else {
+        // Robin Monkey Flip quadratic overhead arc
+        const t = Math.min(1, td.frame / td.duration);
+        const u = 1 - t;
+        f.x = u * u * td.startX + 2 * u * t * td.attacker.x + t * t * td.endX;
+        f.y = u * u * td.startY + 2 * u * t * td.peakY + t * t * td.endY;
+      }
       f.x = Math.max(GAME_CONFIG.stageLeft + 18, Math.min(GAME_CONFIG.stageRight - 18, f.x));
       if (td.frame >= td.duration) {
+        if (td.kind === 'bearHug') {
+          td.attacker.y = this.stage.floorY;
+          td.attacker.grounded = true;
+          sound.play('jump');
+          this.triggerShake(9, 10);
+        }
         f.state = 'hit';
         f.vx = td.launchVx;
         f.vy = td.launchVy;
         f.grounded = false;
         f.throwData = null;
-        this.spawnDust(f.x, this.stage.floorY, 5);
+        this.spawnDust(f.x, this.stage.floorY, 6);
       }
       return;
     }
@@ -923,6 +1012,8 @@ export class FightingEngine {
 
   updateFighterPhysics(f) {
     if (f.state === 'thrown') return; // Driven cleanly by overhead throw arc!
+    const opp = f === this.p1 ? this.p2 : this.p1;
+    if (opp && opp.state === 'thrown' && opp.throwData?.kind === 'bearHug' && opp.throwData.attacker === f) return;
     const dt = GAME_CONFIG.fixedDt;
     f.x += f.vx * dt;
     f.y += f.vy * dt;
@@ -1447,6 +1538,43 @@ export class FightingEngine {
       const second = first === this.p1 ? this.p2 : this.p1;
       this.drawFighter(first);
       this.drawFighter(second);
+
+      // Telekinetic Force Hold aura & wavy energy rings around floating target!
+      const held = this.p1.state === 'thrown' && this.p1.throwData?.kind === 'forceHold' ? this.p1
+        : this.p2.state === 'thrown' && this.p2.throwData?.kind === 'forceHold' ? this.p2 : null;
+      if (held && held.throwData) {
+        const td = held.throwData;
+        const att = td.attacker;
+        const pulse = 0.72 + 0.28 * Math.sin(this.frameCount * 0.45);
+        const dirSign = td.frame <= td.liftFrames ? td.oldFacing : -td.oldFacing;
+        const hx = att.x + dirSign * 92;
+        const hy = att.y - 196;
+        const tx = held.x;
+        const ty = held.y - 145;
+        ctx.save();
+        // Translucent telekinetic tether beam from Mat's outstretched hand
+        const grad = ctx.createLinearGradient(hx, hy, tx, ty);
+        grad.addColorStop(0, `rgba(125, 211, 252, ${0.85 * pulse})`);
+        grad.addColorStop(1, `rgba(56, 189, 248, ${0.32 * pulse})`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 10 * pulse;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.quadraticCurveTo((hx + tx) * 0.5, Math.min(hy, ty) - 24, tx, ty);
+        ctx.stroke();
+        // Crisp glowing aura rings around floating target
+        ctx.strokeStyle = `rgba(186, 230, 253, ${0.85 * pulse})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty + 18, 62 + 8 * pulse, 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.55 * pulse})`;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty - 42, 48 + 6 * pulse, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Projectiles

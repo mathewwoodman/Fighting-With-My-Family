@@ -87,10 +87,10 @@
     },
     "flipBack": {
       "src": "assets/fighters/britt/flipBack.png",
-      "frames": 16,
+      "frames": 14,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 1.143
+      "scaleApplied": 1.039
     },
     "lightPunch": {
       "src": "assets/fighters/britt/lightPunch.png",
@@ -123,9 +123,9 @@
     "crouchPunch": {
       "src": "assets/fighters/britt/crouchPunch.png",
       "frames": 8,
-      "fps": 26,
+      "fps": 22,
       "loop": false,
-      "scaleApplied": 0.769
+      "scaleApplied": 0.574
     },
     "crouchKick": {
       "src": "assets/fighters/britt/crouchKick.png",
@@ -146,14 +146,14 @@
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 1.143
+      "scaleApplied": 1.224
     },
     "throw": {
       "src": "assets/fighters/britt/throw.png",
       "frames": 8,
-      "fps": 13,
+      "fps": 11,
       "loop": false,
-      "scaleApplied": 0.578
+      "scaleApplied": 0.623
     },
     "block": {
       "src": "assets/fighters/britt/block.png",

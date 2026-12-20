@@ -193,9 +193,9 @@
     "throw": {
       "src": "assets/fighters/mat/throw.png",
       "frames": 8,
-      "fps": 13,
+      "fps": 10,
       "loop": false,
-      "scaleApplied": 0.625
+      "scaleApplied": 0.642
     }
   },
   "portrait": "assets/fighters/mat/portrait.png"
