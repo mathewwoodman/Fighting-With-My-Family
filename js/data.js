@@ -254,7 +254,7 @@ export const FIGHTERS = [
       { name: 'Hyper Saber Finisher', input: 'SUPER (100%)', desc: 'Overcharged lunging slash that launches & breaks guard' },
       { name: 'Flip Kick', input: 'Air + Attack', desc: 'Overhead flip kick (block standing!)' },
       { name: 'Low Sweep', input: 'Down + Kick', desc: 'Trips opponent into knockdown' },
-      { name: 'Family Toss', input: 'Close + Grab', desc: 'Unblockable throw at close range' },
+      { name: 'Force Toss', input: 'Close + Grab', desc: 'Unblockable back-throw that switches sides' },
     ],
     moves: {
       special1: {
@@ -350,7 +350,8 @@ export const FIGHTERS = [
       // Overrides for authentic frame feels
       throw: {
         ...COMMON_MOVES.throw,
-        anim: 'heavyPunch',
+        anim: 'throw',
+        recovery: 24,
       },
     },
   },
@@ -383,7 +384,7 @@ export const FIGHTERS = [
       { name: 'Super Star Surge', input: 'SUPER (100%)', desc: 'High-speed golden star projectile blast' },
       { name: 'Dash / Evade', input: 'Tap Fwd / Back x2', desc: 'Snappy forward rush & acrobatic backdash' },
       { name: 'Low Sweep', input: 'Down + Kick', desc: 'Sliding sweep into hard knockdown' },
-      { name: 'Hip Throw', input: 'Close + Grab', desc: 'Unblockable close-range hip throw' },
+      { name: 'Hip Throw', input: 'Close + Grab', desc: 'Unblockable hip throw that switches sides' },
     ],
     moves: {
       special1: {
@@ -493,6 +494,7 @@ export const FIGHTERS = [
       throw: {
         ...COMMON_MOVES.throw,
         anim: 'throw',
+        recovery: 24,
       },
     },
   },
@@ -531,7 +533,7 @@ export const FIGHTERS = [
       { name: 'Inferno Slide', input: 'SUPER (100%)', desc: 'Fiery full-stage lunging super slide tackle' },
       { name: 'Sprint Dash', input: 'Tap Fwd x2', desc: 'Lightning-fast kid dash burst' },
       { name: 'Low Sweep', input: 'Down + Kick', desc: 'Snappy low football trip' },
-      { name: 'Wonderkid Toss', input: 'Close + Grab', desc: 'Unblockable close-range throw' },
+      { name: 'Monkey Flip', input: 'Close + Grab', desc: 'Acrobatic overhead flip throw that switches sides' },
     ],
     moves: {
       lightPunch: {
@@ -544,11 +546,11 @@ export const FIGHTERS = [
       },
       lightKick: {
         ...COMMON_MOVES.lightKick,
-        hitbox: { x: 32, y: -165, w: 118, h: 68 },
+        hitbox: { x: 32, y: -145, w: 120, h: 72 },
       },
       heavyKick: {
         ...COMMON_MOVES.heavyKick,
-        hitbox: { x: 36, y: -185, w: 138, h: 82 },
+        hitbox: { x: 36, y: -158, w: 138, h: 78 },
       },
       crouchPunch: {
         ...COMMON_MOVES.crouchPunch,
@@ -653,7 +655,8 @@ export const FIGHTERS = [
       },
       throw: {
         ...COMMON_MOVES.throw,
-        anim: 'heavyPunch',
+        anim: 'throw',
+        recovery: 24,
       },
     },
   },

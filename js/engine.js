@@ -99,7 +99,7 @@ class Fighter {
   }
 
   getHurtbox() {
-    if (this.state === 'knockdown' || this.invulnTimer > 0) return null;
+    if (this.state === 'knockdown' || this.state === 'thrown' || this.invulnTimer > 0) return null;
     const hw = this.def.hurtboxW || 104;
     const standH = this.def.hurtboxH || 318;
     const crouchH = this.def.hurtboxCrouchH || 210;
@@ -322,6 +322,7 @@ export class FightingEngine {
       f.currentMoveKey = null;
       f.hasHitCurrentMove = false;
       f.spawnedProjectile = false;
+      f.throwData = null;
     }
 
     this.projectiles = [];
@@ -733,6 +734,7 @@ export class FightingEngine {
 
   executeThrow(attacker, defender) {
     const move = getMoveData(attacker.def, 'throw');
+    const oldFacing = attacker.facing;
     attacker.state = 'attack';
     attacker.currentMoveKey = 'throw';
     attacker.currentMove = move;
@@ -741,17 +743,44 @@ export class FightingEngine {
     attacker.vx = 0;
     attacker.setAnim(move.anim, true);
 
-    defender.x = attacker.x + attacker.facing * 72;
-    defender.vx = attacker.facing * move.knockback;
-    defender.vy = move.launchY;
+    // Side-switching back-throw! Clamp attacker away from wall if needed so defender always lands behind them cleanly
+    const wallPad = 140;
+    if (oldFacing === 1 && attacker.x < GAME_CONFIG.stageLeft + wallPad) {
+      attacker.x = GAME_CONFIG.stageLeft + wallPad;
+    } else if (oldFacing === -1 && attacker.x > GAME_CONFIG.stageRight - wallPad) {
+      attacker.x = GAME_CONFIG.stageRight - wallPad;
+    }
+
+    // Lock defender into a snappy overhead arc across the attacker's head (synced to throw anim frames 1..5!)
+    defender.state = 'thrown';
     defender.grounded = false;
-    defender.state = 'hit';
+    defender.crouching = false;
+    defender.isBlocking = false;
     defender.stunTimer = move.hitstun;
+    defender.throwData = {
+      attacker,
+      dir: -oldFacing, // Launches behind attacker -> switches sides!
+      frame: 0,
+      duration: 14,
+      startX: attacker.x + oldFacing * 68,
+      startY: this.stage.floorY - 40,
+      endX: Math.max(GAME_CONFIG.stageLeft + 24, Math.min(GAME_CONFIG.stageRight - 24, attacker.x - oldFacing * 118)),
+      peakY: this.stage.floorY - 265,
+      endY: this.stage.floorY - 120,
+      launchVx: -oldFacing * (move.knockback * 0.72),
+      launchVy: -360,
+    };
+    defender.x = defender.throwData.startX;
+    defender.y = defender.throwData.startY;
+    defender.vx = 0;
+    defender.vy = 0;
     defender.setAnim('hitAir', true);
-    this.applyDamage(attacker, defender, move.damage, 0, true, 'THROW!');
+
+    const throwLabel = attacker.def.id === 'mat' ? 'FORCE TOSS!' : attacker.def.id === 'britt' ? 'HIP THROW!' : 'MONKEY FLIP!';
+    this.applyDamage(attacker, defender, move.damage, 0, true, throwLabel);
     this.hitstop = move.hitstop;
     this.triggerShake(10, 12);
-    this.spawnSpark(defender.x, defender.y - 180, 'heavy');
+    this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 175, 'heavy');
     sound.play('throw');
   }
 
@@ -841,6 +870,26 @@ export class FightingEngine {
       return;
     }
 
+    if (f.state === 'thrown' && f.throwData) {
+      const td = f.throwData;
+      td.frame++;
+      const t = Math.min(1, td.frame / td.duration);
+      // Smooth quadratic overhead arc from front of attacker to behind their back!
+      const u = 1 - t;
+      f.x = u * u * td.startX + 2 * u * t * td.attacker.x + t * t * td.endX;
+      f.y = u * u * td.startY + 2 * u * t * td.peakY + t * t * td.endY;
+      f.x = Math.max(GAME_CONFIG.stageLeft + 18, Math.min(GAME_CONFIG.stageRight - 18, f.x));
+      if (td.frame >= td.duration) {
+        f.state = 'hit';
+        f.vx = td.launchVx;
+        f.vy = td.launchVy;
+        f.grounded = false;
+        f.throwData = null;
+        this.spawnDust(f.x, this.stage.floorY, 5);
+      }
+      return;
+    }
+
     if (f.state === 'hit') {
       f.stunTimer--;
       if (f.grounded) f.vx *= 0.86;
@@ -873,6 +922,7 @@ export class FightingEngine {
   }
 
   updateFighterPhysics(f) {
+    if (f.state === 'thrown') return; // Driven cleanly by overhead throw arc!
     const dt = GAME_CONFIG.fixedDt;
     f.x += f.vx * dt;
     f.y += f.vy * dt;
@@ -896,7 +946,8 @@ export class FightingEngine {
           f.knockdownTimer = isKO ? 90 : 38;
           if (!isKO) {
             f.setAnim('knockdown', true);
-            f.animFrame = 5; // Skip redundant upright tilt frames so they slam hard into the mat!
+            const kdMeta = assets.getFighterAssets(f.def.id)?.manifest?.animations?.[f.anim];
+            f.animFrame = kdMeta ? Math.min(kdMeta.frames - 1, Math.floor(kdMeta.frames * 0.31)) : 2;
             this.triggerShake(10, 12);
             this.spawnDust(f.x, f.y, 10);
             sound.play('knockdownSlam');
@@ -929,6 +980,7 @@ export class FightingEngine {
   }
 
   resolvePushboxes() {
+    if (this.p1.state === 'thrown' || this.p2.state === 'thrown') return;
     const a = this.p1.getPushbox();
     const b = this.p2.getPushbox();
     if (!rectsOverlap(a, b)) return;

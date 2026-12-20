@@ -150,10 +150,10 @@
     },
     "throw": {
       "src": "assets/fighters/britt/throw.png",
-      "frames": 16,
-      "fps": 18,
+      "frames": 8,
+      "fps": 13,
       "loop": false,
-      "scaleApplied": 1.26
+      "scaleApplied": 0.578
     },
     "block": {
       "src": "assets/fighters/britt/block.png",

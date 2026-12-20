@@ -1,35 +1,105 @@
-// Expressive Street Fighter-style CPU AI (footsies, blocking, anti-air, combos, projectiles, specials)
+// Pro E-Sports Street Fighter-style CPU AI
+// Features: optimal projectile zoning (backs up to throw safely!), footsies/shimmy,
+// whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
+// meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
+
+import { GAME_CONFIG } from './data.js';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
     this.difficulty = difficulty; // 'easy' | 'normal' | 'hard' | 'demo'
     this.decisionTimer = 0;
-    this.intent = 'idle'; // 'approach' | 'retreat' | 'crouch' | 'block' | 'idle'
+    this.intent = 'footsie'; // 'approach' | 'retreat' | 'zone' | 'footsie' | 'shimmy' | 'pressure' | 'jumpIn' | 'crouch' | 'cornerEscape'
     this.jumpCooldown = 0;
     this.attackCooldown = 0;
+    this.projCooldown = 0;
+    this.footsieDir = 1; // alternates micro-walks during neutral dance
     this.comboStep = 0;
   }
 
   getParams() {
     switch (this.difficulty) {
       case 'easy':
-        return { reactChance: 0.22, blockChance: 0.25, specialChance: 0.28, aggro: 0.45, comboChance: 0.25, delay: 14 };
+        return {
+          reactChance: 0.25,
+          blockChance: 0.28,
+          whiffPunishChance: 0.18,
+          specialChance: 0.32,
+          aggro: 0.45,
+          comboChance: 0.28,
+          antiAirChance: 0.25,
+          throwChance: 0.16,
+          zoneBias: 0.42,
+          delay: 14,
+        };
       case 'hard':
-        return { reactChance: 0.72, blockChance: 0.74, specialChance: 0.62, aggro: 0.82, comboChance: 0.78, delay: 6 };
+        return {
+          reactChance: 0.88,
+          blockChance: 0.84,
+          whiffPunishChance: 0.78,
+          specialChance: 0.68,
+          aggro: 0.76,
+          comboChance: 0.88,
+          antiAirChance: 0.78,
+          throwChance: 0.34,
+          zoneBias: 0.62,
+          delay: 5,
+        };
       case 'demo':
-        return { reactChance: 0.56, blockChance: 0.46, specialChance: 0.65, aggro: 0.84, comboChance: 0.65, delay: 8 };
+        // Pro exhibition showcase: exciting, smart spacing, crisp punishes, zoning, aerials & throws!
+        return {
+          reactChance: 0.78,
+          blockChance: 0.66,
+          whiffPunishChance: 0.64,
+          specialChance: 0.66,
+          aggro: 0.72,
+          comboChance: 0.76,
+          antiAirChance: 0.60,
+          throwChance: 0.30,
+          zoneBias: 0.60,
+          delay: 6,
+        };
       case 'normal':
       default:
-        return { reactChance: 0.46, blockChance: 0.52, specialChance: 0.48, aggro: 0.66, comboChance: 0.52, delay: 9 };
+        return {
+          reactChance: 0.56,
+          blockChance: 0.56,
+          whiffPunishChance: 0.44,
+          specialChance: 0.52,
+          aggro: 0.62,
+          comboChance: 0.56,
+          antiAirChance: 0.46,
+          throwChance: 0.24,
+          zoneBias: 0.54,
+          delay: 8,
+        };
     }
   }
 
   reset() {
     this.decisionTimer = 0;
-    this.intent = 'idle';
+    this.intent = 'footsie';
     this.jumpCooldown = 0;
     this.attackCooldown = 0;
+    this.projCooldown = 0;
+    this.footsieDir = 1;
     this.comboStep = 0;
+  }
+
+  // Returns the fighter's primary ranged projectile action ('s1' | 's2')
+  getProjectileAction(id) {
+    if (id === 'britt') return 's1'; // Anchor Toss
+    return 's2'; // Mat Pokéball Toss, Robin Football Shot
+  }
+
+  // Returns distance to the wall behind me (corner check)
+  distToMyCorner(me) {
+    return me.facing === 1 ? (me.x - GAME_CONFIG.stageLeft) : (GAME_CONFIG.stageRight - me.x);
+  }
+
+  // Returns distance to the wall behind opponent
+  distToOppCorner(opp, me) {
+    return me.facing === 1 ? (GAME_CONFIG.stageRight - opp.x) : (opp.x - GAME_CONFIG.stageLeft);
   }
 
   // Returns synthetic { dirs, action, dash } compatible with combat engine
@@ -58,179 +128,388 @@ export class FighterAI {
         if (me.grounded) out.dirs.up = true;
         return out;
       }
-      // 'cpu' falls through to live AI
+      // 'cpu' falls through to live pro AI
     }
 
     const p = this.getParams();
+    const id = me.def.id;
+    const projAction = this.getProjectileAction(id);
     const dist = Math.abs(opp.x - me.x);
+    const myCornerDist = this.distToMyCorner(me);
+    const oppCornerDist = this.distToOppCorner(opp, me);
+    const iAmCornered = myCornerDist < 155;
+    const oppCornered = oppCornerDist < 165;
+    const myProjActive = projectiles.some((pr) => pr.owner === me.slot);
+
     if (this.jumpCooldown > 0) this.jumpCooldown--;
     if (this.attackCooldown > 0) this.attackCooldown--;
+    if (this.projCooldown > 0) this.projCooldown--;
     if (this.decisionTimer > 0) this.decisionTimer--;
 
-    // Incoming projectile defense
+    // 1) Incoming projectile reaction (jump-in punish, clash, slide under, or block!)
     const dangerProj = projectiles.find(
-      (pr) => pr.owner !== me.slot && Math.abs(pr.x - me.x) < 270 && ((pr.x - me.x) * pr.vx < 0)
+      (pr) => pr.owner !== me.slot && Math.abs(pr.x - me.x) < 330 && ((pr.x - me.x) * pr.vx < 0)
     );
-    if (dangerProj && Math.random() < p.blockChance) {
-      if (dist > 280 && me.grounded && this.jumpCooldown === 0 && Math.random() < 0.36) {
+    if (dangerProj && Math.random() < p.reactChance) {
+      const pDist = Math.abs(dangerProj.x - me.x);
+      if (dist > 310 && pDist > 120 && pDist < 280 && me.grounded && this.jumpCooldown === 0 && Math.random() < 0.44) {
+        // Classic SF fireball jump-in punish!
         out.dirs.up = true;
         out.dirs.forward = true;
-        this.jumpCooldown = 48;
-      } else {
-        out.dirs.back = true;
+        this.jumpCooldown = 44;
+        this.attackCooldown = 0;
+        return out;
       }
+      if (id === 'mat' && me.meter >= 100 && pDist < 240 && Math.random() < 0.14) {
+        out.action = 'super';
+        return out;
+      }
+      if (!myProjActive && this.projCooldown === 0 && dist > 380 && Math.random() < 0.18) {
+        out.action = projAction;
+        this.projCooldown = 55;
+        this.attackCooldown = 42;
+        return out;
+      }
+      out.dirs.back = true;
       return out;
     }
 
-    // Immediate cancel combo continuation!
-    if (me.hasHitCurrentMove && me.moveFrame > 4) {
-      if (me.meter >= 100 && Math.random() < 0.55) {
+    // 2) Hit-confirm cancel combos! (Pro discipline: confirm hit before spending unsafe special/super!)
+    if (me.hasHitCurrentMove && me.moveFrame > 3) {
+      if (me.meter >= 100 && (opp.hp < 290 || Math.random() < 0.62)) {
         out.action = 'super';
         return out;
       }
       if (Math.random() < p.comboChance) {
         if (me.currentMoveKey === 'lightPunch') {
-          out.action = Math.random() < 0.5 ? 'heavyPunch' : 'crouchKick';
+          out.action = Math.random() < 0.52 ? 'hp' : 'lk';
           return out;
         }
         if (me.currentMoveKey === 'lightKick') {
-          out.action = Math.random() < 0.5 ? 'heavyKick' : 'special1';
+          out.action = Math.random() < 0.48 ? 'hk' : (dist < 175 ? 's1' : 'hp');
           return out;
         }
-        if ((me.currentMoveKey === 'heavyPunch' || me.currentMoveKey === 'heavyKick') && Math.random() < p.specialChance) {
-          out.action = Math.random() < 0.55 ? 'special1' : 'special2';
+        if (me.currentMoveKey === 'crouchPunch') {
+          out.dirs.down = true;
+          out.action = 'hk';
+          return out;
+        }
+        if (me.currentMoveKey === 'heavyPunch' || me.currentMoveKey === 'heavyKick') {
+          // Only cancel into close-range safe specials — NEVER raw projectile point blank unless pushing out!
+          if (id === 'britt') {
+            out.action = dist < 210 ? 's2' : 's1';
+          } else if (id === 'mat') {
+            out.action = dist < 245 ? 's1' : 's2';
+          } else {
+            // Robin loves confirming into Slide Tackle!
+            out.action = 's1';
+          }
           return out;
         }
       }
     }
 
-    // Defensive blocking when opponent attacks up close
-    if (opp.isAttacking && dist < 260) {
-      if (this.intent === 'block' || (this.decisionTimer === 0 && Math.random() < p.blockChance)) {
+    // 3) Defensive high/low blocking when opponent attacks within threat range (only during startup/active — NOT recovery!)
+    const threatRange = opp.def.id === 'mat' && opp.currentMoveKey === 'special1' ? 320 : 265;
+    const oppInRecovery =
+      opp.isAttacking &&
+      opp.currentMove &&
+      opp.moveFrame >= (opp.currentMove.startup || 8) + (opp.currentMove.active || 4);
+    if (opp.isAttacking && !oppInRecovery && dist < threatRange && !opp.hasHitCurrentMove) {
+      if (opp.currentMove?.type === 'throw' && dist < 130 && me.grounded && Math.random() < p.reactChance * 0.45) {
+        // Tech/punish grab attempt with backdash or jab!
+        if (!iAmCornered && Math.random() < 0.5) out.dash = -1;
+        else out.action = 'lp';
+        return out;
+      }
+      if (this.intent === 'block' || (Math.random() < p.blockChance)) {
         this.intent = 'block';
-        this.decisionTimer = 10;
+        this.decisionTimer = Math.max(this.decisionTimer, 8);
         out.dirs.back = true;
         if (opp.currentMove?.height === 'low') out.dirs.down = true;
         return out;
       }
     }
 
-    // Anti-air reaction
-    if (!opp.grounded && dist < 220 && me.grounded && this.attackCooldown === 0 && Math.random() < p.reactChance * 0.4) {
-      out.action = Math.random() < 0.5 ? 'heavyPunch' : 'special1';
-      this.attackCooldown = 28;
+    // 4) Pro WHIFF PUNISHING! If opponent whiffs a slow attack just outside hit range, punish immediately!
+    if (oppInRecovery && !opp.hasHitCurrentMove && opp.state === 'attack') {
+      if (me.grounded && this.attackCooldown === 0 && Math.random() < p.whiffPunishChance) {
+        if (dist < 110 && opp.currentMoveKey !== 'throw' && Math.random() < 0.35) {
+          out.action = 'throw';
+          this.attackCooldown = 26;
+          return out;
+        }
+        if (dist < 255) {
+          if (me.meter >= 100 && dist < 245 && Math.random() < 0.35) out.action = 'super';
+          else if (id === 'robin' && dist > 155) out.action = 's1'; // Slide punish!
+          else if (id === 'mat' && dist > 155) out.action = 's1';   // Saber punish!
+          else if (id === 'britt' && dist < 210) out.action = 's2'; // Flash punish!
+          else out.action = dist < 190 ? 'hp' : 'hk';
+          this.attackCooldown = 22;
+          return out;
+        } else if (dist < 380 && id === 'robin' && Math.random() < 0.72) {
+          out.action = 's1'; // Full mid-range whiff-punish Slide Tackle!
+          this.attackCooldown = 32;
+          return out;
+        }
+      }
+    }
+
+    // 5) Anti-air reaction against jumping opponent!
+    if (!opp.grounded && opp.state !== 'thrown' && dist < 235 && me.grounded && this.attackCooldown === 0 && Math.random() < p.antiAirChance * 0.45) {
+      if (id === 'mat' && dist > 110) out.action = 's1';
+      else if (id === 'britt' && dist < 190) out.action = Math.random() < 0.55 ? 's2' : 'hp';
+      else out.action = 'hp';
+      this.attackCooldown = 24;
       return out;
     }
 
-    // Mid-air attack while jumping toward/near opponent (reliable window from peak to landing!)
-    if (!me.grounded && dist < 290 && me.vy > -520 && this.attackCooldown === 0 && Math.random() < 0.78) {
+    // 6) Mid-air attack while jumping (well-timed overhead from peak to landing!)
+    if (!me.grounded && dist < 305 && me.vy > -520 && this.attackCooldown === 0 && Math.random() < 0.80) {
       out.action = Math.random() < 0.55 ? 'hk' : 'hp';
-      this.attackCooldown = 20;
+      this.attackCooldown = 18;
       return out;
     }
 
-    // Pick new tactical intent
+    // 7) Okizeme / knockdown awareness: create spacing or bait wakeup instead of mashing into invuln!
+    if (opp.state === 'knockdown' || opp.state === 'thrown') {
+      if (dist < 140) {
+        // Classic SF shimmy/backstep slightly after side-switch throw or knockdown!
+        out.dirs.back = !iAmCornered;
+        if (Math.random() < 0.08 && !iAmCornered) out.dash = -1;
+      } else if (dist > 340 && !myProjActive && this.projCooldown === 0 && Math.random() < 0.45) {
+        out.action = projAction;
+        this.projCooldown = 58;
+        this.attackCooldown = 44;
+      } else if (dist > 220) {
+        out.dirs.forward = true;
+      }
+      return out;
+    }
+
+    // 8) Tactical Intent Selector (Pro spacing & projectile discipline!)
     if (this.decisionTimer === 0) {
       this.decisionTimer = p.delay + Math.floor(Math.random() * 14);
       const r = Math.random();
-      if (dist > 340) {
-        if (r < p.aggro * 0.48) this.intent = 'approach';
-        else if (r < 0.76) this.intent = 'zone';
-        else this.intent = 'jumpIn';
-      } else if (dist > 175) {
-        if (r < p.aggro * 0.46) this.intent = 'approach';
-        else if (r < 0.68) this.intent = 'poke';
-        else if (r < 0.86) this.intent = 'jumpIn';
-        else this.intent = 'retreat';
+
+      if (iAmCornered && dist < 240) {
+        // Escape the corner! Side-switch throw, jump out, or burst move!
+        this.intent = r < 0.48 ? 'cornerEscape' : r < 0.78 ? 'pressure' : 'jumpIn';
+      } else if (dist >= 370) {
+        // Long range: Prime projectile zoning territory! NEVER mindlessly rush in every time
+        if (!myProjActive && this.projCooldown === 0 && r < p.zoneBias) {
+          this.intent = 'zone';
+        } else if (r < p.zoneBias + 0.18) {
+          this.intent = 'jumpIn';
+        } else if (r < p.zoneBias + 0.30 && !iAmCornered) {
+          this.intent = 'retreat'; // Maintain fullscreen patience / bait jumps
+        } else {
+          this.intent = 'approach';
+        }
+      } else if (dist >= 220) {
+        // Mid-range footsies: Back up to safe projectile range OR poke/shimmy/jump-in!
+        if (!iAmCornered && !myProjActive && this.projCooldown === 0 && r < p.zoneBias * 0.48) {
+          this.intent = 'retreatToZone'; // Pro spacing: WALK/BACKDASH BACK before firing projectile!
+        } else if (r < 0.42) {
+          this.intent = 'footsie'; // Neutral micro-walk back & forth + pokes
+          this.footsieDir = Math.random() < 0.52 ? -1 : 1;
+        } else if (r < 0.62) {
+          this.intent = 'poke';
+        } else if (r < 0.80) {
+          this.intent = 'jumpIn';
+        } else {
+          this.intent = 'approach';
+        }
+      } else if (dist >= 120) {
+        // Close-mid scramble: Shimmy, pressure, back up for spacing, or quick throw entry
+        if (oppCornered && r < 0.68) {
+          this.intent = 'pressure';
+        } else if (!iAmCornered && r < 0.30) {
+          this.intent = 'retreatToZone'; // Create breathing room & escape scramble!
+        } else if (r < 0.58) {
+          this.intent = 'pressure';
+        } else if (r < 0.78) {
+          this.intent = 'shimmy';
+        } else {
+          this.intent = 'crouch';
+        }
       } else {
-        if (r < p.aggro * 0.66) this.intent = 'pressure';
-        else if (r < 0.84) this.intent = 'retreat';
+        // Point-blank! Strike/throw mixup or backdash/shimmy out
+        if (r < 0.66) this.intent = 'pressure';
+        else if (!iAmCornered && r < 0.88) this.intent = 'shimmy';
         else this.intent = 'crouch';
       }
     }
 
-    // Execute intent
+    // 9) Execute Tactical Intent
     switch (this.intent) {
-      case 'approach':
-        out.dirs.forward = true;
-        if (dist > 280 && me.def.id === 'britt' && Math.random() < 0.06) {
-          out.dash = 1;
+      case 'retreatToZone':
+        // Pro behavior: explicitly back up to safe distance (>=340px) BEFORE firing projectile!
+        if (iAmCornered) {
+          this.intent = 'cornerEscape';
+          break;
         }
-        break;
-      case 'retreat':
         out.dirs.back = true;
-        if (dist < 140 && Math.random() < 0.05) out.dash = -1;
-        break;
-      case 'crouch':
-        out.dirs.down = true;
-        if (this.attackCooldown === 0 && dist < 175 && Math.random() < 0.32) {
-          out.action = Math.random() < 0.6 ? 'lk' : 'lp';
-          this.attackCooldown = 20;
+        if (dist < 220 && Math.random() < 0.08 && this.attackCooldown === 0) {
+          out.dash = -1; // Snappy SF backdash to create instant fireball spacing!
+        }
+        if (dist >= 345 && !myProjActive && this.projCooldown === 0 && this.attackCooldown === 0) {
+          out.dirs.back = false;
+          out.action = projAction;
+          this.projCooldown = 56 + Math.floor(Math.random() * 24);
+          this.attackCooldown = 40;
+          this.intent = 'footsie';
+          this.decisionTimer = 26;
         }
         break;
+
       case 'zone':
-        if (this.attackCooldown === 0 && Math.random() < p.specialChance * 0.55) {
-          if (me.meter >= 100 && Math.random() < 0.25) {
+        // Discipline: only throw projectiles when safely spaced (>=315px) and none active!
+        if (dist < 305) {
+          if (!iAmCornered) out.dirs.back = true;
+          else out.action = id === 'britt' ? 's2' : 's1';
+          break;
+        }
+        if (!myProjActive && this.projCooldown === 0 && this.attackCooldown === 0) {
+          if (me.meter >= 100 && Math.random() < 0.22 && (id === 'britt' || (id === 'robin' && dist < 560))) {
             out.action = 'super';
+          } else if (id === 'robin' && dist > 330 && dist < 520 && Math.random() < 0.34) {
+            out.action = 's1'; // Surprise full-speed Slide Tackle mixup!
           } else {
-            // Britt zones with Anchor Toss (s1); Robin shoots Football (s2) or lunges with Slide Tackle (s1)!
-            out.action = me.def.id === 'britt' ? 's1' : (me.def.id === 'robin' ? (Math.random() < 0.62 ? 's2' : 's1') : (Math.random() < 0.72 ? 's2' : 's1'));
+            out.action = projAction;
           }
-          this.attackCooldown = 50;
+          this.projCooldown = 54 + Math.floor(Math.random() * 28);
+          this.attackCooldown = 38;
+        } else {
+          // Hold neutral distance patiently while projectile travels!
+          out.dirs.back = dist < 380 && !iAmCornered;
+        }
+        break;
+
+      case 'footsie':
+        // Authentic Street Fighter footsies dance: weave in/out around poke range!
+        if (this.footsieDir < 0 && !iAmCornered) out.dirs.back = true;
+        else out.dirs.forward = true;
+        if (this.decisionTimer % 12 === 0 && Math.random() < 0.45) {
+          this.footsieDir *= -1;
+        }
+        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 330 : 240) && Math.random() < 0.30) {
+          const r = Math.random();
+          if (id === 'robin' && dist > 220 && r < 0.55) out.action = 's1';
+          else if (r < 0.40) out.action = 'hk';
+          else if (r < 0.72) out.action = 'hp';
+          else {
+            out.dirs.down = true;
+            out.action = 'hk'; // Low sweep check!
+          }
+          this.attackCooldown = 26 + Math.floor(Math.random() * 14);
+        }
+        break;
+
+      case 'shimmy':
+        // Walk back briefly to bait whiffs/throws, then punish or re-engage
+        if (!iAmCornered) out.dirs.back = true;
+        if (dist > 155 && dist < 245 && this.attackCooldown === 0 && Math.random() < 0.28) {
+          out.dirs.back = false;
+          out.action = id === 'britt' && dist < 200 ? 's2' : 'hp';
+          this.attackCooldown = 24;
+        }
+        break;
+
+      case 'cornerEscape':
+        // Desperate/smart corner escape: side-switch THROW or forward jump-out!
+        if (dist < 118 && this.attackCooldown === 0 && Math.random() < 0.48) {
+          out.action = 'throw'; // Throws opponent INTO the corner behind us!
+          this.attackCooldown = 28;
+        } else if (me.grounded && this.jumpCooldown === 0 && dist < 210 && Math.random() < 0.22) {
+          out.dirs.up = true;
+          out.dirs.forward = true;
+          this.jumpCooldown = 48;
+          this.attackCooldown = 0;
+        } else if (id === 'robin' && this.attackCooldown === 0 && Math.random() < 0.25) {
+          out.action = 's1';
+          this.attackCooldown = 34;
         } else {
           out.dirs.forward = true;
         }
         break;
+
+      case 'approach':
+        out.dirs.forward = true;
+        if (dist > 290 && (id === 'britt' || id === 'robin') && Math.random() < 0.06) {
+          out.dash = 1;
+        }
+        break;
+
+      case 'retreat':
+        if (!iAmCornered) {
+          out.dirs.back = true;
+          if (dist < 150 && Math.random() < 0.05) out.dash = -1;
+        } else {
+          out.dirs.forward = true;
+        }
+        break;
+
+      case 'crouch':
+        out.dirs.down = true;
+        if (this.attackCooldown === 0 && dist < 170 && Math.random() < 0.34) {
+          out.action = Math.random() < 0.55 ? 'lk' : 'lp';
+          this.attackCooldown = 18;
+        }
+        break;
+
       case 'jumpIn':
         if (me.grounded && this.jumpCooldown === 0) {
           out.dirs.up = true;
           out.dirs.forward = true;
-          this.jumpCooldown = 44;
-          this.attackCooldown = 0; // Ensure AI can immediately swing once airborne!
+          this.jumpCooldown = 46;
+          this.attackCooldown = 0; // Immediate air swing window!
         } else {
           out.dirs.forward = true;
         }
         break;
+
       case 'poke':
-        if (this.attackCooldown === 0 && dist < (me.def.id === 'robin' ? 380 : 245)) {
+        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 375 : 245)) {
           const r = Math.random();
-          if (me.meter >= 100 && r < 0.14) out.action = 'super';
-          else if (me.def.id === 'robin' && dist > 210 && r < 0.68) out.action = 's1';
-          else if (r < 0.34) out.action = 'hk';
-          else if (r < 0.54) out.action = 'hp';
-          else if (r < 0.72) out.action = me.def.id === 'britt' && dist < 215 ? 's2' : 's1';
-          else if (r < 0.84) out.action = 's1';
+          if (me.meter >= 100 && r < 0.14 && dist < 260) out.action = 'super';
+          else if (id === 'robin' && dist > 215 && r < 0.62) out.action = 's1';
+          else if (r < 0.36) out.action = 'hk';
+          else if (r < 0.56) out.action = 'hp';
+          else if (r < 0.78) out.action = id === 'britt' && dist < 210 ? 's2' : 's1';
           else {
             out.dirs.down = true;
             out.action = 'hk';
           }
           this.attackCooldown = 24 + Math.floor(Math.random() * 14);
         } else {
-          out.dirs.forward = Math.random() < 0.6;
+          out.dirs.forward = dist > 220;
         }
         break;
+
       case 'pressure':
         if (this.attackCooldown === 0) {
           const r = Math.random();
-          if (dist < 105 && r < 0.18) {
-            out.action = 'throw';
-          } else if (me.meter >= 100 && r < 0.22) {
+          if (dist < 115 && r < p.throwChance) {
+            out.action = 'throw'; // Classic close-range strike/throw mixup!
+          } else if (me.meter >= 100 && r < 0.24 && dist < 220) {
             out.action = 'super';
           } else if (r < 0.42) {
             out.action = 'lp';
           } else if (r < 0.58) {
             out.action = 'lk';
-          } else if (r < 0.72) {
+          } else if (r < 0.74) {
             out.dirs.down = true;
             out.action = 'hk';
-          } else if (r < 0.85) {
+          } else if (r < 0.88) {
             out.action = 'hp';
           } else {
-            out.action = me.def.id === 'britt' ? 's2' : 's1';
+            out.action = id === 'britt' ? 's2' : 's1';
           }
-          this.attackCooldown = 18 + Math.floor(Math.random() * 12);
+          this.attackCooldown = 17 + Math.floor(Math.random() * 12);
         }
         break;
+
       default:
         break;
     }
