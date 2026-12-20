@@ -222,7 +222,7 @@ function buildRosterAndStages() {
   STAGES.forEach((st, idx) => {
     const el = document.createElement('button');
     el.className = 'stage-card';
-    el.innerHTML = `<img src="${st.src}" alt="${st.name}" /><span>${st.name}</span>`;
+    el.innerHTML = `<img src="${st.thumb || st.src}" alt="${st.name}" /><span>${st.name}</span>`;
     el.addEventListener('click', () => {
       sound.unlock();
       sound.play('uiMove');

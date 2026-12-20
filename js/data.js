@@ -46,6 +46,40 @@ export const STAGES = [
     shadowColor: 'rgba(20, 34, 28, 0.34)',
     ambient: 'steam',
   },
+  {
+    id: 'dunham_croft',
+    name: 'DUNHAM CROFT',
+    subtitle: 'Halloween Street Showdown',
+    src: 'assets/stages/dunham_croft/thumb.jpg',
+    thumb: 'assets/stages/dunham_croft/thumb.jpg',
+    worldWidth: 5760,
+    centerX: 2880,      // Centre house (x_raw = 1408) is exact starting point!
+    stageLeft: 890,     // Left cemetery gate & gravestones (x_raw ≈ 435)
+    stageRight: 4935,   // Right wooden roadblock & gravestones (x_raw ≈ 2413)
+    floorY: 650,
+    accent: '#a855f7',
+    shadowColor: 'rgba(10, 8, 22, 0.50)',
+    ambient: 'mist',
+    parallax: true,
+    layers: {
+      bg: [
+        'assets/stages/dunham_croft/bg_0.jpg',
+        'assets/stages/dunham_croft/bg_1.jpg',
+        'assets/stages/dunham_croft/bg_2.jpg',
+        'assets/stages/dunham_croft/bg_3.jpg',
+      ],
+      bgFps: 2.8,
+      mg: [
+        'assets/stages/dunham_croft/mg_0.webp',
+        'assets/stages/dunham_croft/mg_1.webp',
+        'assets/stages/dunham_croft/mg_2.webp',
+      ],
+      mgFps: 2.3,
+      fg: [
+        'assets/stages/dunham_croft/fg_0.webp',
+      ],
+    },
+  },
 ];
 
 // Frame data timings are in 60Hz frames: startup, active, recovery

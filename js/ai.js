@@ -94,12 +94,16 @@ export class FighterAI {
 
   // Returns distance to the wall behind me (corner check)
   distToMyCorner(me) {
-    return me.facing === 1 ? (me.x - GAME_CONFIG.stageLeft) : (GAME_CONFIG.stageRight - me.x);
+    const left = me.stageLeft ?? GAME_CONFIG.stageLeft;
+    const right = me.stageRight ?? GAME_CONFIG.stageRight;
+    return me.facing === 1 ? (me.x - left) : (right - me.x);
   }
 
   // Returns distance to the wall behind opponent
   distToOppCorner(opp, me) {
-    return me.facing === 1 ? (GAME_CONFIG.stageRight - opp.x) : (opp.x - GAME_CONFIG.stageLeft);
+    const left = me.stageLeft ?? GAME_CONFIG.stageLeft;
+    const right = me.stageRight ?? GAME_CONFIG.stageRight;
+    return me.facing === 1 ? (right - opp.x) : (opp.x - left);
   }
 
   // Returns synthetic { dirs, action, dash } compatible with combat engine

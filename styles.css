@@ -636,8 +636,8 @@ html, body {
 }
 .stage-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.8cqw;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6cqw;
 }
 .stage-card {
   position: relative;
@@ -652,13 +652,15 @@ html, body {
 .stage-card span {
   position: absolute;
   inset: auto 0 0 0;
-  background: rgba(9, 13, 22, 0.82);
+  background: rgba(9, 13, 22, 0.90);
   font-family: var(--font-ui);
   font-weight: 800;
-  font-size: 0.92cqw;
+  font-size: 0.76cqw;
+  text-shadow: 0 1px 2px #000;
   text-align: center;
-  padding: 0.2cqw;
-  letter-spacing: 0.04em;
+  padding: 0.24cqw 0.1cqw;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 .stage-card.active {
   border-color: var(--gold);

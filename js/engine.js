@@ -252,6 +252,22 @@ export class FightingEngine {
     this.frameCount = 0;
   }
 
+  get worldWidth() {
+    return this.stage?.worldWidth || GAME_CONFIG.width;
+  }
+
+  get stageLeft() {
+    return this.stage?.stageLeft ?? GAME_CONFIG.stageLeft;
+  }
+
+  get stageRight() {
+    return this.stage?.stageRight ?? GAME_CONFIG.stageRight;
+  }
+
+  get stageCenterX() {
+    return this.stage?.centerX ?? this.worldWidth / 2;
+  }
+
   startMatch({ mode, p1Id, p2Id, stageId, difficulty = 'normal', roundTime = 99 }) {
     this.mode = mode;
     this.difficulty = difficulty;
@@ -298,12 +314,15 @@ export class FightingEngine {
 
   startRound(first = false) {
     const floor = this.stage.floorY;
-    for (const [f, x, dir] of [[this.p1, 380, 1], [this.p2, 900, -1]]) {
+    const cx = this.stageCenterX;
+    for (const [f, x, dir] of [[this.p1, cx - 260, 1], [this.p2, cx + 260, -1]]) {
       f.x = x;
       f.y = floor;
       f.vx = 0;
       f.vy = 0;
       f.facing = dir;
+      f.stageLeft = this.stageLeft;
+      f.stageRight = this.stageRight;
       f.hp = f.def.maxHp;
       f.displayHp = f.def.maxHp;
       f.guard = GAME_CONFIG.maxGuard;
@@ -332,6 +351,7 @@ export class FightingEngine {
     this.superFlashTimer = 0;
     this.shakeTimer = 0;
     this.cameraZoom = 1;
+    this.cameraX = cx;
     this.timeLeft = this.roundTime;
     this.timeAccum = 0;
     this.firstHitClaimed = false;
@@ -399,7 +419,11 @@ export class FightingEngine {
     } else {
       this.cameraZoom += (1 - this.cameraZoom) * 0.1;
       const midX = (this.p1.x + this.p2.x) * 0.5;
-      this.cameraX += (Math.max(540, Math.min(740, midX)) - this.cameraX) * 0.12;
+      const W = GAME_CONFIG.width;
+      const targetCam = this.worldWidth > W
+        ? Math.max(W / 2, Math.min(this.worldWidth - W / 2, midX))
+        : Math.max(540, Math.min(740, midX));
+      this.cameraX += (targetCam - this.cameraX) * 0.14;
     }
 
     // Hitstop freeze frames (classic punchy impact!)
@@ -744,10 +768,10 @@ export class FightingEngine {
     attacker.setAnim(move.anim, true);
 
     const wallPad = 165;
-    if (oldFacing === 1 && attacker.x < GAME_CONFIG.stageLeft + wallPad) {
-      attacker.x = GAME_CONFIG.stageLeft + wallPad;
-    } else if (oldFacing === -1 && attacker.x > GAME_CONFIG.stageRight - wallPad) {
-      attacker.x = GAME_CONFIG.stageRight - wallPad;
+    if (oldFacing === 1 && attacker.x < this.stageLeft + wallPad) {
+      attacker.x = this.stageLeft + wallPad;
+    } else if (oldFacing === -1 && attacker.x > this.stageRight - wallPad) {
+      attacker.x = this.stageRight - wallPad;
     }
 
     defender.state = 'thrown';
@@ -759,7 +783,7 @@ export class FightingEngine {
     defender.vy = 0;
     defender.setAnim('hitAir', true);
 
-    const clampX = (x) => Math.max(GAME_CONFIG.stageLeft + 24, Math.min(GAME_CONFIG.stageRight - 24, x));
+    const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
     let throwLabel;
 
     if (attacker.def.id === 'mat') {
@@ -961,7 +985,7 @@ export class FightingEngine {
         f.x = u * u * td.startX + 2 * u * t * td.attacker.x + t * t * td.endX;
         f.y = u * u * td.startY + 2 * u * t * td.peakY + t * t * td.endY;
       }
-      f.x = Math.max(GAME_CONFIG.stageLeft + 18, Math.min(GAME_CONFIG.stageRight - 18, f.x));
+      f.x = Math.max(this.stageLeft + 18, Math.min(this.stageRight - 18, f.x));
       if (td.frame >= td.duration) {
         if (td.kind === 'bearHug') {
           td.attacker.y = this.stage.floorY;
@@ -1059,18 +1083,28 @@ export class FightingEngine {
       }
     }
 
-    // Stage walls
-    if (f.x < GAME_CONFIG.stageLeft) {
-      f.x = GAME_CONFIG.stageLeft;
+    // Stage walls (left gravestones / right roadblock on Dunham Croft!)
+    if (f.x < this.stageLeft) {
+      f.x = this.stageLeft;
       if (f.vx < 0) f.vx = 0;
     }
-    if (f.x > GAME_CONFIG.stageRight) {
-      f.x = GAME_CONFIG.stageRight;
+    if (f.x > this.stageRight) {
+      f.x = this.stageRight;
       if (f.vx > 0) f.vx = 0;
     }
   }
 
   resolvePushboxes() {
+    // Keep both fighters cleanly inside the viewport on wide scrolling stages
+    const maxSep = 980;
+    const dx = this.p2.x - this.p1.x;
+    if (Math.abs(dx) > maxSep) {
+      const mid = (this.p1.x + this.p2.x) * 0.5;
+      const sign = dx >= 0 ? 1 : -1;
+      this.p1.x = mid - sign * (maxSep * 0.5);
+      this.p2.x = mid + sign * (maxSep * 0.5);
+    }
+
     if (this.p1.state === 'thrown' || this.p2.state === 'thrown') return;
     const a = this.p1.getPushbox();
     const b = this.p2.getPushbox();
@@ -1086,8 +1120,8 @@ export class FightingEngine {
       this.p2.x -= half;
     }
     // Re-clamp inside stage bounds
-    this.p1.x = Math.max(GAME_CONFIG.stageLeft, Math.min(GAME_CONFIG.stageRight, this.p1.x));
-    this.p2.x = Math.max(GAME_CONFIG.stageLeft, Math.min(GAME_CONFIG.stageRight, this.p2.x));
+    this.p1.x = Math.max(this.stageLeft, Math.min(this.stageRight, this.p1.x));
+    this.p2.x = Math.max(this.stageLeft, Math.min(this.stageRight, this.p2.x));
   }
 
   spawnProjectile(owner, pDef) {
@@ -1183,7 +1217,7 @@ export class FightingEngine {
         }
       }
 
-      if (pr.life <= 0 || pr.x < -120 || pr.x > GAME_CONFIG.width + 120) {
+      if (pr.life <= 0 || pr.x < this.cameraX - GAME_CONFIG.width * 0.7 || pr.x > this.cameraX + GAME_CONFIG.width * 0.7 || pr.x < -120 || pr.x > this.worldWidth + 120) {
         this.projectiles.splice(i, 1);
       }
     }
@@ -1281,7 +1315,7 @@ export class FightingEngine {
     this.applyDamage(attacker, defender, finalDmg, move.hitstop || 6, false);
 
     // Hit reaction & knockback
-    const atWall = defender.x <= GAME_CONFIG.stageLeft + 18 || defender.x >= GAME_CONFIG.stageRight - 18;
+    const atWall = defender.x <= this.stageLeft + 18 || defender.x >= this.stageRight - 18;
     const kb = move.knockback || 260;
     if (atWall && attacker.grounded) {
       attacker.vx = -attacker.facing * kb * 0.55;
@@ -1479,39 +1513,108 @@ export class FightingEngine {
     ctx.clearRect(0, 0, W, H);
     ctx.save();
 
-    // Camera zoom & screen shake (clamped cleanly inside overscanned stage!)
+    // Camera zoom & screen shake (clamped cleanly inside overscanned stage or ultra-wide parallax street!)
+    const isWide = this.worldWidth > W;
     const maxOffset = Math.max(40, (W - W / this.cameraZoom) * 0.5 + 40);
-    const clampedCamX = Math.max(W / 2 - maxOffset, Math.min(W / 2 + maxOffset, this.cameraX));
+    const clampedCamX = isWide
+      ? Math.max(W / 2 / this.cameraZoom, Math.min(this.worldWidth - W / 2 / this.cameraZoom, this.cameraX))
+      : Math.max(W / 2 - maxOffset, Math.min(W / 2 + maxOffset, this.cameraX));
     const sx = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 : 0;
     const sy = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 : 0;
     ctx.translate(W / 2 + sx, H / 2 + sy);
     ctx.scale(this.cameraZoom, this.cameraZoom);
     ctx.translate(-clampedCamX, -H / 2);
 
-    // Stage background with generous overscan to eliminate edge gaps during shake/pan
-    const stImg = assets.getStageImage(this.stage.id);
-    if (stImg) {
-      ctx.drawImage(stImg, -180, -18, W + 360, H + 36);
+    // Stage background: animated multi-layer parallax OR classic single-screen stage
+    const layers = this.stage.parallax ? assets.getStageLayers(this.stage.id) : null;
+    if (layers && layers.bg?.length) {
+      const worldW = this.worldWidth;
+      const tSec = this.frameCount / 60;
+      const drawPingPong = (frames, fps, alphaBase = 1) => {
+        if (!frames || !frames.length) return;
+        if (frames.length === 1) {
+          ctx.save();
+          ctx.globalAlpha = alphaBase;
+          ctx.drawImage(frames[0], 0, 0, worldW, H);
+          ctx.restore();
+          return;
+        }
+        // Ping-pong sequence: e.g. [0, 1, 2, 3, 2, 1]
+        const seqLen = frames.length * 2 - 2;
+        const pos = (tSec * fps) % seqLen;
+        const i0 = Math.floor(pos);
+        const frac = pos - i0;
+        const idxA = i0 < frames.length ? i0 : seqLen - i0;
+        const i1 = (i0 + 1) % seqLen;
+        const idxB = i1 < frames.length ? i1 : seqLen - i1;
+        ctx.save();
+        ctx.globalAlpha = alphaBase;
+        ctx.drawImage(frames[idxA], 0, 0, worldW, H);
+        if (frac > 0.01 && idxB !== idxA) {
+          ctx.globalAlpha = alphaBase * frac;
+          ctx.drawImage(frames[idxB], 0, 0, worldW, H);
+        }
+        ctx.restore();
+      };
+
+      // Layer 1: Animated sky/moon/distant trees + glowing houses
+      drawPingPong(layers.bg, this.stage.layers.bgFps || 2.8, 1);
+
+      // Subtle slow-drifting moonlit fog veil behind midground (0.86x parallax!)
+      ctx.save();
+      const fogOff = ((clampedCamX - this.stageCenterX) * 0.14 - tSec * 18) % 640;
+      const fogGrad = ctx.createLinearGradient(0, 420, 0, H);
+      fogGrad.addColorStop(0, 'rgba(120, 160, 210, 0)');
+      fogGrad.addColorStop(0.55, 'rgba(150, 185, 220, 0.09)');
+      fogGrad.addColorStop(1, 'rgba(180, 200, 230, 0.14)');
+      ctx.fillStyle = fogGrad;
+      ctx.fillRect(clampedCamX - W * 0.65, 420, W * 1.3, H - 420);
+      for (let k = -1; k < 4; k++) {
+        const fx = clampedCamX - W * 0.6 + k * 640 + fogOff;
+        const fy = 595 + Math.sin(tSec * 0.4 + k * 1.9) * 14;
+        const g = ctx.createRadialGradient(fx, fy, 20, fx, fy, 280);
+        g.addColorStop(0, 'rgba(200, 215, 240, 0.12)');
+        g.addColorStop(1, 'rgba(200, 215, 240, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(fx - 280, fy - 120, 560, 240);
+      }
+      ctx.restore();
+
+      // Layer 2: Animated midground (flickering windows, ghosts, spooky silhouettes)
+      drawPingPong(layers.mg, this.stage.layers.mgFps || 2.3, 1);
+
+      // Layer 3: Foreground (asphalt lane, cheering FIGHT! kids, cemetery gravestones, roadblock) locked 1:1 to fighters!
+      drawPingPong(layers.fg, 1, 1);
     } else {
-      ctx.fillStyle = '#1f2937';
-      ctx.fillRect(-180, -18, W + 360, H + 36);
+      const stImg = assets.getStageImage(this.stage.id);
+      if (stImg) {
+        ctx.drawImage(stImg, -180, -18, W + 360, H + 36);
+      } else {
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(-180, -18, W + 360, H + 36);
+      }
     }
 
-    // Ambient stage particles (dust / BBQ embers / steam)
+    // Ambient stage particles (dust / BBQ embers / steam / Halloween mist motes)
+    const ambLeft = clampedCamX - W * 0.55;
     for (const a of this.ambient) {
+      const ax = isWide ? ambLeft + ((a.x % (W * 1.1)) + W * 1.1) % (W * 1.1) : a.x;
       ctx.fillStyle =
         this.stage.ambient === 'embers' ? `rgba(255,190,90,${a.a})` :
+        this.stage.ambient === 'mist' ? `rgba(196,181,253,${a.a * 0.72})` :
         this.stage.ambient === 'steam' ? `rgba(255,255,255,${a.a * 0.65})` :
         `rgba(255,236,180,${a.a})`;
       ctx.beginPath();
-      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+      ctx.arc(ax, a.y, this.stage.ambient === 'mist' ? a.r * 1.35 : a.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Super flash dark dramatic background overlay!
     if (this.superFlashTimer > 0) {
+      const ovX = clampedCamX - W * 0.7;
+      const ovW = W * 1.4;
       ctx.fillStyle = 'rgba(10, 14, 24, 0.72)';
-      ctx.fillRect(-100, -100, W + 200, H + 200);
+      ctx.fillRect(ovX, -100, ovW, H + 200);
       if (this.superFlashOwner) {
         const fx = this.superFlashOwner.x;
         const fy = this.superFlashOwner.y - 180;
@@ -1520,7 +1623,7 @@ export class FightingEngine {
         grad.addColorStop(0.25, this.superFlashOwner.def.color + '88');
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
-        ctx.fillRect(-100, -100, W + 200, H + 200);
+        ctx.fillRect(ovX, -100, ovW, H + 200);
       }
     }
 

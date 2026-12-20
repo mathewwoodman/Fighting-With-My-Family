@@ -6,6 +6,7 @@ class AssetManager {
   constructor() {
     this.fighters = {}; // id -> { manifest, images: { animKey: HTMLImageElement }, portrait }
     this.stages = {};   // id -> HTMLImageElement
+    this.stageLayers = {}; // id -> { bg: HTMLImageElement[], mg: HTMLImageElement[], fg: HTMLImageElement[] }
     this.titleBg = null;
     this.loaded = false;
   }
@@ -28,6 +29,11 @@ class AssetManager {
     // Fetch fighter manifests first
     const manifests = {};
     let total = STAGES.length + 1 + FIGHTERS.length; // stages + title + portraits
+    for (const st of STAGES) {
+      if (st.layers) {
+        total += (st.layers.bg?.length || 0) + (st.layers.mg?.length || 0) + (st.layers.fg?.length || 0);
+      }
+    }
     for (const f of FIGHTERS) {
       const res = await fetch(f.manifestSrc);
       const manifest = await res.json();
@@ -51,7 +57,7 @@ class AssetManager {
       })
     );
 
-    // Stages
+    // Stages (plus animated parallax layer frames when present)
     for (const st of STAGES) {
       promises.push(
         this.loadImage(st.src).then((img) => {
@@ -59,6 +65,21 @@ class AssetManager {
           tick();
         })
       );
+      if (st.layers) {
+        const entry = { bg: [], mg: [], fg: [] };
+        this.stageLayers[st.id] = entry;
+        for (const key of ['bg', 'mg', 'fg']) {
+          const srcs = st.layers[key] || [];
+          srcs.forEach((src, i) => {
+            promises.push(
+              this.loadImage(src).then((img) => {
+                entry[key][i] = img;
+                tick();
+              })
+            );
+          });
+        }
+      }
     }
 
     // Fighter sheets & portraits
@@ -95,6 +116,10 @@ class AssetManager {
 
   getStageImage(id) {
     return this.stages[id] || this.stages[STAGES[0].id];
+  }
+
+  getStageLayers(id) {
+    return this.stageLayers[id] || null;
   }
 }
 
