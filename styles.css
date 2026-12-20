@@ -653,6 +653,7 @@ html, body {
   position: absolute;
   inset: auto 0 0 0;
   background: rgba(9, 13, 22, 0.90);
+  color: #fef3c7;
   font-family: var(--font-ui);
   font-weight: 800;
   font-size: 0.76cqw;

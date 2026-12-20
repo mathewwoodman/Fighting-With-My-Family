@@ -1525,9 +1525,9 @@ export class FightingEngine {
     ctx.scale(this.cameraZoom, this.cameraZoom);
     ctx.translate(-clampedCamX, -H / 2);
 
-    // Stage background: animated multi-layer parallax OR classic single-screen stage
+    // Stage background: TRUE multi-layer animated parallax OR classic single-screen stage
     const layers = this.stage.parallax ? assets.getStageLayers(this.stage.id) : null;
-    if (layers && layers.bg?.length) {
+    if (layers && layers.mg?.length) {
       const worldW = this.worldWidth;
       const tSec = this.frameCount / 60;
       const drawPingPong = (frames, fps, alphaBase = 1) => {
@@ -1539,7 +1539,6 @@ export class FightingEngine {
           ctx.restore();
           return;
         }
-        // Ping-pong sequence: e.g. [0, 1, 2, 3, 2, 1]
         const seqLen = frames.length * 2 - 2;
         const pos = (tSec * fps) % seqLen;
         const i0 = Math.floor(pos);
@@ -1557,33 +1556,98 @@ export class FightingEngine {
         ctx.restore();
       };
 
-      // Layer 1: Animated sky/moon/distant trees + glowing houses
-      drawPingPong(layers.bg, this.stage.layers.bgFps || 2.8, 1);
+      const camDelta = clampedCamX - this.stageCenterX;
 
-      // Subtle slow-drifting moonlit fog veil behind midground (0.86x parallax!)
+      // PLANE 1 (0.25x parallax): Deep starry indigo-purple twilight sky!
+      if (layers.bg?.[0]) {
+        const bgP = this.stage.layers.bgParallax ?? 0.25;
+        const bgW = this.stage.layers.bgWidth ?? 3600;
+        const bgX = Math.max(
+          clampedCamX + W / 2 - bgW,
+          Math.min(clampedCamX - W / 2, this.stageCenterX - bgW / 2 + camDelta * (1 - bgP))
+        );
+        ctx.drawImage(layers.bg[0], bgX, 0, bgW, H);
+      } else {
+        ctx.fillStyle = '#10142a';
+        ctx.fillRect(clampedCamX - W * 0.65, 0, W * 1.3, H);
+      }
+
+      // PLANE 2 (0.38x parallax): Crisp glowing Full Moon, drifting cloud bands & flapping bats!
       ctx.save();
-      const fogOff = ((clampedCamX - this.stageCenterX) * 0.14 - tSec * 18) % 640;
-      const fogGrad = ctx.createLinearGradient(0, 420, 0, H);
-      fogGrad.addColorStop(0, 'rgba(120, 160, 210, 0)');
-      fogGrad.addColorStop(0.55, 'rgba(150, 185, 220, 0.09)');
-      fogGrad.addColorStop(1, 'rgba(180, 200, 230, 0.14)');
-      ctx.fillStyle = fogGrad;
-      ctx.fillRect(clampedCamX - W * 0.65, 420, W * 1.3, H - 420);
-      for (let k = -1; k < 4; k++) {
-        const fx = clampedCamX - W * 0.6 + k * 640 + fogOff;
-        const fy = 595 + Math.sin(tSec * 0.4 + k * 1.9) * 14;
-        const g = ctx.createRadialGradient(fx, fy, 20, fx, fy, 280);
-        g.addColorStop(0, 'rgba(200, 215, 240, 0.12)');
-        g.addColorStop(1, 'rgba(200, 215, 240, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(fx - 280, fy - 120, 560, 240);
+      const moonWorldX = this.stageCenterX - 310 + camDelta * (1 - 0.34);
+      const moonY = 92;
+      const halo = ctx.createRadialGradient(moonWorldX, moonY, 16, moonWorldX, moonY, 180);
+      halo.addColorStop(0, 'rgba(224, 242, 254, 0.85)');
+      halo.addColorStop(0.28, 'rgba(186, 230, 253, 0.30)');
+      halo.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(moonWorldX, moonY, 180, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f1f5f9';
+      ctx.beginPath();
+      ctx.arc(moonWorldX, moonY, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.55)';
+      ctx.beginPath();
+      ctx.arc(moonWorldX - 13, moonY - 9, 10, 0, Math.PI * 2);
+      ctx.arc(moonWorldX + 12, moonY + 10, 7, 0, Math.PI * 2);
+      ctx.arc(moonWorldX - 4, moonY + 15, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Drifting translucent twilight clouds (0.42x parallax + gentle wind!)
+      for (let c = 0; c < 6; c++) {
+        const span = 2200;
+        const rawX = (c * 390 + tSec * (12 + (c % 3) * 5)) % span;
+        const cxCloud = this.stageCenterX - span / 2 + rawX + camDelta * (1 - 0.42);
+        const cyCloud = 58 + (c % 3) * 38;
+        ctx.fillStyle = c % 2 === 0 ? 'rgba(99, 102, 165, 0.16)' : 'rgba(126, 87, 152, 0.14)';
+        ctx.beginPath();
+        ctx.ellipse(cxCloud, cyCloud, 175 + (c % 2) * 55, 22 + (c % 3) * 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Flapping bat silhouettes gliding smoothly past the moon (0.46x parallax!)
+      ctx.strokeStyle = '#090b18';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      for (let b = 0; b < 5; b++) {
+        const span = 1800;
+        const bx = this.stageCenterX - span / 2 + ((b * 360 + tSec * (44 + b * 7)) % span) + camDelta * (1 - 0.46);
+        const by = 64 + (b % 3) * 32 + Math.sin(tSec * 2.4 + b * 2.1) * 14;
+        const flap = Math.sin(tSec * 11 + b * 1.7) * 6;
+        ctx.beginPath();
+        ctx.moveTo(bx - 12, by + flap);
+        ctx.quadraticCurveTo(bx - 5, by - 5, bx, by);
+        ctx.quadraticCurveTo(bx + 5, by - 5, bx + 12, by + flap);
+        ctx.stroke();
       }
       ctx.restore();
 
-      // Layer 2: Animated midground (flickering windows, ghosts, spooky silhouettes)
+      // PLANE 3 (1.00x): Animated houses, flickering windows, ghosts, pumpkins & trees (zero double-ghosting!)
       drawPingPong(layers.mg, this.stage.layers.mgFps || 2.3, 1);
 
-      // Layer 3: Foreground (asphalt lane, cheering FIGHT! kids, cemetery gravestones, roadblock) locked 1:1 to fighters!
+      // PLANE 4 (0.82x parallax): Subtle moonlit rolling fog drifting behind the street kids & fighters
+      ctx.save();
+      const fogOff = ((-camDelta * 0.18) - tSec * 22) % 640;
+      const fogGrad = ctx.createLinearGradient(0, 440, 0, H);
+      fogGrad.addColorStop(0, 'rgba(130, 165, 215, 0)');
+      fogGrad.addColorStop(0.58, 'rgba(150, 185, 225, 0.08)');
+      fogGrad.addColorStop(1, 'rgba(180, 200, 230, 0.13)');
+      ctx.fillStyle = fogGrad;
+      ctx.fillRect(clampedCamX - W * 0.65, 440, W * 1.3, H - 440);
+      for (let k = -1; k < 4; k++) {
+        const fx = clampedCamX - W * 0.6 + k * 640 + fogOff;
+        const fy = 602 + Math.sin(tSec * 0.45 + k * 1.9) * 12;
+        const g = ctx.createRadialGradient(fx, fy, 18, fx, fy, 260);
+        g.addColorStop(0, 'rgba(205, 220, 245, 0.13)');
+        g.addColorStop(1, 'rgba(205, 220, 245, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(fx - 260, fy - 110, 520, 220);
+      }
+      ctx.restore();
+
+      // PLANE 5 (1.00x): Foreground street, cheering FIGHT! kids, ghost dog, cemetery gravestones & roadblock
       drawPingPong(layers.fg, 1, 1);
     } else {
       const stImg = assets.getStageImage(this.stage.id);
@@ -1725,6 +1789,39 @@ export class FightingEngine {
       ctx.strokeText(c.text, c.x, c.y);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, c.x, c.y);
+      ctx.restore();
+    }
+
+    // PLANE 6 (1.38x foreground parallax OVER fighters): crisp autumn leaves & wispy road mist for unmistakable 2.5D depth!
+    if (this.stage.parallax) {
+      const tSec = this.frameCount / 60;
+      const camDelta = clampedCamX - this.stageCenterX;
+      ctx.save();
+      const span = 1800;
+      // Soft wispy road mist drifting faster across the very bottom curb
+      for (let m = 0; m < 4; m++) {
+        const mx = clampedCamX - span / 2 + (((m * 470 - camDelta * 0.38 - tSec * 36) % span) + span) % span;
+        const my = 696 + Math.sin(tSec * 0.8 + m * 2.1) * 8;
+        const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 210);
+        mg.addColorStop(0, 'rgba(196, 181, 253, 0.14)');
+        mg.addColorStop(1, 'rgba(196, 181, 253, 0)');
+        ctx.fillStyle = mg;
+        ctx.fillRect(mx - 210, my - 70, 420, 140);
+      }
+      // Blowing autumn maple leaves scrolling past at 1.38x speed!
+      for (let l = 0; l < 11; l++) {
+        const lx = clampedCamX - span / 2 + (((l * 172 - camDelta * 0.38 - tSec * (54 + (l % 4) * 14)) % span) + span) % span;
+        const ly = (l * 83 + tSec * (28 + (l % 3) * 10)) % (H - 30) + 15;
+        const ang = tSec * (1.8 + (l % 3) * 0.7) + l;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(ang);
+        ctx.fillStyle = l % 3 === 0 ? 'rgba(234, 88, 12, 0.72)' : l % 3 === 1 ? 'rgba(217, 119, 6, 0.65)' : 'rgba(180, 83, 9, 0.68)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7 + (l % 3) * 2, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.restore();
     }
 

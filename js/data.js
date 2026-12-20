@@ -63,12 +63,10 @@ export const STAGES = [
     parallax: true,
     layers: {
       bg: [
-        'assets/stages/dunham_croft/bg_0.jpg',
-        'assets/stages/dunham_croft/bg_1.jpg',
-        'assets/stages/dunham_croft/bg_2.jpg',
-        'assets/stages/dunham_croft/bg_3.jpg',
+        'assets/stages/dunham_croft/sky.jpg',
       ],
-      bgFps: 2.8,
+      bgParallax: 0.25,
+      bgWidth: 3600,
       mg: [
         'assets/stages/dunham_croft/mg_0.webp',
         'assets/stages/dunham_croft/mg_1.webp',
