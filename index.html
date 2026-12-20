@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fighting With My Family — Arcade Edition</title>
+  <meta name="description" content="A Street Fighter-inspired family fighting game featuring Mat & Britt across cozy arcade stages." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700&family=Press+Start+2P&family=Russo+One&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <div id="viewport">
+      <!-- Main 1280x720 game canvas -->
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- Subtle CRT scanline sheen (toggleable) -->
+      <div id="scanlines" class="scanlines" aria-hidden="true"></div>
+
+      <!-- Persistent top-right utility strip -->
+      <div id="util-bar">
+        <button id="btn-mute" class="util-btn" title="Mute / Unmute Audio (M)" aria-label="Toggle audio">SFX</button>
+        <button id="btn-scanlines" class="util-btn" title="Toggle CRT Scanlines" aria-label="Toggle scanlines">CRT</button>
+      </div>
+
+      <!-- ============ LOADING SCREEN ============ -->
+      <section id="screen-loading" class="screen active">
+        <div class="loading-box">
+          <div class="loading-title">FIGHTING WITH MY FAMILY</div>
+          <div class="loading-sub">Loading fighters &amp; stages…</div>
+          <div class="loading-track">
+            <div id="loading-fill" class="loading-fill"></div>
+          </div>
+          <div id="loading-pct" class="loading-pct">0%</div>
+        </div>
+      </section>
+
+      <!-- ============ TITLE SCREEN ============ -->
+      <section id="screen-title" class="screen">
+        <div class="title-backdrop"></div>
+        <div class="title-content">
+          <div class="title-edition">ARCADE EDITION</div>
+          <h1 class="title-logo">
+            <span class="logo-top">FIGHTING</span>
+            <span class="logo-mid">WITH MY</span>
+            <span class="logo-bot">FAMILY</span>
+          </h1>
+          <div class="title-fighters">
+            <canvas id="title-p1-canvas" width="280" height="240" class="title-sprite p1"></canvas>
+            <div class="title-vs-badge">VS</div>
+            <canvas id="title-p2-canvas" width="280" height="240" class="title-sprite p2"></canvas>
+          </div>
+          <button id="btn-start" class="start-prompt">PRESS ENTER OR CLICK TO PLAY</button>
+          <div class="title-footer">MAT &amp; BRITT • 2-PLAYER SHARED KEYBOARD • ARCADE DEMO</div>
+        </div>
+      </section>
+
+      <!-- ============ MAIN MENU ============ -->
+      <section id="screen-menu" class="screen">
+        <div class="menu-backdrop"></div>
+        <div class="menu-layout">
+          <div class="menu-header">
+            <div class="menu-logo-sm">FIGHTING WITH MY FAMILY</div>
+            <div class="menu-tag">SELECT MODE</div>
+          </div>
+          <div class="menu-list" role="menu">
+            <button class="menu-btn active" data-mode="arcade">
+              <span class="mb-title">ARCADE MODE</span>
+              <span class="mb-desc">Best-of-3 ladder across all 3 family stages</span>
+            </button>
+            <button class="menu-btn" data-mode="versus">
+              <span class="mb-title">2P VERSUS</span>
+              <span class="mb-desc">Local head-to-head on shared keyboard</span>
+            </button>
+            <button class="menu-btn" data-mode="training">
+              <span class="mb-title">TRAINING MODE</span>
+              <span class="mb-desc">Hitboxes, frame data, dummy AI &amp; infinite meter</span>
+            </button>
+            <button class="menu-btn" data-mode="demo">
+              <span class="mb-title">CPU DEMO</span>
+              <span class="mb-desc">Watch Mat vs Britt arcade attract battle</span>
+            </button>
+            <button class="menu-btn secondary" id="btn-menu-controls">
+              <span class="mb-title">CONTROLS &amp; MOVES</span>
+              <span class="mb-desc">View keybindings and signature specials</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CHARACTER SELECT ============ -->
+      <section id="screen-select" class="screen">
+        <div class="select-backdrop"></div>
+        <div class="select-topbar">
+          <button id="btn-select-back" class="ghost-btn">◀ BACK</button>
+          <div class="select-heading">
+            <span id="select-mode-pill" class="mode-pill">ARCADE MODE</span>
+            <h2 id="select-title">CHOOSE YOUR FIGHTER</h2>
+          </div>
+          <div class="select-options">
+            <label id="opt-diff-wrap" class="opt-chip">
+              <span>CPU</span>
+              <select id="sel-difficulty">
+                <option value="easy">EASY</option>
+                <option value="normal" selected>NORMAL</option>
+                <option value="hard">HARD</option>
+              </select>
+            </label>
+            <label id="opt-time-wrap" class="opt-chip">
+              <span>TIME</span>
+              <select id="sel-timer">
+                <option value="60">60</option>
+                <option value="99" selected>99</option>
+                <option value="120">120</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="select-main">
+          <!-- P1 Live Preview -->
+          <div class="fighter-preview p1" id="preview-p1">
+            <div class="preview-badge p1">P1</div>
+            <div class="preview-status" id="status-p1">SELECTING…</div>
+            <canvas id="sel-p1-canvas" width="280" height="240" class="preview-canvas"></canvas>
+            <div class="preview-name" id="name-p1">MAT</div>
+            <div class="preview-epithet" id="epithet-p1">The Saber Collector</div>
+            <div class="preview-stats" id="stats-p1"></div>
+          </div>
+
+          <!-- Center Roster Grid -->
+          <div class="select-center">
+            <div class="roster-grid" id="roster-grid"></div>
+            <div class="stage-picker">
+              <div class="stage-picker-label">STAGE</div>
+              <div class="stage-cards" id="stage-cards"></div>
+            </div>
+            <div class="select-actions">
+              <button id="btn-fight-go" class="cta-btn" disabled>LOCK IN FIGHTERS</button>
+            </div>
+            <div class="select-hint" id="select-hint">Click portraits or use A/D &amp; Enter (2P: Arrows &amp; J)</div>
+          </div>
+
+          <!-- P2 Live Preview -->
+          <div class="fighter-preview p2" id="preview-p2">
+            <div class="preview-badge p2" id="badge-p2">CPU</div>
+            <div class="preview-status" id="status-p2">WAITING…</div>
+            <canvas id="sel-p2-canvas" width="280" height="240" class="preview-canvas flip"></canvas>
+            <div class="preview-name" id="name-p2">BRITT</div>
+            <div class="preview-epithet" id="epithet-p2">The Anchor Ace</div>
+            <div class="preview-stats" id="stats-p2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ VS SPLASH ============ -->
+      <section id="screen-vs" class="screen">
+        <div class="vs-bg"></div>
+        <div class="vs-side left" id="vs-p1">
+          <img id="vs-p1-img" src="" alt="" />
+          <div class="vs-name" id="vs-p1-name">MAT</div>
+        </div>
+        <div class="vs-center">
+          <div class="vs-mark">VS</div>
+          <div class="vs-stage" id="vs-stage-name">LIVING ROOM DOJO</div>
+        </div>
+        <div class="vs-side right" id="vs-p2">
+          <img id="vs-p2-img" src="" alt="" />
+          <div class="vs-name" id="vs-p2-name">BRITT</div>
+        </div>
+      </section>
+
+      <!-- ============ FIGHT HUD ============ -->
+      <div id="fight-hud" class="hud hidden">
+        <div class="hud-top">
+          <!-- P1 Health -->
+          <div class="hud-fighter p1">
+            <img id="hud-p1-portrait" class="hud-portrait" src="" alt="" />
+            <div class="hud-bar-col">
+              <div class="hud-name-row">
+                <span class="hud-name" id="hud-p1-name">MAT</span>
+                <div class="hud-wins" id="hud-p1-wins">
+                  <span class="win-orb"></span><span class="win-orb"></span>
+                </div>
+              </div>
+              <div class="hp-frame">
+                <div id="hud-p1-drain" class="hp-drain"></div>
+                <div id="hud-p1-hp" class="hp-fill"></div>
+              </div>
+              <div class="guard-frame">
+                <div id="hud-p1-guard" class="guard-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Timer -->
+          <div class="hud-timer-box">
+            <div id="hud-timer" class="hud-timer">99</div>
+            <div id="hud-round-label" class="hud-round-label">RD 1</div>
+          </div>
+
+          <!-- P2 Health -->
+          <div class="hud-fighter p2">
+            <div class="hud-bar-col">
+              <div class="hud-name-row">
+                <div class="hud-wins" id="hud-p2-wins">
+                  <span class="win-orb"></span><span class="win-orb"></span>
+                </div>
+                <span class="hud-name" id="hud-p2-name">BRITT</span>
+              </div>
+              <div class="hp-frame">
+                <div id="hud-p2-drain" class="hp-drain"></div>
+                <div id="hud-p2-hp" class="hp-fill"></div>
+              </div>
+              <div class="guard-frame">
+                <div id="hud-p2-guard" class="guard-fill"></div>
+              </div>
+            </div>
+            <img id="hud-p2-portrait" class="hud-portrait" src="" alt="" />
+          </div>
+        </div>
+
+        <!-- Dynamic Combo Counters -->
+        <div id="combo-p1" class="combo-badge p1 hidden">
+          <span class="combo-num">0</span>
+          <span class="combo-txt">HITS</span>
+          <span class="combo-dmg">0 DMG</span>
+        </div>
+        <div id="combo-p2" class="combo-badge p2 hidden">
+          <span class="combo-num">0</span>
+          <span class="combo-txt">HITS</span>
+          <span class="combo-dmg">0 DMG</span>
+        </div>
+
+        <!-- Center Announcer Banner -->
+        <div id="announcer" class="announcer hidden">
+          <div id="announcer-main" class="announcer-main">ROUND 1</div>
+          <div id="announcer-sub" class="announcer-sub"></div>
+        </div>
+
+        <!-- Demo Attract Mode banner -->
+        <div id="demo-bar" class="demo-bar hidden">
+          <span>CPU DEMO MODE</span>
+          <button id="btn-exit-demo" class="cta-btn sm">PRESS TO PLAY</button>
+        </div>
+
+        <!-- Training Mode live panel -->
+        <div id="training-panel" class="training-panel hidden">
+          <div class="tr-row">
+            <label>Dummy
+              <select id="tr-dummy">
+                <option value="stand">Stand</option>
+                <option value="crouch">Crouch</option>
+                <option value="block">Block All</option>
+                <option value="jump">Jump</option>
+                <option value="cpu">CPU Fight</option>
+              </select>
+            </label>
+            <button id="tr-hitbox" class="tr-btn on">Hitboxes</button>
+            <button id="tr-inf-hp" class="tr-btn on">Auto Heal</button>
+            <button id="tr-inf-super" class="tr-btn">Max Super</button>
+          </div>
+          <div class="tr-data" id="tr-data">
+            Frame data appears on hit / block
+          </div>
+        </div>
+
+        <!-- Bottom Super Meters -->
+        <div class="hud-bottom">
+          <div class="super-col p1">
+            <div class="super-label" id="super-p1-label">SUPER</div>
+            <div class="super-frame">
+              <div id="hud-p1-super" class="super-fill"></div>
+            </div>
+          </div>
+          <div class="hud-bottom-mid">
+            <button id="btn-pause" class="mini-hud-btn">ESC • MENU</button>
+          </div>
+          <div class="super-col p2">
+            <div class="super-label" id="super-p2-label">SUPER</div>
+            <div class="super-frame">
+              <div id="hud-p2-super" class="super-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VICTORY / MATCH OVER ============ -->
+      <section id="screen-victory" class="screen">
+        <div class="victory-overlay">
+          <div class="victory-card">
+            <div class="victory-kicker" id="vic-kicker">VICTORY!</div>
+            <div class="victory-layout">
+              <div class="vic-portrait-wrap">
+                <img id="vic-portrait" src="" alt="" />
+              </div>
+              <div class="vic-info">
+                <h2 id="vic-name">MAT WINS</h2>
+                <p id="vic-quote" class="vic-quote">"May the floral shirt be with you!"</p>
+                <div class="vic-score" id="vic-score">2 – 0 • LIVING ROOM DOJO</div>
+                <div class="vic-buttons">
+                  <button id="btn-vic-primary" class="cta-btn">REMATCH</button>
+                  <button id="btn-vic-select" class="ghost-btn">CHARACTER SELECT</button>
+                  <button id="btn-vic-menu" class="ghost-btn">MAIN MENU</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PAUSE / CONTROLS MODAL ============ -->
+      <div id="modal-pause" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3 id="modal-title">PAUSED • CONTROLS &amp; MOVES</h3>
+            <button id="btn-modal-close" class="ghost-btn">✕ CLOSE</button>
+          </div>
+          <div class="modal-grid">
+            <div class="ctrl-box">
+              <h4>PLAYER 1 (or Solo)</h4>
+              <ul>
+                <li><span>Move / Jump / Crouch</span><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></li>
+                <li><span>Light / Heavy Punch</span><span class="keys"><kbd>F</kbd><kbd>G</kbd></span></li>
+                <li><span>Light / Heavy Kick</span><span class="keys"><kbd>R</kbd><kbd>T</kbd></span></li>
+                <li><span>Special 1 (Saber / Anchor)</span><span class="keys"><kbd>H</kbd> or <kbd>↓↙←+Atk</kbd></span></li>
+                <li><span>Special 2 (Ball / Star)</span><span class="keys"><kbd>Y</kbd> or <kbd>↓↘→+Atk</kbd></span></li>
+                <li><span>SUPER (100% Meter)</span><span class="keys"><kbd>V</kbd> / <kbd>Q</kbd></span></li>
+                <li><span>Close Throw / Grab</span><span class="keys"><kbd>E</kbd></span></li>
+                <li><span>Dash / Backdash</span><span class="keys"><kbd>A×2</kbd> / <kbd>D×2</kbd></span></li>
+              </ul>
+              <p class="ctrl-note">In 1P Arcade &amp; Training, Arrow Keys + J/K/U/I/L/O also work!</p>
+            </div>
+            <div class="ctrl-box">
+              <h4>PLAYER 2 (Local Versus)</h4>
+              <ul>
+                <li><span>Move / Jump / Crouch</span><span class="keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></li>
+                <li><span>Light / Heavy Punch</span><span class="keys"><kbd>J</kbd><kbd>K</kbd></span></li>
+                <li><span>Light / Heavy Kick</span><span class="keys"><kbd>U</kbd><kbd>I</kbd></span></li>
+                <li><span>Special 1 (Saber / Anchor)</span><span class="keys"><kbd>L</kbd> or <kbd>↓↙←+Atk</kbd></span></li>
+                <li><span>Special 2 (Ball / Star)</span><span class="keys"><kbd>O</kbd> or <kbd>↓↘→+Atk</kbd></span></li>
+                <li><span>SUPER (100% Meter)</span><span class="keys"><kbd>P</kbd></span></li>
+                <li><span>Close Throw / Grab</span><span class="keys"><kbd>N</kbd></span></li>
+                <li><span>Block High / Low</span><span class="keys"><kbd>Back</kbd> / <kbd>↓+Back</kbd></span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="moves-strip" id="modal-moves"></div>
+          <div class="modal-footer" id="pause-footer">
+            <button id="btn-resume" class="cta-btn sm">RESUME</button>
+            <button id="btn-pause-select" class="ghost-btn">CHARACTER SELECT</button>
+            <button id="btn-pause-menu" class="ghost-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

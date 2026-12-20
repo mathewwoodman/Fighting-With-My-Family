@@ -1,0 +1,194 @@
+{
+  "id": "mat",
+  "name": "Mat",
+  "cellWidth": 280,
+  "cellHeight": 240,
+  "anchorX": 126,
+  "baselineY": 224,
+  "standHeight": 192,
+  "animations": {
+    "idle": {
+      "src": "assets/fighters/mat/idle.png",
+      "frames": 16,
+      "fps": 8,
+      "loop": true,
+      "scaleApplied": 0.853
+    },
+    "selectConfirm": {
+      "src": "assets/fighters/mat/selectConfirm.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.861
+    },
+    "victory": {
+      "src": "assets/fighters/mat/victory.png",
+      "frames": 16,
+      "fps": 10,
+      "loop": false,
+      "scaleApplied": 0.861
+    },
+    "walkForward": {
+      "src": "assets/fighters/mat/walkForward.png",
+      "frames": 16,
+      "fps": 14,
+      "loop": true,
+      "scaleApplied": 1.011
+    },
+    "walkBack": {
+      "src": "assets/fighters/mat/walkBack.png",
+      "frames": 16,
+      "fps": 14,
+      "loop": true,
+      "scaleApplied": 1.011
+    },
+    "crouch": {
+      "src": "assets/fighters/mat/crouch.png",
+      "frames": 16,
+      "fps": 22,
+      "loop": false,
+      "scaleApplied": 0.881
+    },
+    "jump": {
+      "src": "assets/fighters/mat/jump.png",
+      "frames": 16,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.985
+    },
+    "flipForward": {
+      "src": "assets/fighters/mat/flipForward.png",
+      "frames": 16,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 1.049
+    },
+    "flipBack": {
+      "src": "assets/fighters/mat/flipBack.png",
+      "frames": 16,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.897
+    },
+    "lightPunch": {
+      "src": "assets/fighters/mat/lightPunch.png",
+      "frames": 8,
+      "fps": 28,
+      "loop": false,
+      "scaleApplied": 0.857
+    },
+    "heavyPunch": {
+      "src": "assets/fighters/mat/heavyPunch.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.857
+    },
+    "lightKick": {
+      "src": "assets/fighters/mat/lightKick.png",
+      "frames": 8,
+      "fps": 26,
+      "loop": false,
+      "scaleApplied": 0.824
+    },
+    "heavyKick": {
+      "src": "assets/fighters/mat/heavyKick.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.824
+    },
+    "crouchPunch": {
+      "src": "assets/fighters/mat/crouchPunch.png",
+      "frames": 16,
+      "fps": 24,
+      "loop": false,
+      "scaleApplied": 0.954
+    },
+    "crouchKick": {
+      "src": "assets/fighters/mat/crouchKick.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.869
+    },
+    "airKickForward": {
+      "src": "assets/fighters/mat/airKickForward.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.946
+    },
+    "airKickBack": {
+      "src": "assets/fighters/mat/airKickBack.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.857
+    },
+    "block": {
+      "src": "assets/fighters/mat/block.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.881
+    },
+    "crouchBlock": {
+      "src": "assets/fighters/mat/crouchBlock.png",
+      "frames": 16,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.783
+    },
+    "hitStand": {
+      "src": "assets/fighters/mat/hitStand.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 1.049
+    },
+    "hitCrouch": {
+      "src": "assets/fighters/mat/hitCrouch.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.854
+    },
+    "hitAir": {
+      "src": "assets/fighters/mat/hitAir.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 1.157
+    },
+    "hitAirFront": {
+      "src": "assets/fighters/mat/hitAirFront.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.923
+    },
+    "knockdown": {
+      "src": "assets/fighters/mat/knockdown.png",
+      "frames": 16,
+      "fps": 15,
+      "loop": false,
+      "scaleApplied": 0.906
+    },
+    "special1": {
+      "src": "assets/fighters/mat/special1.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.857
+    },
+    "special2": {
+      "src": "assets/fighters/mat/special2.png",
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "scaleApplied": 0.835
+    }
+  },
+  "portrait": "assets/fighters/mat/portrait.png"
+}
