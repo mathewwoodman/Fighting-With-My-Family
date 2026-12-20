@@ -12,6 +12,67 @@ class SoundEngine {
     this.sfxBus = null;
     this.bgmGain = null;
     this.noiseCache = {};
+    this.sampleUrls = {
+      cameraFlash: 'assets/sfx/camera_flash.mp3',
+      lightsaber: 'assets/sfx/lightsaber.mp3',
+    };
+    this.rawSamples = {};
+    this.samples = {};
+    this.loadingSamples = false;
+  }
+
+  async preloadSamples() {
+    if (this.loadingSamples) return;
+    this.loadingSamples = true;
+    await Promise.all(
+      Object.entries(this.sampleUrls).map(async ([key, url]) => {
+        if (this.rawSamples[key] || this.samples[key]) return;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return;
+          this.rawSamples[key] = await res.arrayBuffer();
+        } catch {
+          // Graceful fallback to procedural synth SFX
+        }
+      })
+    );
+    if (this.ctx) {
+      await this.decodeSamples();
+    }
+  }
+
+  async decodeSamples() {
+    if (!this.ctx) return;
+    await Promise.all(
+      Object.entries(this.rawSamples).map(async ([key, buf]) => {
+        if (this.samples[key] || !buf) return;
+        try {
+          // Clone buffer since decodeAudioData detaches the original
+          const copy = buf.slice(0);
+          this.samples[key] = await this.ctx.decodeAudioData(copy);
+        } catch {
+          // Fallback to synth
+        }
+      })
+    );
+  }
+
+  playSample(key, { vol = 0.9, rate = 1.0, maxDur = null, delay = 0 } = {}) {
+    const buf = this.samples[key];
+    if (!buf || !this.ctx || this.muted) return false;
+    const t = this.ctx.currentTime + delay;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(rate, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    src.connect(g);
+    g.connect(this.master);
+    src.start(t);
+    if (maxDur) {
+      src.stop(t + maxDur);
+    }
+    return true;
   }
 
   unlock() {
@@ -52,6 +113,8 @@ class SoundEngine {
       this.bgmGain = this.ctx.createGain();
       this.bgmGain.gain.value = 0.14;
       this.bgmGain.connect(this.master);
+
+      this.decodeSamples();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -241,29 +304,46 @@ class SoundEngine {
         });
         break;
       case 'cameraFlash':
-        // Crisp twin mechanical shutter click + bright pop flash + capacitor whine!
-        this.playNoise(0.018, 3600, 0.52, 2.2, 0, 'bandpass');
-        this.playNoise(0.022, 2800, 0.46, 2.0, 0.028, 'bandpass');
-        this.playTone(165, 52, 0.16, 'sine', 0.62, 0.04); // flash thump
-        this.playNoise(0.18, 4200, 0.5, 0.8, 0.04, 'highpass', 1200); // blinding flash burst
-        this.playTone(1800, 2850, 0.26, 'sine', 0.1, 0.07); // soft capacitor recharge whine
+        if (this.playSample('cameraFlash', { vol: 1.0 })) {
+          // Subtle bass thump underneath for arcade punch
+          this.playTone(135, 48, 0.14, 'sine', 0.36);
+        } else {
+          // Fallback: crisp twin shutter click + bright pop flash
+          this.playNoise(0.018, 3600, 0.52, 2.2, 0, 'bandpass');
+          this.playNoise(0.022, 2800, 0.46, 2.0, 0.028, 'bandpass');
+          this.playTone(165, 52, 0.16, 'sine', 0.62, 0.04);
+          this.playNoise(0.18, 4200, 0.5, 0.8, 0.04, 'highpass', 1200);
+          this.playTone(1800, 2850, 0.26, 'sine', 0.1, 0.07);
+        }
         break;
       case 'saber':
-        // Beefy plasma hum + doppler swing
-        this.playTone(95, 165, 0.18, 'sawtooth', 0.36);
-        this.playTone(190, 88, 0.28, 'sawtooth', 0.28, 0.05);
-        this.playTone(110, 44, 0.22, 'sine', 0.52, 0.02);
-        this.playNoise(0.24, 1850, 0.28, 2.4, 0.02, 'bandpass', 560);
+        if (this.playSample('lightsaber', { vol: 0.95, rate: 1.0 })) {
+          this.playTone(110, 42, 0.18, 'sine', 0.32);
+        } else {
+          this.playTone(95, 165, 0.18, 'sawtooth', 0.36);
+          this.playTone(190, 88, 0.28, 'sawtooth', 0.28, 0.05);
+          this.playTone(110, 44, 0.22, 'sine', 0.52, 0.02);
+          this.playNoise(0.24, 1850, 0.28, 2.4, 0.02, 'bandpass', 560);
+        }
         break;
       case 'saberSuper':
-        this.playImpact({
-          subStart: 130, subEnd: 26, subDur: 0.48,
-          bodyStart: 260, bodyEnd: 70, bodyDur: 0.38,
-          crackFreq: 2100, crackDur: 0.26, vol: 1.25,
-          reverbEcho: true,
-        });
-        this.playTone(115, 340, 0.22, 'sawtooth', 0.36);
-        this.playTone(340, 75, 0.46, 'sawtooth', 0.34, 0.12);
+        if (this.playSample('lightsaber', { vol: 1.08, rate: 0.88 })) {
+          this.playImpact({
+            subStart: 130, subEnd: 26, subDur: 0.48,
+            bodyStart: 220, bodyEnd: 60, bodyDur: 0.3,
+            crackFreq: 1900, crackDur: 0.18, vol: 0.95,
+            reverbEcho: true,
+          });
+        } else {
+          this.playImpact({
+            subStart: 130, subEnd: 26, subDur: 0.48,
+            bodyStart: 260, bodyEnd: 70, bodyDur: 0.38,
+            crackFreq: 2100, crackDur: 0.26, vol: 1.25,
+            reverbEcho: true,
+          });
+          this.playTone(115, 340, 0.22, 'sawtooth', 0.36);
+          this.playTone(340, 75, 0.46, 'sawtooth', 0.34, 0.12);
+        }
         break;
       case 'pokeball':
         this.playTone(290, 740, 0.09, 'triangle', 0.32);

@@ -1207,8 +1207,17 @@ export class FightingEngine {
     this.bannerSub = isPerfect ? `${winner.def.name} FLAWLESS VICTORY` : `ROUND ${this.roundNumber}`;
     this.bannerColor = winner.def.accent || '#ffd43b';
     this.phase = 'roundOver';
-    this.phaseTimer = 115;
-    if (this.mode !== 'demo') sound.play('victory');
+    this.phaseTimer = 148;
+    if (this.mode !== 'demo') {
+      sound.play('victory');
+      if (winner.def.id === 'mat') {
+        sound.play('saber');
+      } else if (winner.def.id === 'britt') {
+        setTimeout(() => {
+          if (this.phase === 'roundOver') sound.play('cameraFlash');
+        }, 900);
+      }
+    }
   }
 
   triggerShake(intensity, frames) {

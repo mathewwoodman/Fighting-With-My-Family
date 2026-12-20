@@ -25,16 +25,16 @@
     "selectConfirm": {
       "src": "assets/fighters/britt/selectConfirm.png",
       "frames": 16,
-      "fps": 12,
+      "fps": 9,
       "loop": false,
-      "scaleApplied": 1.215
+      "scaleApplied": 1.129
     },
     "victory": {
       "src": "assets/fighters/britt/victory.png",
       "frames": 16,
-      "fps": 11,
+      "fps": 8,
       "loop": false,
-      "scaleApplied": 0.959
+      "scaleApplied": 1.129
     },
     "walkForward": {
       "src": "assets/fighters/britt/walkForward.png",
@@ -231,6 +231,13 @@
       "fps": 20,
       "loop": false,
       "scaleApplied": 1.18
+    },
+    "selectIdle": {
+      "src": "assets/fighters/britt/selectIdle.png",
+      "frames": 16,
+      "fps": 7,
+      "loop": true,
+      "scaleApplied": 1.145
     }
   },
   "portrait": "assets/fighters/britt/portrait.png"

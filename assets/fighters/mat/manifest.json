@@ -18,16 +18,16 @@
     "selectConfirm": {
       "src": "assets/fighters/mat/selectConfirm.png",
       "frames": 16,
-      "fps": 12,
+      "fps": 9,
       "loop": false,
-      "scaleApplied": 0.841
+      "scaleApplied": 0.991
     },
     "victory": {
       "src": "assets/fighters/mat/victory.png",
-      "frames": 16,
+      "frames": 12,
       "fps": 10,
       "loop": false,
-      "scaleApplied": 0.841
+      "scaleApplied": 0.987
     },
     "walkForward": {
       "src": "assets/fighters/mat/walkForward.png",

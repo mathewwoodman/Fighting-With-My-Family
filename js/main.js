@@ -684,8 +684,10 @@ function loop(now) {
   } else if (state.screen === 'select') {
     const p1 = FIGHTERS[state.p1Idx];
     const p2 = FIGHTERS[state.p2Idx];
-    drawPreviewSprite(selP1Ctx, p1.id, state.p1Locked ? 'selectConfirm' : 'idle', state.p1Locked ? state.previewTick - p1ConfirmTick : state.previewTick);
-    drawPreviewSprite(selP2Ctx, p2.id, state.p2Locked && state.mode === 'versus' ? 'selectConfirm' : 'idle', state.p2Locked ? state.previewTick - p2ConfirmTick : state.previewTick);
+    const p1Idle = assets.getFighterAssets(p1.id)?.images.selectIdle ? 'selectIdle' : 'idle';
+    const p2Idle = assets.getFighterAssets(p2.id)?.images.selectIdle ? 'selectIdle' : 'idle';
+    drawPreviewSprite(selP1Ctx, p1.id, state.p1Locked ? 'selectConfirm' : p1Idle, state.p1Locked ? state.previewTick - p1ConfirmTick : state.previewTick);
+    drawPreviewSprite(selP2Ctx, p2.id, state.p2Locked && state.mode === 'versus' ? 'selectConfirm' : p2Idle, state.p2Locked ? state.previewTick - p2ConfirmTick : state.previewTick);
   } else if (state.screen === 'fight') {
     accum += dt;
     while (accum >= GAME_CONFIG.fixedDt) {
@@ -702,6 +704,7 @@ function loop(now) {
 // ==================== BOOT ====================
 async function boot() {
   try {
+    sound.preloadSamples();
     await assets.loadAll((p) => {
       const pct = Math.round(p * 100);
       $('loading-fill').style.width = `${pct}%`;
