@@ -1209,8 +1209,8 @@ kbd {
 }
 .moves-strip {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.2cqw;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9cqw;
   margin-top: 1.1cqw;
 }
 .move-card {

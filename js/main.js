@@ -204,11 +204,13 @@ function buildRosterAndStages() {
     grid.appendChild(card);
   });
 
-  // Extra "Coming Soon" slot for future family members!
-  const soon = document.createElement('div');
-  soon.className = 'roster-card locked-slot';
-  soon.innerHTML = `<div class="locked-plus">+</div><div class="locked-txt">MORE FAMILY<br/>SOON</div>`;
-  grid.appendChild(soon);
+  // Show "Coming Soon" slot only when roster has fewer than 3 fighters
+  if (FIGHTERS.length < 3) {
+    const soon = document.createElement('div');
+    soon.className = 'roster-card locked-slot';
+    soon.innerHTML = `<div class="locked-plus">+</div><div class="locked-txt">MORE FAMILY<br/>SOON</div>`;
+    grid.appendChild(soon);
+  }
 
   const stageCards = $('stage-cards');
   stageCards.innerHTML = '';
@@ -323,13 +325,14 @@ $('btn-fight-go').addEventListener('click', () => {
   sound.play('uiSelect');
   if (state.mode === 'arcade') {
     state.arcadeStep = 0;
-    const opp = FIGHTERS[state.p2Idx].id;
     const self = FIGHTERS[state.p1Idx].id;
-    state.arcadeQueue = [
-      { p2Id: opp, stageId: STAGES[0].id, diff: state.difficulty },
-      { p2Id: opp, stageId: STAGES[2].id, diff: state.difficulty === 'easy' ? 'normal' : state.difficulty },
-      { p2Id: self, stageId: STAGES[1].id, diff: 'hard' },
-    ];
+    const others = FIGHTERS.filter((f) => f.id !== self).map((f) => f.id);
+    const ladderOpps = [...others, self];
+    state.arcadeQueue = ladderOpps.map((oppId, idx) => ({
+      p2Id: oppId,
+      stageId: STAGES[idx % STAGES.length].id,
+      diff: idx === ladderOpps.length - 1 ? 'hard' : (idx === 1 && state.difficulty === 'easy' ? 'normal' : state.difficulty),
+    }));
     const match = state.arcadeQueue[0];
     launchMatch('arcade', self, match.p2Id, match.stageId, match.diff);
   } else {

@@ -172,8 +172,8 @@ export class FighterAI {
           if (me.meter >= 100 && Math.random() < 0.25) {
             out.action = 'super';
           } else {
-            // Britt's s2 (Camera Flash) is melee, so she zones with Anchor Toss (s1)!
-            out.action = me.def.id === 'britt' ? 's1' : (Math.random() < 0.72 ? 's2' : 's1');
+            // Britt zones with Anchor Toss (s1); Robin shoots Football (s2) or lunges with Slide Tackle (s1)!
+            out.action = me.def.id === 'britt' ? 's1' : (me.def.id === 'robin' ? (Math.random() < 0.62 ? 's2' : 's1') : (Math.random() < 0.72 ? 's2' : 's1'));
           }
           this.attackCooldown = 50;
         } else {
@@ -190,9 +190,10 @@ export class FighterAI {
         }
         break;
       case 'poke':
-        if (this.attackCooldown === 0 && dist < 245) {
+        if (this.attackCooldown === 0 && dist < (me.def.id === 'robin' ? 380 : 245)) {
           const r = Math.random();
           if (me.meter >= 100 && r < 0.14) out.action = 'super';
+          else if (me.def.id === 'robin' && dist > 210 && r < 0.68) out.action = 's1';
           else if (r < 0.34) out.action = 'hk';
           else if (r < 0.54) out.action = 'hp';
           else if (r < 0.72) out.action = me.def.id === 'britt' && dist < 215 ? 's2' : 's1';

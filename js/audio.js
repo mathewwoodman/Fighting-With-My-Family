@@ -350,6 +350,28 @@ class SoundEngine {
         this.playTone(740, 380, 0.11, 'square', 0.18, 0.055);
         this.playNoise(0.11, 1400, 0.28, 1.3, 0, 'bandpass', 480);
         break;
+      case 'footballKick':
+        // Hollow leather boot thump + snappy whoosh!
+        this.playTone(210, 68, 0.14, 'sine', 0.72);
+        this.playTone(320, 110, 0.09, 'triangle', 0.44);
+        this.playNoise(0.12, 980, 0.38, 1.1, 0, 'bandpass', 320);
+        break;
+      case 'slideTackle':
+        // Long high-speed turf/carpet slide scrape + whoosh!
+        this.playNoise(0.32, 1650, 0.42, 0.9, 0, 'bandpass', 480);
+        this.playNoise(0.28, 620, 0.36, 0.8, 0.02, 'lowpass', 180);
+        this.playTone(160, 58, 0.22, 'sine', 0.42);
+        break;
+      case 'infernoSlide':
+        // Blazing rocket fire slide + booming bass drop!
+        this.playImpact({
+          subStart: 145, subEnd: 28, subDur: 0.45,
+          bodyStart: 240, bodyEnd: 62, bodyDur: 0.36,
+          crackFreq: 1650, crackDur: 0.24, vol: 1.18,
+          reverbEcho: true,
+        });
+        this.playNoise(0.46, 1150, 0.48, 0.7, 0.02, 'bandpass', 280);
+        break;
       case 'anchor':
         // Heavy iron clang + chain spin whoosh
         this.playTone(145, 58, 0.24, 'sine', 0.65);

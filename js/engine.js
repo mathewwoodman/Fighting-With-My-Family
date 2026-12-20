@@ -92,20 +92,25 @@ class Fighter {
   }
 
   getPushbox() {
-    const w = 78;
-    const h = this.crouching ? 165 : this.grounded ? 260 : 210;
+    const w = this.def.pushboxW || 78;
+    const baseH = this.def.pushboxH || 260;
+    const h = this.crouching ? Math.round(baseH * 0.64) : this.grounded ? baseH : Math.round(baseH * 0.81);
     return { x: this.x - w / 2, y: this.y - h, w, h };
   }
 
   getHurtbox() {
     if (this.state === 'knockdown' || this.invulnTimer > 0) return null;
+    const hw = this.def.hurtboxW || 104;
+    const standH = this.def.hurtboxH || 318;
+    const crouchH = this.def.hurtboxCrouchH || 210;
     if (this.crouching) {
-      return { x: this.x - 54, y: this.y - 210, w: 108, h: 210 };
+      return { x: this.x - (hw + 4) / 2, y: this.y - crouchH, w: hw + 4, h: crouchH };
     }
     if (!this.grounded) {
-      return { x: this.x - 48, y: this.y - 280, w: 96, h: 220 };
+      const airH = Math.round(standH * 0.72);
+      return { x: this.x - (hw - 6) / 2, y: this.y - Math.round(standH * 0.88), w: hw - 6, h: airH };
     }
-    return { x: this.x - 52, y: this.y - 318, w: 104, h: 318 };
+    return { x: this.x - hw / 2, y: this.y - standH, w: hw, h: standH };
   }
 
   getHitbox() {
@@ -432,6 +437,12 @@ export class FightingEngine {
 
     if (this.phase === 'roundOver') {
       this.phaseTimer--;
+      for (const f of [this.p1, this.p2]) {
+        if (f.state === 'victory' && Math.abs(f.vx) > 20) {
+          f.vx *= 0.94;
+          if (this.frameCount % 3 === 0) this.spawnDust(f.x - f.facing * 12, f.y, 1);
+        }
+      }
       this.updateFighterPhysics(this.p1);
       this.updateFighterPhysics(this.p2);
       this.p1.tickAnim(GAME_CONFIG.fixedDt);
@@ -773,9 +784,25 @@ export class FightingEngine {
         this.spawnProjectile(f, m.projectile);
         if (m.sound) sound.play(m.sound);
       }
-      // Friction on lunge moves
+      // Friction on lunge moves (long slick slide for Robin's slide tackles!)
       if (f.grounded && m.lungeX) {
-        f.vx *= 0.87;
+        f.vx *= (m.slideFriction || 0.87);
+        if (m.slideFriction && f.moveFrame >= 4 && f.moveFrame % 2 === 0) {
+          if (f.currentMoveKey === 'super') {
+            this.particles.push({
+              x: f.x - f.facing * 24,
+              y: f.y - 12 - Math.random() * 24,
+              vx: -f.facing * (80 + Math.random() * 90),
+              vy: -40 - Math.random() * 80,
+              r: 7 + Math.random() * 6,
+              life: 16,
+              maxLife: 16,
+              color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
+            });
+          } else {
+            this.spawnDust(f.x - f.facing * 18, f.y, 1);
+          }
+        }
       }
       const total = m.startup + m.active + m.recovery;
       if (f.moveFrame >= total) {
@@ -951,10 +978,10 @@ export class FightingEngine {
       pr.y += pr.vy * dt;
       if (pr.def.gravity) pr.vy += pr.def.gravity * dt;
 
-      // Pokéball gentle floor bounce!
-      if (pr.kind === 'pokeball' && pr.y > this.stage.floorY - pr.radius) {
+      // Pokéball & Football gentle floor bounce!
+      if ((pr.kind === 'pokeball' || pr.kind === 'football') && pr.y > this.stage.floorY - pr.radius) {
         pr.y = this.stage.floorY - pr.radius;
-        pr.vy = -Math.abs(pr.vy) * 0.68;
+        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.72 : 0.68);
         this.spawnDust(pr.x, this.stage.floorY, 3);
       }
 
@@ -966,7 +993,7 @@ export class FightingEngine {
 
       // Trailing glow particles
       if (this.frameCount % 2 === 0) {
-        const col = pr.kind === 'pokeball' ? '#f87171' : pr.kind === 'anchor' ? '#94a3b8' : '#fde047';
+        const col = pr.kind === 'pokeball' ? '#f87171' : pr.kind === 'football' ? '#fef08a' : pr.kind === 'anchor' ? '#94a3b8' : '#fde047';
         this.particles.push({
           x: pr.x - pr.facing * 12,
           y: pr.y + (Math.random() - 0.5) * 20,
@@ -1194,7 +1221,7 @@ export class FightingEngine {
     const loser = winner === this.p1 ? this.p2 : this.p1;
     winner.wins++;
     winner.state = 'victory';
-    winner.vx = 0;
+    winner.vx = winner.def.id === 'robin' ? winner.facing * 360 : 0;
     winner.setAnim('victory', true);
     if (loser.hp > 0) {
       loser.state = 'idle';
@@ -1212,6 +1239,8 @@ export class FightingEngine {
       sound.play('victory');
       if (winner.def.id === 'mat') {
         sound.play('saber');
+      } else if (winner.def.id === 'robin') {
+        sound.play('slideTackle');
       } else if (winner.def.id === 'britt') {
         setTimeout(() => {
           if (this.phase === 'roundOver') sound.play('cameraFlash');
@@ -1593,6 +1622,51 @@ export class FightingEngine {
       ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else if (pr.kind === 'football') {
+      const r = pr.radius;
+      // Golden blazing speed aura
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.36)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.rotate(pr.rot * 1.6);
+      // Classic white football sphere
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Center pentagon patch
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const ang = (Math.PI * 2 * k) / 5 - Math.PI / 2;
+        const px = Math.cos(ang) * r * 0.38;
+        const py = Math.sin(ang) * r * 0.38;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      // Outer side panels + seam spokes
+      for (let k = 0; k < 5; k++) {
+        const ang = (Math.PI * 2 * k) / 5 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r * 0.36, Math.sin(ang) * r * 0.36);
+        ctx.lineTo(Math.cos(ang) * r * 0.78, Math.sin(ang) * r * 0.78);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * r * 0.9, Math.sin(ang) * r * 0.9, r * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle glossy highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.25, -r * 0.32, r * 0.28, r * 0.16, -0.5, 0, Math.PI * 2);
+      ctx.fill();
     } else if (pr.kind === 'anchor') {
       ctx.rotate(pr.rot * 1.3);
       const s = 1.25;
