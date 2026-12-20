@@ -318,6 +318,13 @@ class SoundEngine {
         this.playTone(105, 42, 0.09, 'sine', 0.36);
         this.playNoise(0.06, 260, 0.22, 0.8, 0, 'lowpass');
         break;
+      case 'knockdownSlam':
+        this.playImpact({
+          subStart: 135, subEnd: 28, subDur: 0.28,
+          bodyStart: 160, bodyEnd: 42, bodyDur: 0.18,
+          crackFreq: 520, crackDur: 0.11, vol: 1.05,
+        });
+        break;
       case 'jump':
         this.playTone(150, 340, 0.1, 'triangle', 0.22);
         this.playNoise(0.07, 900, 0.14, 1.4, 0, 'bandpass', 1800);

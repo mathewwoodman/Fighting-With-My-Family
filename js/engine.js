@@ -172,7 +172,15 @@ class Fighter {
     }
 
     this.animTimer += dt;
-    const frameDur = 1 / (meta.fps || 12);
+    let fps = meta.fps || 12;
+    if (this.state === 'knockdown') {
+      fps = this.hp <= 0 ? 26 : 48; // 48fps snappy slam on regular knockdown; ~8.7fps real-time slow-mo on K.O.!
+    } else if (this.anim === 'wakeup') {
+      fps = 40;
+    } else if (this.anim === 'hitAir' || this.anim === 'hitAirFront') {
+      fps = 28;
+    }
+    const frameDur = 1 / fps;
     while (this.animTimer >= frameDur) {
       this.animTimer -= frameDur;
       if (this.animFrame < meta.frames - 1) {
@@ -821,8 +829,8 @@ export class FightingEngine {
       f.vx *= 0.84;
       if (f.knockdownTimer <= 0 && this.phase === 'fight') {
         f.state = 'wakeup';
-        f.stunTimer = 18;
-        f.invulnTimer = 24;
+        f.stunTimer = 24;
+        f.invulnTimer = 30;
         f.setAnim('wakeup', true);
       }
       return;
@@ -855,13 +863,22 @@ export class FightingEngine {
       f.grounded = true;
       if (wasAir) {
         this.spawnDust(f.x, f.y, 6);
-        if (f.state === 'hit') {
-          // Landed from juggle/sweep -> knockdown!
+        if (f.state === 'hit' || (f.state === 'knockdown' && f.hp <= 0)) {
+          const isKO = f.hp <= 0;
           f.state = 'knockdown';
-          f.knockdownTimer = 46;
-          f.setAnim(f.hp <= 0 ? 'ko' : 'knockdown', true);
-          this.triggerShake(5, 8);
-          sound.play('land');
+          f.knockdownTimer = isKO ? 90 : 38;
+          if (!isKO) {
+            f.setAnim('knockdown', true);
+            f.animFrame = 5; // Skip redundant upright tilt frames so they slam hard into the mat!
+            this.triggerShake(10, 12);
+            this.spawnDust(f.x, f.y, 10);
+            sound.play('knockdownSlam');
+          } else {
+            // Keep the K.O. slow-mo animation rolling smoothly without resetting to standing frame 0!
+            this.triggerShake(12, 16);
+            this.spawnDust(f.x, f.y, 14);
+            sound.play('knockdownSlam');
+          }
         } else if (f.state === 'attack' || f.state === 'jump') {
           f.state = 'idle';
           f.currentMove = null;
@@ -1146,7 +1163,7 @@ export class FightingEngine {
 
   triggerKO() {
     this.phase = 'koSlow';
-    this.phaseTimer = 78;
+    this.phaseTimer = 108;
     this.slowMoCounter = 0;
     const loser = this.p1.hp <= 0 ? this.p1 : this.p2;
     loser.state = 'knockdown';
