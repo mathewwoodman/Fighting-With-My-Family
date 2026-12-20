@@ -169,12 +169,13 @@ export class FighterAI {
         break;
       case 'zone':
         if (this.attackCooldown === 0 && Math.random() < p.specialChance * 0.55) {
-          if (me.meter >= 100 && Math.random() < 0.45) {
+          if (me.meter >= 100 && Math.random() < 0.25) {
             out.action = 'super';
           } else {
-            out.action = Math.random() < 0.7 ? 's2' : 's1';
+            // Britt's s2 (Camera Flash) is melee, so she zones with Anchor Toss (s1)!
+            out.action = me.def.id === 'britt' ? 's1' : (Math.random() < 0.72 ? 's2' : 's1');
           }
-          this.attackCooldown = 46;
+          this.attackCooldown = 50;
         } else {
           out.dirs.forward = true;
         }
@@ -191,10 +192,11 @@ export class FighterAI {
       case 'poke':
         if (this.attackCooldown === 0 && dist < 245) {
           const r = Math.random();
-          if (me.meter >= 100 && r < 0.16) out.action = 'super';
-          else if (r < 0.36) out.action = 'hk';
-          else if (r < 0.58) out.action = 'hp';
-          else if (r < 0.78) out.action = 's1';
+          if (me.meter >= 100 && r < 0.14) out.action = 'super';
+          else if (r < 0.34) out.action = 'hk';
+          else if (r < 0.54) out.action = 'hp';
+          else if (r < 0.72) out.action = me.def.id === 'britt' && dist < 215 ? 's2' : 's1';
+          else if (r < 0.84) out.action = 's1';
           else {
             out.dirs.down = true;
             out.action = 'hk';
@@ -209,19 +211,19 @@ export class FighterAI {
           const r = Math.random();
           if (dist < 105 && r < 0.18) {
             out.action = 'throw';
-          } else if (me.meter >= 100 && r < 0.25) {
+          } else if (me.meter >= 100 && r < 0.22) {
             out.action = 'super';
-          } else if (r < 0.44) {
+          } else if (r < 0.42) {
             out.action = 'lp';
-          } else if (r < 0.62) {
+          } else if (r < 0.58) {
             out.action = 'lk';
-          } else if (r < 0.78) {
+          } else if (r < 0.72) {
             out.dirs.down = true;
             out.action = 'hk';
-          } else if (r < 0.90) {
+          } else if (r < 0.85) {
             out.action = 'hp';
           } else {
-            out.action = 's1';
+            out.action = me.def.id === 'britt' ? 's2' : 's1';
           }
           this.attackCooldown = 18 + Math.floor(Math.random() * 12);
         }

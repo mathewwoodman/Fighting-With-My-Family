@@ -149,10 +149,10 @@ class Fighter {
       this.vx = 0;
     }
 
-    if (move.type === 'attack') {
+    if (move.type === 'attack' && moveKey !== 'special2') {
       sound.play(moveKey === 'heavyPunch' || moveKey === 'heavyKick' || moveKey === 'crouchKick' ? 'whiffHeavy' : 'whiff');
     }
-    if (moveKey === 'special1' || moveKey === 'super') {
+    if (moveKey === 'special1' || (moveKey === 'special2' && move.type === 'attack') || moveKey === 'super') {
       sound.play(move.sound || 'whiffHeavy');
     }
     return true;
@@ -917,7 +917,8 @@ export class FightingEngine {
       life: pDef.life || 140,
       maxLife: pDef.life || 140,
       rot: 0,
-      hasHit: false,
+      hitsLeft: pDef.maxHits || 1,
+      hitCooldown: 0,
       returning: false,
     });
   }
@@ -927,6 +928,7 @@ export class FightingEngine {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.life--;
+      if (pr.hitCooldown > 0) pr.hitCooldown--;
       pr.rot += 0.34 * pr.facing;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
@@ -960,31 +962,36 @@ export class FightingEngine {
         });
       }
 
-      // Projectile vs Projectile clash
+      // Projectile vs Projectile clash (Super cancels regular projectiles cleanly once)
       for (let j = i - 1; j >= 0; j--) {
         const o = this.projectiles[j];
-        if (o.owner !== pr.owner && Math.hypot(o.x - pr.x, o.y - pr.y) < o.radius + pr.radius) {
+        if (o.owner !== pr.owner && o.life > 0 && pr.life > 0 && Math.hypot(o.x - pr.x, o.y - pr.y) < o.radius + pr.radius) {
           this.spawnSpark((o.x + pr.x) / 2, (o.y + pr.y) / 2, 'heavy');
           this.spawnCallout((o.x + pr.x) / 2, (o.y + pr.y) / 2 - 40, 'CLASH!', '#38bdf8', 0.9);
           sound.play('block');
-          if (!pr.def.pierce) pr.life = 0;
-          if (!o.def.pierce) o.life = 0;
+          if (pr.kind === 'superStar' && o.kind !== 'superStar') {
+            o.life = 0;
+          } else if (o.kind === 'superStar' && pr.kind !== 'superStar') {
+            pr.life = 0;
+          } else {
+            pr.life = 0;
+            o.life = 0;
+          }
         }
       }
 
-      // Check hit against defender
+      // Check hit against defender with strict hitsLeft cap!
       const attacker = pr.owner === 1 ? this.p1 : this.p2;
       const defender = pr.owner === 1 ? this.p2 : this.p1;
       const hurt = defender.getHurtbox();
-      if (hurt && !pr.hasHit && pr.life > 0) {
+      if (hurt && pr.hitsLeft > 0 && pr.hitCooldown <= 0 && pr.life > 0) {
         const prBox = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 };
         if (rectsOverlap(prBox, hurt)) {
-          this.resolveHit(attacker, defender, pr.def, pr.x, pr.y, pr.kind === 'superStar' ? 'saber' : 'heavy');
-          if (!pr.def.pierce) {
-            pr.hasHit = true;
+          this.resolveHit(attacker, defender, pr.def, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
+          pr.hitsLeft--;
+          pr.hitCooldown = 10;
+          if (pr.hitsLeft <= 0) {
             pr.life = 0;
-          } else if (this.frameCount % 6 === 0) {
-            pr.hasHit = false;
           }
         }
       }
@@ -1193,28 +1200,29 @@ export class FightingEngine {
   }
 
   spawnSpark(x, y, type = 'light') {
-    const count = type === 'block' ? 8 : type === 'saber' ? 18 : type === 'heavy' ? 16 : 10;
+    const count = type === 'block' ? 8 : (type === 'saber' || type === 'flash') ? 18 : type === 'heavy' ? 16 : 10;
     const colors =
       type === 'block' ? ['#bae6fd', '#38bdf8', '#ffffff'] :
+      type === 'flash' ? ['#ffffff', '#fef9c3', '#fde047', '#fffbeb'] :
       type === 'saber' ? ['#86efac', '#22c55e', '#ffffff', '#fde047'] :
       type === 'heavy' ? ['#fef08a', '#fb923c', '#ef4444', '#ffffff'] :
       ['#ffffff', '#fde047', '#fb923c'];
 
     // Ring flash
     this.particles.push({
-      x, y, kind: 'ring', r: type === 'heavy' || type === 'saber' ? 22 : 12,
-      vr: type === 'saber' ? 16 : 11, life: 12, maxLife: 12,
+      x, y, kind: 'ring', r: type === 'flash' ? 28 : type === 'heavy' || type === 'saber' ? 22 : 12,
+      vr: type === 'flash' ? 18 : type === 'saber' ? 16 : 11, life: 12, maxLife: 12,
       color: colors[0],
     });
 
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-      const spd = (type === 'heavy' || type === 'saber' ? 320 : 210) + Math.random() * 260;
+      const spd = (type === 'heavy' || type === 'saber' || type === 'flash' ? 320 : 210) + Math.random() * 260;
       this.particles.push({
         x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: (type === 'heavy' || type === 'saber' ? 6 : 4) + Math.random() * 5,
+        r: (type === 'heavy' || type === 'saber' || type === 'flash' ? 6 : 4) + Math.random() * 5,
         life: 14 + Math.floor(Math.random() * 10),
         maxLife: 24,
         color: colors[i % colors.length],
@@ -1478,6 +1486,45 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.arc(26, -110, 96, -1.2, 0.55);
       ctx.stroke();
+    }
+
+    // Blinding close-quarter Camera Flash cone when Britt snaps her camera!
+    if (f.state === 'attack' && f.currentMoveKey === 'special2' && f.def.id === 'britt' && f.currentMove) {
+      const s = f.currentMove.startup;
+      const a = f.currentMove.active;
+      if (f.moveFrame >= s - 1 && f.moveFrame <= s + a + 2) {
+        const t = Math.max(0, Math.min(1, 1 - (f.moveFrame - s) / (a + 3)));
+        ctx.filter = 'none';
+        ctx.save();
+        const lx = 72;
+        const ly = -162;
+        // Directional flash cone beam
+        const grad = ctx.createLinearGradient(lx, ly, lx + 124, ly + 8);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * t})`);
+        grad.addColorStop(0.4, `rgba(254, 240, 138, ${0.68 * t})`);
+        grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly - 5);
+        ctx.lineTo(lx + 124, ly - 48);
+        ctx.lineTo(lx + 124, ly + 66);
+        ctx.lineTo(lx, ly + 5);
+        ctx.closePath();
+        ctx.fill();
+        // Crisp 4-point starburst right at the flash bulb
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, 1.1 * t)})`;
+        ctx.translate(lx, ly);
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = (Math.PI * k) / 4;
+          const rad = k % 2 === 0 ? 34 * (0.65 + 0.55 * t) : 9 * (0.65 + 0.55 * t);
+          if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     ctx.restore();

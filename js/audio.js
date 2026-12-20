@@ -1,4 +1,5 @@
-// Procedural Web Audio API arcade sound synthesizer & gentle chip-rock battle BGM
+// Procedural Web Audio API arcade sound synthesizer with bassy Capcom-style punch impacts,
+// soft saturation bus, dynamics compression, camera flash shutter, and chip-rock battle BGM.
 
 class SoundEngine {
   constructor() {
@@ -8,7 +9,9 @@ class SoundEngine {
     this.bgmStep = 0;
     this.bgmPlaying = false;
     this.master = null;
+    this.sfxBus = null;
     this.bgmGain = null;
+    this.noiseCache = {};
   }
 
   unlock() {
@@ -16,12 +19,38 @@ class SoundEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+
+      // Master bus with warm low-end shelf + soft limiter/compressor so punches thump hard without clipping
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.42;
+      this.master.gain.value = this.muted ? 0 : 0.78;
+
+      const lowShelf = this.ctx.createBiquadFilter();
+      lowShelf.type = 'lowshelf';
+      lowShelf.frequency.value = 125;
+      lowShelf.gain.value = 7.5; // Thick arcade bass punch
+
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 12;
+      comp.ratio.value = 4.5;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.14;
+
+      lowShelf.connect(comp);
+      comp.connect(this.master);
       this.master.connect(this.ctx.destination);
 
+      // Subtle soft-clip saturation waveshaper on SFX bus for meaty CPS2/arcade crunch
+      this.sfxBus = this.ctx.createWaveShaper();
+      this.sfxBus.curve = this.makeSaturationCurve(22);
+      this.sfxBus.oversample = '2x';
+      const sfxTrim = this.ctx.createGain();
+      sfxTrim.gain.value = 0.92;
+      this.sfxBus.connect(sfxTrim);
+      sfxTrim.connect(lowShelf);
+
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = 0.16;
+      this.bgmGain.gain.value = 0.14;
       this.bgmGain.connect(this.master);
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -29,15 +58,28 @@ class SoundEngine {
     }
   }
 
+  makeSaturationCurve(amount = 20) {
+    const n = 256;
+    const curve = new Float32Array(n);
+    const k = amount;
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    return curve;
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.42, this.ctx.currentTime, 0.02);
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.78, this.ctx.currentTime, 0.02);
     }
     return this.muted;
   }
 
-  noiseBuffer(dur = 0.12) {
+  noiseBuffer(dur = 0.18) {
+    const key = dur.toFixed(2);
+    if (this.noiseCache[key]) return this.noiseCache[key];
     const sr = this.ctx.sampleRate;
     const len = Math.max(1, Math.floor(sr * dur));
     const buf = this.ctx.createBuffer(1, len, sr);
@@ -45,6 +87,7 @@ class SoundEngine {
     for (let i = 0; i < len; i++) {
       data[i] = Math.random() * 2 - 1;
     }
+    this.noiseCache[key] = buf;
     return buf;
   }
 
@@ -58,149 +101,230 @@ class SoundEngine {
     if (endFreq && endFreq !== freq) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
     }
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     osc.connect(g);
-    g.connect(target || this.master);
+    g.connect(target || this.sfxBus || this.master);
     osc.start(t);
-    osc.stop(t + dur + 0.02);
+    osc.stop(t + dur + 0.025);
   }
 
-  playNoise(dur, filterFreq, vol = 0.35, q = 1.2, delay = 0) {
+  playNoise(dur, filterFreq, vol = 0.35, q = 1.0, delay = 0, filterType = 'bandpass', endFreq = null) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer(dur);
+    src.buffer = this.noiseBuffer(Math.max(dur, 0.05));
     const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(filterFreq, t);
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(Math.max(40, filterFreq), t);
+    if (endFreq) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+    }
     filter.Q.value = q;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.master);
+    g.connect(this.sfxBus || this.master);
     src.start(t);
-    src.stop(t + dur + 0.02);
+    src.stop(t + dur + 0.025);
+  }
+
+  // Multi-layered bassy fighting game impact synth!
+  playImpact({ subStart, subEnd, subDur, bodyStart, bodyEnd, bodyDur, crackFreq, crackDur, vol = 1.0, reverbEcho = false }) {
+    // 1. Sub-bass chest thump
+    this.playTone(subStart, subEnd, subDur, 'sine', 0.82 * vol);
+    // 2. Meaty low-mid punch slap (triangle + grit)
+    this.playTone(bodyStart, bodyEnd, bodyDur, 'triangle', 0.56 * vol);
+    this.playTone(bodyStart * 0.72, bodyEnd * 0.7, bodyDur * 0.85, 'sawtooth', 0.24 * vol);
+    // 3. Low-pass bass punch burst
+    this.playNoise(bodyDur * 1.15, 420, 0.62 * vol, 0.75, 0, 'lowpass', 95);
+    // 4. Crisp arcade impact snap crack
+    this.playNoise(crackDur, crackFreq, 0.44 * vol, 1.1, 0, 'bandpass', crackFreq * 0.42);
+    if (reverbEcho) {
+      this.playTone(subStart * 0.78, 30, subDur * 1.4, 'sine', 0.42 * vol, 0.08);
+      this.playNoise(0.24, 340, 0.26 * vol, 0.7, 0.09, 'lowpass', 80);
+    }
   }
 
   play(name) {
     if (!this.ctx || this.muted) return;
     switch (name) {
       case 'uiMove':
-        this.playTone(620, 740, 0.045, 'triangle', 0.16);
+        this.playTone(540, 690, 0.045, 'triangle', 0.2);
         break;
       case 'uiSelect':
-        this.playTone(520, 880, 0.09, 'square', 0.18);
-        this.playTone(1040, 1320, 0.12, 'triangle', 0.16, 0.055);
+        this.playTone(392, 587, 0.08, 'square', 0.2);
+        this.playTone(784, 1046, 0.14, 'triangle', 0.24, 0.045);
+        this.playTone(130, 80, 0.1, 'sine', 0.35);
         break;
       case 'uiBack':
-        this.playTone(420, 260, 0.08, 'triangle', 0.18);
+        this.playTone(380, 210, 0.09, 'triangle', 0.22);
         break;
       case 'roundBell':
-        this.playTone(880, 870, 0.45, 'triangle', 0.28);
-        this.playTone(1320, 1300, 0.42, 'sine', 0.18);
+        // Classic boxing/arcade brass gong bell
+        this.playTone(660, 650, 0.6, 'triangle', 0.35);
+        this.playTone(992, 980, 0.52, 'sine', 0.26);
+        this.playTone(1480, 1465, 0.45, 'sine', 0.14);
+        this.playTone(165, 70, 0.24, 'sine', 0.48);
         break;
       case 'fightCall':
-        this.playTone(330, 520, 0.1, 'sawtooth', 0.24);
-        this.playTone(520, 780, 0.18, 'square', 0.22, 0.06);
-        this.playNoise(0.14, 1600, 0.2, 0.8, 0.02);
+        // Punchy arcade fanfare sting
+        this.playTone(146.8, 70, 0.22, 'sine', 0.65);
+        this.playTone(293.6, 440, 0.12, 'sawtooth', 0.3);
+        this.playTone(440, 587.3, 0.18, 'square', 0.22, 0.05);
+        this.playTone(587.3, 880, 0.24, 'sawtooth', 0.22, 0.1);
+        this.playNoise(0.16, 1100, 0.26, 0.9, 0.02);
         break;
       case 'whiff':
-        this.playNoise(0.08, 1200, 0.18, 1.5);
-        this.playTone(260, 110, 0.07, 'triangle', 0.1);
+        this.playNoise(0.09, 1300, 0.28, 1.3, 0, 'bandpass', 380);
+        this.playTone(210, 95, 0.07, 'triangle', 0.14);
         break;
       case 'whiffHeavy':
-        this.playNoise(0.13, 720, 0.24, 1.1);
-        this.playTone(190, 75, 0.11, 'triangle', 0.14);
+        this.playNoise(0.15, 860, 0.42, 1.0, 0, 'bandpass', 200);
+        this.playTone(160, 62, 0.12, 'triangle', 0.22);
         break;
       case 'punchLight':
-        this.playNoise(0.07, 1900, 0.34, 1.0);
-        this.playTone(210, 75, 0.08, 'square', 0.22);
+        this.playImpact({
+          subStart: 220, subEnd: 62, subDur: 0.11,
+          bodyStart: 320, bodyEnd: 95, bodyDur: 0.09,
+          crackFreq: 1950, crackDur: 0.055, vol: 0.92,
+        });
         break;
       case 'punchHeavy':
-        this.playNoise(0.12, 1100, 0.46, 0.8);
-        this.playTone(165, 48, 0.15, 'sawtooth', 0.32);
-        this.playTone(90, 38, 0.16, 'sine', 0.35);
+        this.playImpact({
+          subStart: 175, subEnd: 36, subDur: 0.22,
+          bodyStart: 250, bodyEnd: 58, bodyDur: 0.16,
+          crackFreq: 1450, crackDur: 0.095, vol: 1.15,
+        });
         break;
       case 'kickLight':
-        this.playNoise(0.08, 1600, 0.3, 1.2);
-        this.playTone(185, 68, 0.09, 'triangle', 0.26);
+        this.playImpact({
+          subStart: 195, subEnd: 54, subDur: 0.13,
+          bodyStart: 280, bodyEnd: 78, bodyDur: 0.11,
+          crackFreq: 1650, crackDur: 0.065, vol: 0.96,
+        });
         break;
       case 'kickHeavy':
       case 'sweep':
-        this.playNoise(0.14, 900, 0.48, 0.9);
-        this.playTone(140, 42, 0.18, 'sawtooth', 0.34);
-        this.playTone(85, 32, 0.2, 'sine', 0.38);
+        this.playImpact({
+          subStart: 155, subEnd: 32, subDur: 0.25,
+          bodyStart: 215, bodyEnd: 50, bodyDur: 0.19,
+          crackFreq: 1180, crackDur: 0.11, vol: 1.22,
+          reverbEcho: true,
+        });
         break;
       case 'block':
-        this.playTone(460, 290, 0.08, 'square', 0.22);
-        this.playNoise(0.05, 2800, 0.24, 2.2);
+        // Thick arcade guard clack + muted low bump
+        this.playTone(150, 58, 0.1, 'sine', 0.54);
+        this.playTone(540, 290, 0.07, 'square', 0.24);
+        this.playNoise(0.065, 2200, 0.34, 1.9);
         break;
       case 'guardBreak':
-        this.playNoise(0.28, 1800, 0.5, 0.7);
-        this.playTone(380, 90, 0.3, 'sawtooth', 0.34);
-        this.playTone(620, 180, 0.2, 'square', 0.2, 0.03);
+        this.playImpact({
+          subStart: 185, subEnd: 28, subDur: 0.36,
+          bodyStart: 420, bodyEnd: 75, bodyDur: 0.28,
+          crackFreq: 2400, crackDur: 0.18, vol: 1.18,
+          reverbEcho: true,
+        });
+        this.playTone(880, 220, 0.26, 'sawtooth', 0.24, 0.02);
         break;
       case 'throw':
-        this.playNoise(0.16, 700, 0.42, 0.8);
-        this.playTone(260, 62, 0.22, 'sawtooth', 0.3);
+        this.playNoise(0.18, 620, 0.48, 0.85, 0, 'bandpass', 180);
+        this.playImpact({
+          subStart: 160, subEnd: 34, subDur: 0.28,
+          bodyStart: 210, bodyEnd: 52, bodyDur: 0.2,
+          crackFreq: 980, crackDur: 0.1, vol: 1.15,
+        });
+        break;
+      case 'cameraFlash':
+        // Crisp twin mechanical shutter click + bright pop flash + capacitor whine!
+        this.playNoise(0.018, 3600, 0.52, 2.2, 0, 'bandpass');
+        this.playNoise(0.022, 2800, 0.46, 2.0, 0.028, 'bandpass');
+        this.playTone(165, 52, 0.16, 'sine', 0.62, 0.04); // flash thump
+        this.playNoise(0.18, 4200, 0.5, 0.8, 0.04, 'highpass', 1200); // blinding flash burst
+        this.playTone(1800, 2850, 0.26, 'sine', 0.1, 0.07); // soft capacitor recharge whine
         break;
       case 'saber':
-        this.playTone(140, 260, 0.22, 'sawtooth', 0.24);
-        this.playTone(280, 120, 0.28, 'sawtooth', 0.2, 0.06);
-        this.playNoise(0.22, 2200, 0.22, 2.8);
+        // Beefy plasma hum + doppler swing
+        this.playTone(95, 165, 0.18, 'sawtooth', 0.36);
+        this.playTone(190, 88, 0.28, 'sawtooth', 0.28, 0.05);
+        this.playTone(110, 44, 0.22, 'sine', 0.52, 0.02);
+        this.playNoise(0.24, 1850, 0.28, 2.4, 0.02, 'bandpass', 560);
         break;
       case 'saberSuper':
-        this.playTone(120, 420, 0.18, 'sawtooth', 0.3);
-        this.playTone(420, 90, 0.45, 'sawtooth', 0.28, 0.12);
-        this.playNoise(0.4, 2600, 0.34, 1.8, 0.08);
+        this.playImpact({
+          subStart: 130, subEnd: 26, subDur: 0.48,
+          bodyStart: 260, bodyEnd: 70, bodyDur: 0.38,
+          crackFreq: 2100, crackDur: 0.26, vol: 1.25,
+          reverbEcho: true,
+        });
+        this.playTone(115, 340, 0.22, 'sawtooth', 0.36);
+        this.playTone(340, 75, 0.46, 'sawtooth', 0.34, 0.12);
         break;
       case 'pokeball':
-        this.playTone(360, 820, 0.1, 'triangle', 0.24);
-        this.playTone(820, 520, 0.09, 'square', 0.16, 0.06);
+        this.playTone(290, 740, 0.09, 'triangle', 0.32);
+        this.playTone(740, 380, 0.11, 'square', 0.18, 0.055);
+        this.playNoise(0.11, 1400, 0.28, 1.3, 0, 'bandpass', 480);
         break;
       case 'anchor':
-        this.playTone(220, 120, 0.22, 'triangle', 0.28);
-        this.playTone(940, 440, 0.16, 'sine', 0.16, 0.02);
-        this.playNoise(0.18, 1300, 0.28, 1.6);
+        // Heavy iron clang + chain spin whoosh
+        this.playTone(145, 58, 0.24, 'sine', 0.65);
+        this.playTone(510, 290, 0.24, 'triangle', 0.34);
+        this.playTone(1040, 710, 0.2, 'sine', 0.22, 0.01);
+        this.playNoise(0.2, 1150, 0.36, 1.4, 0, 'bandpass', 320);
         break;
       case 'starBlast':
-        this.playTone(480, 1200, 0.12, 'sine', 0.22);
-        this.playTone(720, 320, 0.16, 'triangle', 0.2, 0.06);
+        this.playTone(380, 980, 0.12, 'triangle', 0.28);
+        this.playTone(190, 75, 0.16, 'sine', 0.45);
         break;
       case 'starSuper':
-        this.playTone(260, 1320, 0.24, 'sawtooth', 0.26);
-        this.playTone(520, 1760, 0.34, 'triangle', 0.22, 0.06);
-        this.playNoise(0.32, 2200, 0.28, 1.1, 0.05);
+        this.playTone(135, 38, 0.42, 'sine', 0.72);
+        this.playTone(220, 980, 0.24, 'sawtooth', 0.32);
+        this.playTone(440, 1320, 0.34, 'triangle', 0.26, 0.05);
+        this.playNoise(0.32, 1800, 0.34, 1.0, 0.04, 'bandpass', 620);
         break;
       case 'superFlash':
-        this.playTone(180, 1240, 0.36, 'sawtooth', 0.28);
-        this.playTone(360, 880, 0.36, 'square', 0.18);
-        this.playNoise(0.28, 3200, 0.24, 1.4);
+        // Iconic arcade Super Freeze brass chord + sub drop!
+        this.playTone(140, 32, 0.42, 'sine', 0.78);
+        this.playTone(220, 440, 0.34, 'sawtooth', 0.26);
+        this.playTone(329.6, 659.2, 0.34, 'sawtooth', 0.22);
+        this.playTone(440, 880, 0.36, 'square', 0.18);
+        this.playNoise(0.3, 2800, 0.26, 1.5, 0, 'bandpass', 800);
         break;
       case 'ko':
-        this.playNoise(0.45, 520, 0.52, 0.6);
-        this.playTone(190, 34, 0.55, 'sawtooth', 0.4);
-        this.playTone(98, 28, 0.65, 'sine', 0.44);
+        // Massive echoing arcade K.O. slam!
+        this.playImpact({
+          subStart: 150, subEnd: 24, subDur: 0.72,
+          bodyStart: 195, bodyEnd: 38, bodyDur: 0.55,
+          crackFreq: 950, crackDur: 0.28, vol: 1.32,
+          reverbEcho: true,
+        });
+        this.playTone(88, 22, 0.82, 'sine', 0.78, 0.04);
         break;
       case 'victory': {
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((n, i) => {
-          this.playTone(n, n, 0.18, 'square', 0.18, i * 0.11);
-          this.playTone(n / 2, n / 2, 0.18, 'triangle', 0.16, i * 0.11);
+          this.playTone(n, n, 0.2, 'square', 0.2, i * 0.11);
+          this.playTone(n / 2, n / 2, 0.22, 'triangle', 0.22, i * 0.11);
+          this.playTone(n / 4, n / 4, 0.2, 'sine', 0.35, i * 0.11);
         });
         break;
       }
       case 'land':
-        this.playTone(110, 58, 0.06, 'sine', 0.14);
+        this.playTone(105, 42, 0.09, 'sine', 0.36);
+        this.playNoise(0.06, 260, 0.22, 0.8, 0, 'lowpass');
         break;
       case 'jump':
-        this.playTone(190, 410, 0.1, 'triangle', 0.14);
+        this.playTone(150, 340, 0.1, 'triangle', 0.22);
+        this.playNoise(0.07, 900, 0.14, 1.4, 0, 'bandpass', 1800);
         break;
       case 'dash':
-        this.playNoise(0.11, 1400, 0.2, 1.5);
+        this.playNoise(0.13, 1250, 0.32, 1.3, 0, 'bandpass', 360);
+        this.playTone(130, 58, 0.09, 'sine', 0.32);
         break;
     }
   }
@@ -226,7 +350,7 @@ class SoundEngine {
           this.playTone(leadBattle[i], leadBattle[i], 0.11, 'square', 0.12, 0, this.bgmGain);
         }
         if (i % 2 === 0) {
-          this.playNoise(0.03, 5500, 0.08, 2.0); // soft hi-hat pulse
+          this.playNoise(0.03, 5500, 0.06, 2.0); // soft hi-hat pulse
         }
       } else {
         const i = this.bgmStep % bassMenu.length;
