@@ -122,10 +122,10 @@ export class FighterAI {
       return out;
     }
 
-    // Mid-air attack while jumping forward
-    if (!me.grounded && dist < 200 && me.vy > -220 && this.attackCooldown === 0) {
-      out.action = Math.random() < 0.5 ? 'hk' : 'hp';
-      this.attackCooldown = 24;
+    // Mid-air attack while jumping toward/near opponent (reliable window from peak to landing!)
+    if (!me.grounded && dist < 290 && me.vy > -520 && this.attackCooldown === 0 && Math.random() < 0.78) {
+      out.action = Math.random() < 0.55 ? 'hk' : 'hp';
+      this.attackCooldown = 20;
       return out;
     }
 
@@ -134,16 +134,17 @@ export class FighterAI {
       this.decisionTimer = p.delay + Math.floor(Math.random() * 14);
       const r = Math.random();
       if (dist > 340) {
-        if (r < p.aggro * 0.58) this.intent = 'approach';
-        else if (r < 0.85) this.intent = 'zone';
+        if (r < p.aggro * 0.48) this.intent = 'approach';
+        else if (r < 0.76) this.intent = 'zone';
         else this.intent = 'jumpIn';
       } else if (dist > 175) {
-        if (r < p.aggro * 0.6) this.intent = 'approach';
-        else if (r < 0.78) this.intent = 'poke';
+        if (r < p.aggro * 0.46) this.intent = 'approach';
+        else if (r < 0.68) this.intent = 'poke';
+        else if (r < 0.86) this.intent = 'jumpIn';
         else this.intent = 'retreat';
       } else {
-        if (r < p.aggro * 0.68) this.intent = 'pressure';
-        else if (r < 0.85) this.intent = 'retreat';
+        if (r < p.aggro * 0.66) this.intent = 'pressure';
+        else if (r < 0.84) this.intent = 'retreat';
         else this.intent = 'crouch';
       }
     }
@@ -184,7 +185,8 @@ export class FighterAI {
         if (me.grounded && this.jumpCooldown === 0) {
           out.dirs.up = true;
           out.dirs.forward = true;
-          this.jumpCooldown = 55;
+          this.jumpCooldown = 44;
+          this.attackCooldown = 0; // Ensure AI can immediately swing once airborne!
         } else {
           out.dirs.forward = true;
         }

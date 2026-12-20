@@ -64,7 +64,10 @@ function scheduleAttract() {
   clearAttract();
   state.attractTimer = setTimeout(() => {
     if (state.screen === 'title') {
-      launchMatch('demo', 'mat', 'britt', STAGES[Math.floor(Math.random() * STAGES.length)].id);
+      const i1 = Math.floor(Math.random() * FIGHTERS.length);
+      let i2 = Math.floor(Math.random() * (FIGHTERS.length - 1));
+      if (i2 >= i1) i2++;
+      launchMatch('demo', FIGHTERS[i1].id, FIGHTERS[i2].id, STAGES[Math.floor(Math.random() * STAGES.length)].id);
     }
   }, 16000);
 }
@@ -132,10 +135,6 @@ menuBtns.forEach((btn, i) => {
       return;
     }
     const mode = btn.dataset.mode;
-    if (mode === 'demo') {
-      launchMatch('demo', 'mat', 'britt', STAGES[Math.floor(Math.random() * STAGES.length)].id);
-      return;
-    }
     sound.play('uiSelect');
     enterSelect(mode);
   });
@@ -147,10 +146,11 @@ let p2ConfirmTick = 0;
 
 function enterSelect(mode) {
   state.mode = mode;
+  const bothPick = mode === 'versus' || mode === 'demo';
   state.p1Locked = false;
-  state.p2Locked = mode !== 'versus';
+  state.p2Locked = !bothPick;
   state.p1Idx = 0;
-  state.p2Idx = 1;
+  state.p2Idx = mode === 'demo' ? Math.min(2, FIGHTERS.length - 1) : 1;
   state.stageIdx = 0;
   p1ConfirmTick = 0;
   p2ConfirmTick = 0;
@@ -159,14 +159,18 @@ function enterSelect(mode) {
     arcade: 'ARCADE MODE',
     versus: '2P VERSUS',
     training: 'TRAINING MODE',
+    demo: 'CPU DEMO BATTLE',
   };
   $('select-mode-pill').textContent = modeLabels[mode] || 'VERSUS';
-  $('badge-p2').textContent = mode === 'versus' ? 'P2' : mode === 'training' ? 'DUMMY' : 'CPU';
+  $('badge-p1').textContent = mode === 'demo' ? 'CPU 1' : 'P1';
+  $('badge-p2').textContent = mode === 'versus' ? 'P2' : mode === 'training' ? 'DUMMY' : mode === 'demo' ? 'CPU 2' : 'CPU';
   $('opt-diff-wrap').style.display = mode === 'arcade' ? 'flex' : 'none';
   $('opt-time-wrap').style.display = mode === 'training' ? 'none' : 'flex';
   $('select-hint').textContent =
     mode === 'versus'
       ? 'P1: A/D + Enter • P2: Arrows + J (or click cards!)'
+      : mode === 'demo'
+      ? 'Pick CPU 1 and CPU 2 (Mat, Britt or Robin), choose a stage & WATCH!'
       : 'Click portrait or use A/D + Enter to lock in!';
 
   buildRosterAndStages();
@@ -187,14 +191,15 @@ function buildRosterAndStages() {
     `;
     card.addEventListener('click', () => {
       sound.unlock();
+      const bothPick = state.mode === 'versus' || state.mode === 'demo';
       if (!state.p1Locked) {
         state.p1Idx = idx;
         lockP1();
-      } else if (state.mode === 'versus' && !state.p2Locked) {
+      } else if (bothPick && !state.p2Locked) {
         state.p2Idx = idx;
         lockP2();
       } else {
-        // Allow quick re-pick for opponent in 1P modes
+        // Allow quick re-pick for opponent
         state.p2Idx = idx;
         p2ConfirmTick = state.previewTick;
         sound.play('uiMove');
@@ -279,7 +284,8 @@ function renderSelectUI() {
   $('name-p2').textContent = p2.name;
   $('epithet-p2').textContent = p2.epithet;
   renderStats($('stats-p2'), p2);
-  $('status-p2').textContent = state.p2Locked ? 'READY!' : state.mode === 'versus' ? 'SELECTING…' : 'CPU';
+  const bothPick = state.mode === 'versus' || state.mode === 'demo';
+  $('status-p2').textContent = state.p2Locked ? 'READY!' : bothPick ? 'SELECTING…' : 'CPU';
   $('preview-p2').classList.toggle('locked', state.p2Locked);
 
   document.querySelectorAll('.roster-card:not(.locked-slot)').forEach((card, i) => {
@@ -294,13 +300,13 @@ function renderSelectUI() {
     if (isP1) {
       const t = document.createElement('span');
       t.className = 'rc-tag p1';
-      t.textContent = 'P1';
+      t.textContent = state.mode === 'demo' ? 'CPU1' : 'P1';
       card.appendChild(t);
     }
     if (isP2) {
       const t = document.createElement('span');
       t.className = 'rc-tag p2';
-      t.textContent = state.mode === 'versus' ? 'P2' : 'CPU';
+      t.textContent = state.mode === 'versus' ? 'P2' : state.mode === 'demo' ? 'CPU2' : 'CPU';
       card.appendChild(t);
     }
   });
@@ -310,7 +316,11 @@ function renderSelectUI() {
   const ready = state.p1Locked && state.p2Locked;
   const goBtn = $('btn-fight-go');
   goBtn.disabled = !ready;
-  goBtn.textContent = ready ? 'FIGHT!' : state.p1Locked ? 'LOCK IN P2' : 'LOCK IN FIGHTERS';
+  goBtn.textContent = ready
+    ? (state.mode === 'demo' ? 'WATCH!' : 'FIGHT!')
+    : state.p1Locked
+    ? (state.mode === 'demo' ? 'LOCK IN CPU 2' : 'LOCK IN P2')
+    : 'LOCK IN FIGHTERS';
 }
 
 $('btn-select-back').addEventListener('click', () => {
@@ -353,7 +363,7 @@ function launchMatch(mode, p1Id, p2Id, stageId, difficulty = state.difficulty) {
     // Populate HUD portraits & names
     $('hud-p1-portrait').src = p1Def.portraitSrc;
     $('hud-p2-portrait').src = p2Def.portraitSrc;
-    $('hud-p1-name').textContent = p1Def.name;
+    $('hud-p1-name').textContent = p1Def.name + (mode === 'demo' ? ' (CPU)' : '');
     $('hud-p2-name').textContent = p2Def.name + (mode === 'demo' ? ' (CPU)' : '');
     showScreen('fight');
   };
@@ -625,6 +635,7 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (state.screen === 'select') {
+    const bothPick = state.mode === 'versus' || state.mode === 'demo';
     if (e.code === 'KeyA' && !state.p1Locked) {
       state.p1Idx = (state.p1Idx + FIGHTERS.length - 1) % FIGHTERS.length;
       sound.play('uiMove');
@@ -634,7 +645,7 @@ window.addEventListener('keydown', (e) => {
       sound.play('uiMove');
       renderSelectUI();
     } else if (e.code === 'ArrowLeft') {
-      if (state.mode === 'versus' && !state.p2Locked) {
+      if (bothPick && !state.p2Locked) {
         state.p2Idx = (state.p2Idx + FIGHTERS.length - 1) % FIGHTERS.length;
       } else if (!state.p1Locked) {
         state.p1Idx = (state.p1Idx + FIGHTERS.length - 1) % FIGHTERS.length;
@@ -642,14 +653,14 @@ window.addEventListener('keydown', (e) => {
       sound.play('uiMove');
       renderSelectUI();
     } else if (e.code === 'ArrowRight') {
-      if (state.mode === 'versus' && !state.p2Locked) {
+      if (bothPick && !state.p2Locked) {
         state.p2Idx = (state.p2Idx + 1) % FIGHTERS.length;
       } else if (!state.p1Locked) {
         state.p1Idx = (state.p1Idx + 1) % FIGHTERS.length;
       }
       sound.play('uiMove');
       renderSelectUI();
-    } else if (e.code === 'KeyJ' && state.mode === 'versus' && !state.p2Locked) {
+    } else if (e.code === 'KeyJ' && bothPick && !state.p2Locked) {
       lockP2();
       renderSelectUI();
     } else if (e.code === 'Enter' || e.code === 'Space') {
@@ -689,8 +700,9 @@ function loop(now) {
     const p2 = FIGHTERS[state.p2Idx];
     const p1Idle = assets.getFighterAssets(p1.id)?.images.selectIdle ? 'selectIdle' : 'idle';
     const p2Idle = assets.getFighterAssets(p2.id)?.images.selectIdle ? 'selectIdle' : 'idle';
+    const bothPick = state.mode === 'versus' || state.mode === 'demo';
     drawPreviewSprite(selP1Ctx, p1.id, state.p1Locked ? 'selectConfirm' : p1Idle, state.p1Locked ? state.previewTick - p1ConfirmTick : state.previewTick);
-    drawPreviewSprite(selP2Ctx, p2.id, state.p2Locked && state.mode === 'versus' ? 'selectConfirm' : p2Idle, state.p2Locked ? state.previewTick - p2ConfirmTick : state.previewTick);
+    drawPreviewSprite(selP2Ctx, p2.id, state.p2Locked && bothPick ? 'selectConfirm' : p2Idle, state.p2Locked ? state.previewTick - p2ConfirmTick : state.previewTick);
   } else if (state.screen === 'fight') {
     accum += dt;
     while (accum >= GAME_CONFIG.fixedDt) {
