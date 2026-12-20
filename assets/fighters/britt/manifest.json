@@ -6,230 +6,231 @@
   "anchorX": 126,
   "baselineY": 224,
   "standHeight": 178,
+  "targetArea": 8350,
   "animations": {
     "idle": {
       "src": "assets/fighters/britt/idle.png",
       "frames": 6,
       "fps": 7,
       "loop": true,
-      "scaleApplied": 0.817
+      "scaleApplied": 0.818
     },
     "intro": {
       "src": "assets/fighters/britt/intro.png",
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 1.0
+      "scaleApplied": 1.033
     },
     "selectConfirm": {
       "src": "assets/fighters/britt/selectConfirm.png",
       "frames": 16,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 1.203
+      "scaleApplied": 1.215
     },
     "victory": {
       "src": "assets/fighters/britt/victory.png",
       "frames": 16,
-      "fps": 12,
+      "fps": 11,
       "loop": false,
-      "scaleApplied": 1.236
+      "scaleApplied": 0.959
     },
     "walkForward": {
       "src": "assets/fighters/britt/walkForward.png",
       "frames": 16,
-      "fps": 16,
+      "fps": 14,
       "loop": true,
-      "scaleApplied": 1.011
+      "scaleApplied": 0.834
     },
     "walkBack": {
       "src": "assets/fighters/britt/walkBack.png",
       "frames": 16,
       "fps": 15,
       "loop": true,
-      "scaleApplied": 1.163
+      "scaleApplied": 1.202
     },
     "dashForward": {
       "src": "assets/fighters/britt/dashForward.png",
       "frames": 16,
       "fps": 24,
       "loop": false,
-      "scaleApplied": 1.271
+      "scaleApplied": 1.293
     },
     "dashBack": {
       "src": "assets/fighters/britt/dashBack.png",
       "frames": 16,
       "fps": 24,
       "loop": false,
-      "scaleApplied": 0.967
+      "scaleApplied": 1.007
     },
     "crouch": {
       "src": "assets/fighters/britt/crouch.png",
       "frames": 16,
       "fps": 22,
       "loop": false,
-      "scaleApplied": 0.817
+      "scaleApplied": 0.818
     },
     "jump": {
       "src": "assets/fighters/britt/jump.png",
       "frames": 16,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 1.171
+      "scaleApplied": 1.189
     },
     "flipForward": {
       "src": "assets/fighters/britt/flipForward.png",
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 1.179
+      "scaleApplied": 1.247
     },
     "flipBack": {
       "src": "assets/fighters/britt/flipBack.png",
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 1.271
+      "scaleApplied": 1.143
     },
     "lightPunch": {
       "src": "assets/fighters/britt/lightPunch.png",
       "frames": 8,
       "fps": 26,
       "loop": false,
-      "scaleApplied": 1.262
+      "scaleApplied": 1.249
     },
     "heavyPunch": {
       "src": "assets/fighters/britt/heavyPunch.png",
       "frames": 16,
       "fps": 22,
       "loop": false,
-      "scaleApplied": 0.908
+      "scaleApplied": 0.814
     },
     "lightKick": {
       "src": "assets/fighters/britt/lightKick.png",
       "frames": 8,
       "fps": 26,
       "loop": false,
-      "scaleApplied": 1.066
+      "scaleApplied": 1.076
     },
     "heavyKick": {
       "src": "assets/fighters/britt/heavyKick.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 1.066
+      "scaleApplied": 1.076
     },
     "crouchPunch": {
       "src": "assets/fighters/britt/crouchPunch.png",
-      "frames": 16,
-      "fps": 24,
+      "frames": 8,
+      "fps": 26,
       "loop": false,
-      "scaleApplied": 1.007
+      "scaleApplied": 0.769
     },
     "crouchKick": {
       "src": "assets/fighters/britt/crouchKick.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.725
+      "scaleApplied": 0.769
     },
     "airKickForward": {
       "src": "assets/fighters/britt/airKickForward.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 1.156
+      "scaleApplied": 1.198
     },
     "airKickBack": {
       "src": "assets/fighters/britt/airKickBack.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.784
+      "scaleApplied": 1.143
     },
     "throw": {
       "src": "assets/fighters/britt/throw.png",
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 1.219
+      "scaleApplied": 1.26
     },
     "block": {
       "src": "assets/fighters/britt/block.png",
       "frames": 16,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.913
+      "scaleApplied": 0.886
     },
     "crouchBlock": {
       "src": "assets/fighters/britt/crouchBlock.png",
       "frames": 16,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.717
+      "scaleApplied": 0.729
     },
     "guardBreak": {
       "src": "assets/fighters/britt/guardBreak.png",
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.952
+      "scaleApplied": 0.949
     },
     "hitStand": {
       "src": "assets/fighters/britt/hitStand.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 1.29
+      "scaleApplied": 1.254
     },
     "hitCrouch": {
       "src": "assets/fighters/britt/hitCrouch.png",
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.697
+      "scaleApplied": 0.729
     },
     "hitAir": {
       "src": "assets/fighters/britt/hitAir.png",
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 1.29
+      "scaleApplied": 1.3
     },
     "knockdown": {
       "src": "assets/fighters/britt/knockdown.png",
       "frames": 16,
       "fps": 15,
       "loop": false,
-      "scaleApplied": 0.902
+      "scaleApplied": 1.039
     },
     "ko": {
       "src": "assets/fighters/britt/ko.png",
       "frames": 16,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.838
+      "scaleApplied": 0.932
     },
     "wakeup": {
       "src": "assets/fighters/britt/wakeup.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.802
+      "scaleApplied": 0.878
     },
     "special1": {
       "src": "assets/fighters/britt/special1.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 1.281
+      "scaleApplied": 1.245
     },
     "special2": {
       "src": "assets/fighters/britt/special2.png",
       "frames": 16,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 1.211
+      "scaleApplied": 1.18
     }
   },
   "portrait": "assets/fighters/britt/portrait.png"
