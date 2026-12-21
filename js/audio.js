@@ -415,26 +415,83 @@ class SoundEngine {
         this.playNoise(0.32, 1800, 0.34, 1.0, 0.04, 'bandpass', 620);
         break;
       case 'duelOfFates': {
-        // Dramatic original Sith-style orchestral-synth duel fanfare + layered real lightsabers!
-        this.playSample('lightsaber', { vol: 1.0, rate: 0.85 });
-        this.playSample('lightsaber', { vol: 0.82, rate: 1.08, delay: 0.24 });
-        this.playSample('lightsaber', { vol: 0.88, rate: 0.94, delay: 0.62 });
-        // Driving low timpani & D-minor bass ostinato pulse
-        const bassSeq = [73.42, 73.42, 87.31, 73.42, 65.41, 73.42, 92.50, 73.42];
-        bassSeq.forEach((f, i) => {
-          const dt = i * 0.16;
-          this.playTone(f, f * 0.99, 0.14, 'sawtooth', 0.20, dt);
-          if (i % 2 === 0) this.playTone(f * 0.5, f * 0.5, 0.18, 'sine', 0.36, dt);
+        // Dramatic loud orchestral-synth duel fanfare (Em -> F/E -> Em -> C -> B -> Em) + crisp lightsabers!
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+
+        // Duck battle BGM cleanly so the orchestra commands the entire mix
+        if (this.bgmGain) {
+          this.bgmGain.gain.cancelScheduledValues(now);
+          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
+          this.bgmGain.gain.linearRampToValueAtTime(0.025, now + 0.08);
+          this.bgmGain.gain.setValueAtTime(0.025, now + 2.35);
+          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 3.05);
+        }
+
+        // Orchestral brass/choir bus routed cleanly into the compressor (bypasses harsh waveshaper)
+        const orchBus = ctx.createGain();
+        orchBus.gain.setValueAtTime(0.95, now);
+        const orchFilter = ctx.createBiquadFilter();
+        orchFilter.type = 'lowpass';
+        orchFilter.frequency.setValueAtTime(950, now);
+        orchFilter.frequency.exponentialRampToValueAtTime(3200, now + 0.25);
+        orchFilter.frequency.exponentialRampToValueAtTime(2400, now + 2.0);
+        orchFilter.frequency.exponentialRampToValueAtTime(700, now + 2.9);
+        orchFilter.Q.value = 1.4;
+        orchBus.connect(orchFilter);
+        orchFilter.connect(this.sampleBus || this.master);
+
+        const playBrassChord = (freqs, start, dur, peakVol) => {
+          const t0 = now + start;
+          const chordGain = ctx.createGain();
+          chordGain.gain.setValueAtTime(0.001, t0);
+          chordGain.gain.linearRampToValueAtTime(peakVol, t0 + 0.055);
+          chordGain.gain.setValueAtTime(peakVol * 0.88, t0 + Math.max(0.08, dur - 0.14));
+          chordGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          chordGain.connect(orchBus);
+          freqs.forEach((f) => {
+            // Dual detuned sawtooth oscillators for rich wide symphonic horn/choir roar
+            [-7, 7].forEach((cents) => {
+              const osc = ctx.createOscillator();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(f, t0);
+              osc.detune.setValueAtTime(cents, t0);
+              osc.connect(chordGain);
+              osc.start(t0);
+              osc.stop(t0 + dur + 0.05);
+            });
+          });
+        };
+
+        // Epic dark chord progression: Em -> F/E (Phrygian tension) -> Em -> C -> B -> Em finale!
+        playBrassChord([164.81, 246.94, 329.63, 392.00], 0.00, 0.46, 0.34);            // Em
+        playBrassChord([164.81, 174.61, 220.00, 261.63, 349.23], 0.44, 0.44, 0.36);    // F/E tension
+        playBrassChord([164.81, 246.94, 329.63, 392.00, 493.88], 0.86, 0.44, 0.38);    // Em high stab
+        playBrassChord([130.81, 196.00, 261.63, 329.63, 392.00], 1.28, 0.44, 0.40);    // C rising swell
+        playBrassChord([123.47, 185.00, 246.94, 311.13, 369.99], 1.70, 0.42, 0.42);    // B dominant build
+        playBrassChord([82.41, 123.47, 164.81, 246.94, 329.63, 392.00, 493.88], 2.08, 0.88, 0.44); // Em finale!
+
+        // Driving pounding timpani & low-string ostinato under every bar
+        const ostinato = [82.41, 82.41, 98.00, 82.41, 87.31, 82.41, 123.47, 82.41, 82.41, 98.00, 130.81, 130.81, 123.47, 123.47];
+        ostinato.forEach((f, i) => {
+          const dt = i * 0.148;
+          this.playTone(f, f * 0.99, 0.14, 'sawtooth', 0.34, dt, orchBus);
+          if (i % 2 === 0 || i >= 12) {
+            this.playTone(f * 0.65, 38, 0.22, 'sine', 0.56, dt, this.sampleBus || this.master);
+          }
         });
-        // Dark choir/brass swell chords (original composition inspired by epic sci-fi duels)
-        [146.83, 220.00, 261.63, 349.23].forEach((f) => {
-          this.playTone(f, f * 1.003, 1.35, 'sawtooth', 0.085, 0.04);
-          this.playTone(f * 2, f * 2, 1.15, 'triangle', 0.055, 0.18);
-        });
+        // Final huge timpani boom on the Em finale chord
+        this.playTone(110, 36, 0.55, 'sine', 0.72, 2.08, this.sampleBus || this.master);
+
+        // Staggered real lightsabers balanced cleanly beneath the booming orchestra
+        this.playSample('lightsaber', { vol: 0.70, rate: 0.85, fadeOut: 0.35 });
+        this.playSample('lightsaber', { vol: 0.58, rate: 1.08, delay: 0.30, fadeOut: 0.35 });
+        this.playSample('lightsaber', { vol: 0.64, rate: 0.94, delay: 0.78, fadeOut: 0.4 });
         this.playImpact({
-          subStart: 130, subEnd: 28, subDur: 0.38,
-          bodyStart: 220, bodyEnd: 65, bodyDur: 0.26,
-          crackFreq: 1850, crackDur: 0.18, vol: 0.92,
+          subStart: 130, subEnd: 28, subDur: 0.34,
+          bodyStart: 220, bodyEnd: 65, bodyDur: 0.22,
+          crackFreq: 1850, crackDur: 0.14, vol: 0.64,
         });
         break;
       }
