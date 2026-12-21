@@ -26,12 +26,6 @@ class SoundEngine {
       hwCrashHeavy: 'assets/sfx/hw_crash_heavy.mp3',
       hwSputter: 'assets/sfx/hw_sputter.mp3',
     };
-    this.voiceLastPlayed = {};
-    for (const cid of ['mat', 'britt', 'robin']) {
-      for (const vk of ['light', 'heavy', 'throw', 'special', 'super', 'hit', 'ko']) {
-        this.sampleUrls[`voice_${cid}_${vk}`] = `assets/sfx/voices/${cid}_${vk}.mp3`;
-      }
-    }
     this.rawSamples = {};
     this.samples = {};
     this.loadingSamples = false;
@@ -99,16 +93,6 @@ class SoundEngine {
       g.gain.exponentialRampToValueAtTime(0.001, t + estDur);
     }
     return true;
-  }
-
-  playVoice(fighterId, kind, { vol = 0.92, delay = 0, force = false } = {}) {
-    if (!fighterId || !this.ctx || this.muted) return false;
-    const now = performance.now();
-    const last = this.voiceLastPlayed[fighterId] || 0;
-    if (!force && now - last < 360) return false;
-    this.voiceLastPlayed[fighterId] = now;
-    const rate = fighterId === 'robin' ? (0.97 + Math.random() * 0.08) : (0.96 + Math.random() * 0.08);
-    return this.playSample(`voice_${fighterId}_${kind}`, { vol, rate, delay });
   }
 
   unlock() {

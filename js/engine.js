@@ -176,14 +176,6 @@ class Fighter {
     if (moveKey === 'special1' || (moveKey === 'special2' && move.type === 'attack') || moveKey === 'super') {
       sound.play(move.sound || 'whiffHeavy');
     }
-    // Fighter vocal effort cues (Mat: adult male, Britt: adult woman, Robin: higher-pitched kid)
-    if (moveKey === 'lightPunch' || moveKey === 'lightKick' || moveKey === 'crouchPunch') {
-      if (Math.random() < 0.55) sound.playVoice(this.def.id, 'light', { vol: 0.78 });
-    } else if (moveKey === 'heavyPunch' || moveKey === 'heavyKick' || moveKey === 'crouchKick' || moveKey === 'airAttack') {
-      sound.playVoice(this.def.id, 'heavy', { vol: 0.90 });
-    } else if (moveKey === 'special1' || moveKey === 'special2') {
-      sound.playVoice(this.def.id, 'special', { vol: 0.98, force: true });
-    }
     return true;
   }
 
@@ -900,7 +892,6 @@ export class FightingEngine {
     this.applyDamage(attacker, defender, move.damage, 0, true, throwLabel);
     this.hitstop = attacker.def.id === 'mat' ? 5 : move.hitstop;
     this.triggerShake(10, 12);
-    if (this.mode !== 'demo') sound.playVoice(attacker.def.id, 'throw', { vol: 0.96, force: true });
   }
 
   triggerSuperFlash(f) {
@@ -908,10 +899,7 @@ export class FightingEngine {
     this.superFlashOwner = f;
     this.spawnCallout(f.x, f.y - 310, f.currentMove.name, '#ffd43b', 1.35);
     this.triggerShake(8, 10);
-    if (this.mode !== 'demo') {
-      sound.play('superFlash');
-      sound.playVoice(f.def.id, 'super', { vol: 1.08, delay: 0.04, force: true });
-    }
+    if (this.mode !== 'demo') sound.play('superFlash');
   }
 
   updateFighterState(f, opp) {
@@ -1659,9 +1647,6 @@ export class FightingEngine {
     this.triggerShake(sparkType === 'heavy' || sparkType === 'saber' ? 9 : 4, sparkType === 'heavy' || sparkType === 'saber' ? 11 : 6);
     this.spawnSpark(impactX, impactY, sparkType);
     sound.play(move.sound || (sparkType === 'heavy' ? 'punchHeavy' : 'punchLight'));
-    if (defender.hp > 0 && Math.random() < 0.68) {
-      sound.playVoice(defender.def.id, 'hit', { vol: 0.80 });
-    }
 
     if (this.mode === 'training') {
       const adv = (move.hitstun || 16) - (move.recovery || 10);
@@ -1720,10 +1705,7 @@ export class FightingEngine {
     this.bannerSub = '';
     this.bannerColor = '#ff4d4d';
     this.triggerShake(16, 22);
-    if (this.mode !== 'demo') {
-      sound.play('ko');
-      sound.playVoice(loser.def.id, 'ko', { vol: 1.05, delay: 0.08, force: true });
-    }
+    if (this.mode !== 'demo') sound.play('ko');
   }
 
   resolveTimeOver() {
