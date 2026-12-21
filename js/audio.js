@@ -25,6 +25,8 @@ class SoundEngine {
       hwCrash1: 'assets/sfx/hw_crash_1.mp3',
       hwCrashHeavy: 'assets/sfx/hw_crash_heavy.mp3',
       hwSputter: 'assets/sfx/hw_sputter.mp3',
+      // Optional user-supplied chant: add assets/sfx/mill_chant.mp3 and uncomment below
+      // millChant: 'assets/sfx/mill_chant.mp3',
     };
     this.rawSamples = {};
     this.samples = {};
@@ -623,15 +625,17 @@ class SoundEngine {
         });
         break;
       case 'millRoar':
-        // Massive electric-blue stadium horn + bass sonic shockwave (non-voice!)
+        // Uses optional user-supplied mill_chant.mp3 if loaded, else booming electric-blue stadium horn + sonic burst!
+        if (!this.playSample('millChant', { vol: 0.92, maxDur: 2.0, fadeOut: 0.35 })) {
+          this.playTone(146.83, 138, 0.44, 'sawtooth', 0.26, 0.02);
+          this.playTone(220.0, 208, 0.42, 'sawtooth', 0.20, 0.02);
+          this.playNoise(0.46, 1350, 0.34, 0.75, 0.02, 'bandpass', 260);
+        }
         this.playImpact({
           subStart: 120, subEnd: 26, subDur: 0.46,
           bodyStart: 190, bodyEnd: 62, bodyDur: 0.38,
           crackFreq: 1600, crackDur: 0.22, vol: 0.98,
         });
-        this.playTone(146.83, 138, 0.44, 'sawtooth', 0.26, 0.02);
-        this.playTone(220.0, 208, 0.42, 'sawtooth', 0.20, 0.02);
-        this.playNoise(0.46, 1350, 0.34, 0.75, 0.02, 'bandpass', 260);
         break;
       case 'daleSuper': {
         // Stadium-shaking Millwall supporter horn chord + triple sonic blast + crowd roar!

@@ -245,7 +245,7 @@ export class FighterAI {
         }
         if (dist < 255) {
           if (me.meter >= 100 && dist < 245 && Math.random() < 0.35) out.action = 'super';
-          else if (id === 'dale') out.action = dist < 215 ? 's1' : 'hp'; // 'MILL!!!' Roar punish!
+          else if (id === 'dale') out.action = dist < 175 ? 's1' : 'hp'; // Close-range 'MILL!!!' melee roar!
           else if (id === 'robin' && dist > 155) out.action = 's1'; // Slide punish!
           else if (id === 'mat' && dist > 155) out.action = 's1';   // Saber punish!
           else if (id === 'britt' && dist < 210) out.action = 's2'; // Flash punish!
@@ -405,10 +405,10 @@ export class FighterAI {
         if (this.decisionTimer % 12 === 0 && Math.random() < 0.45) {
           this.footsieDir *= -1;
         }
-        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 330 : id === 'dale' ? 280 : 240) && Math.random() < 0.30) {
+        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 330 : 240) && Math.random() < 0.30) {
           const r = Math.random();
           if (id === 'robin' && dist > 220 && r < 0.55) out.action = 's1';
-          else if (id === 'dale' && dist > 180 && r < 0.48) out.action = 's1';
+          else if (id === 'dale' && dist < 175 && r < 0.45) out.action = 's1';
           else if (r < 0.40) out.action = 'hk';
           else if (r < 0.72) out.action = 'hp';
           else {
@@ -424,7 +424,7 @@ export class FighterAI {
         if (!iAmCornered) out.dirs.back = true;
         if (dist > 155 && dist < 245 && this.attackCooldown === 0 && Math.random() < 0.28) {
           out.dirs.back = false;
-          out.action = id === 'britt' && dist < 200 ? 's2' : id === 'dale' ? 's1' : 'hp';
+          out.action = id === 'britt' && dist < 200 ? 's2' : id === 'dale' && dist < 175 ? 's1' : 'hp';
           this.attackCooldown = 24;
         }
         break;
@@ -483,14 +483,14 @@ export class FighterAI {
         break;
 
       case 'poke':
-        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 375 : id === 'dale' ? 285 : 245)) {
+        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 375 : 245)) {
           const r = Math.random();
           if (me.meter >= 100 && r < 0.16 && dist < (id === 'dale' ? 460 : 260)) out.action = 'super';
           else if (id === 'robin' && dist > 215 && r < 0.62) out.action = 's1';
-          else if (id === 'dale' && dist > 180 && r < 0.45) out.action = 's1';
+          else if (id === 'dale' && dist < 175 && r < 0.45) out.action = 's1';
           else if (r < 0.36) out.action = 'hk';
           else if (r < 0.56) out.action = 'hp';
-          else if (r < 0.78) out.action = id === 'britt' && dist < 210 ? 's2' : 's1';
+          else if (r < 0.78) out.action = id === 'britt' && dist < 210 ? 's2' : id === 'dale' ? 'hp' : 's1';
           else {
             out.dirs.down = true;
             out.action = 'hk';

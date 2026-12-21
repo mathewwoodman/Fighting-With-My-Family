@@ -819,7 +819,7 @@ export const FIGHTERS = [
       '"Not bad for a grandad in cargo shorts, eh?"',
     ],
     moveList: [
-      { name: "'MILL!!!' Roar", input: 'S1 / QCB+P', desc: 'Massive electric-blue sonic roar shockwave that knocks foes back!' },
+      { name: "'MILL!!!' Roar", input: 'S1 / QCB+P', desc: 'Close-range electric-blue melee sonic blast around Dale!' },
       { name: 'Fishing Rod Hook', input: 'S2 / QCF+P', desc: 'Casts a glowing blue line — snags foes and slams them behind Dale!' },
       { name: 'MILLWALL!!! Super', input: 'SUPER (100%)', desc: 'Uninterruptible stadium-shaking sonic wall blasting across the stage!' },
       { name: 'Net Scoop & Yeet', input: 'Close + Grab', desc: 'Scoops foe into a landing net, slams them down & heaves them across!' },
@@ -919,7 +919,7 @@ export const FIGHTERS = [
         knockdown: true,
         meterGain: 16,
         guardDmg: 24,
-        hitbox: { x: 24, y: -275, w: 286, h: 224 },
+        hitbox: { x: -25, y: -265, w: 195, h: 215 },
         spark: 'heavy',
         sound: 'millRoar',
         trailColor: '#3b82f6',

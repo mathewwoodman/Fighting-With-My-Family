@@ -1051,20 +1051,22 @@ export class FightingEngine {
           }
         });
       }
-      // Spawn electric-blue concentric sonic waves & comic MILL!!! / MILLWALL!!! lettering for Dale!
+      // Spawn electric-blue radial melee sonic pulse centered tightly around Dale (NOT a projectile!)
       if (m.id === 'millRoar' && (f.moveFrame === 14 || f.moveFrame === 19 || f.moveFrame === 24)) {
         const waveIdx = Math.floor((f.moveFrame - 14) / 5);
         this.superEffects.push({
           kind: 'millWave',
-          x: f.x + f.facing * (120 + waveIdx * 95),
+          x: f.x + f.facing * 26,
           y: f.y - 165,
           facing: f.facing,
-          r: 68 + waveIdx * 48,
-          maxR: 290 + waveIdx * 70,
+          r: 36 + waveIdx * 18,
+          maxR: 138 + waveIdx * 24,
+          travel: 0,
           text: waveIdx === 2 ? 'MILL!!!' : '',
-          life: 24,
-          maxLife: 24,
+          life: 20,
+          maxLife: 20,
           big: false,
+          radial: true,
         });
       }
       if (m.superKind === 'millwallSuper') {
@@ -3014,26 +3016,30 @@ export class FightingEngine {
       ctx.lineTo(rad, 0);
       ctx.stroke();
     } else if (fx.kind === 'millWave') {
-      // Concentric electric-blue Millwall sonic shockwave rings + jagged comic MILL!!! / MILLWALL!!! text!
+      // Radial close-range melee sonic burst for 'MILL!!!' OR wide expanding wave for MILLWALL!!! Super!
       const prog = 1 - p;
       const rad = fx.r + (fx.maxR - fx.r) * prog;
-      ctx.translate(fx.x + fx.facing * (prog * (fx.big ? 210 : 120)), fx.y);
+      const travel = fx.travel ?? (fx.big ? 210 : 0);
+      ctx.translate(fx.x + fx.facing * (prog * travel), fx.y);
       ctx.globalAlpha = Math.min(1, p * 1.45);
-      // Triple concentric glowing electric-blue ellipses
+      // Triple concentric glowing electric-blue rings
       for (let k = 0; k < 3; k++) {
         const er = rad * (1 - k * 0.24);
         if (er <= 8) continue;
         ctx.strokeStyle = k === 0 ? '#1d4ed8' : k === 1 ? '#38bdf8' : '#e0f2fe';
-        ctx.lineWidth = (fx.big ? 16 : 11) * p * (1 - k * 0.18);
+        ctx.lineWidth = (fx.big ? 16 : 9) * p * (1 - k * 0.18);
         ctx.beginPath();
-        ctx.ellipse(0, 0, er * 0.42, er * 0.92, 0, 0, Math.PI * 2);
+        if (fx.radial) {
+          ctx.arc(0, 0, er, 0, Math.PI * 2);
+        } else {
+          ctx.ellipse(0, 0, er * 0.42, er * 0.92, 0, 0, Math.PI * 2);
+        }
         ctx.stroke();
       }
-      // Giant jagged comic-book lettering right inside the sonic shockwave!
-      if (fx.text) {
-        const fontSize = Math.round((fx.big ? 86 : 62) * (0.9 + prog * 0.22));
+      // Giant comic-book lettering (big on Super, compact tight burst on melee special!)
+      if (fx.text && fx.big) {
+        const fontSize = Math.round(86 * (0.9 + prog * 0.22));
         ctx.save();
-        ctx.scale(1, 1);
         ctx.rotate(fx.facing * -0.07);
         ctx.font = `900 italic ${fontSize}px "Russo One", sans-serif`;
         ctx.textAlign = 'center';

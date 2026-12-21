@@ -19,21 +19,21 @@
       "frames": 14,
       "fps": 10,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.814
     },
     "selectIdle": {
       "src": "assets/fighters/dale/selectIdle.png",
       "frames": 16,
       "fps": 8,
       "loop": true,
-      "scaleApplied": 0.746
+      "scaleApplied": 0.79
     },
     "selectConfirm": {
       "src": "assets/fighters/dale/selectConfirm.png",
       "frames": 9,
       "fps": 10,
       "loop": false,
-      "scaleApplied": 0.746
+      "scaleApplied": 0.79
     },
     "victory": {
       "src": "assets/fighters/dale/victory.png",
@@ -41,12 +41,12 @@
       "cols": 4,
       "rows": 4,
       "cellWidth": 380,
-      "cellHeight": 260,
+      "cellHeight": 280,
       "anchorX": 190,
-      "baselineY": 240,
+      "baselineY": 256,
       "fps": 9,
       "loop": true,
-      "scaleApplied": 0.769
+      "scaleApplied": 0.862
     },
     "walkForward": {
       "src": "assets/fighters/dale/walkForward.png",
@@ -60,14 +60,14 @@
       "frames": 12,
       "fps": 12,
       "loop": true,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.8
     },
     "dashForward": {
       "src": "assets/fighters/dale/dashForward.png",
       "frames": 12,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.84
     },
     "crouch": {
       "src": "assets/fighters/dale/crouch.png",
@@ -123,14 +123,14 @@
       "frames": 6,
       "fps": 26,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.795
     },
     "heavyPunch": {
       "src": "assets/fighters/dale/heavyPunch.png",
       "frames": 12,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.807
     },
     "lightKick": {
       "src": "assets/fighters/dale/lightKick.png",
@@ -158,21 +158,21 @@
       "frames": 12,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.82
     },
     "block": {
       "src": "assets/fighters/dale/block.png",
       "frames": 10,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.807
     },
     "crouchBlock": {
       "src": "assets/fighters/dale/crouchBlock.png",
       "frames": 6,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.807
     },
     "hitStand": {
       "src": "assets/fighters/dale/hitStand.png",
@@ -229,12 +229,12 @@
       "cols": 4,
       "rows": 4,
       "cellWidth": 380,
-      "cellHeight": 260,
+      "cellHeight": 280,
       "anchorX": 190,
-      "baselineY": 240,
+      "baselineY": 256,
       "fps": 15,
       "loop": false,
-      "scaleApplied": 0.769
+      "scaleApplied": 0.879
     },
     "special1": {
       "src": "assets/fighters/dale/special1.png",
@@ -242,12 +242,12 @@
       "cols": 4,
       "rows": 4,
       "cellWidth": 380,
-      "cellHeight": 260,
+      "cellHeight": 280,
       "anchorX": 190,
-      "baselineY": 240,
+      "baselineY": 256,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.769
+      "scaleApplied": 0.855
     },
     "super": {
       "src": "assets/fighters/dale/super.png",
@@ -255,12 +255,12 @@
       "cols": 4,
       "rows": 4,
       "cellWidth": 380,
-      "cellHeight": 260,
+      "cellHeight": 280,
       "anchorX": 190,
-      "baselineY": 240,
+      "baselineY": 256,
       "fps": 15,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.855
     },
     "special2": {
       "src": "assets/fighters/dale/special2.png",
@@ -268,12 +268,12 @@
       "cols": 4,
       "rows": 4,
       "cellWidth": 380,
-      "cellHeight": 260,
+      "cellHeight": 280,
       "anchorX": 190,
-      "baselineY": 240,
+      "baselineY": 256,
       "fps": 17,
       "loop": false,
-      "scaleApplied": 0.761
+      "scaleApplied": 0.866
     },
     "special2_part2": {
       "src": "assets/fighters/dale/special2_part2.png",
@@ -281,12 +281,12 @@
       "cols": 4,
       "rows": 2,
       "cellWidth": 380,
-      "cellHeight": 260,
+      "cellHeight": 280,
       "anchorX": 190,
-      "baselineY": 240,
+      "baselineY": 256,
       "fps": 15,
       "loop": false,
-      "scaleApplied": 0.761
+      "scaleApplied": 0.917
     }
   },
   "portrait": "assets/fighters/dale/portrait.png"
