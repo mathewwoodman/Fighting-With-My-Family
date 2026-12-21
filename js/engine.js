@@ -426,10 +426,14 @@ export class FightingEngine {
       return;
     }
 
-    // KO slow-motion cadence
+    // KO slow-motion cadence (wait for airborne/thrown loser to land cleanly before ending round!)
     if (this.phase === 'koSlow') {
       this.slowMoCounter++;
       this.phaseTimer--;
+      const loser = this.p1.hp <= 0 ? this.p1 : this.p2;
+      if (this.phaseTimer <= 0 && (!loser.grounded || loser.state === 'thrown') && this.slowMoCounter < 240) {
+        this.phaseTimer = 1;
+      }
       this.cameraZoom += (1.13 - this.cameraZoom) * 0.06;
       const midX = (this.p1.x + this.p2.x) * 0.5;
       this.cameraX += (midX - this.cameraX) * 0.08;
@@ -1120,7 +1124,7 @@ export class FightingEngine {
           sound.play('jump');
           this.triggerShake(9, 10);
         }
-        f.state = 'hit';
+        f.state = f.hp <= 0 ? 'knockdown' : 'hit';
         f.vx = td.launchVx;
         f.vy = td.launchVy;
         f.grounded = false;
@@ -1194,7 +1198,12 @@ export class FightingEngine {
             this.spawnDust(f.x, f.y, 10);
             sound.play('knockdownSlam');
           } else {
-            // Keep the K.O. slow-mo animation rolling smoothly without resetting to standing frame 0!
+            // If they finished falling in hitAir/hitAirFront, snap smoothly into the floor-impact KO frame (never back to standing!)
+            if (f.anim !== 'ko') {
+              f.setAnim('ko', true);
+              const koMeta = assets.getFighterAssets(f.def.id)?.manifest?.animations?.[f.anim];
+              f.animFrame = koMeta ? Math.min(koMeta.frames - 1, Math.floor(koMeta.frames * 0.65)) : 5;
+            }
             this.triggerShake(12, 16);
             this.spawnDust(f.x, f.y, 14);
             sound.play('knockdownSlam');
@@ -1416,14 +1425,14 @@ export class FightingEngine {
       v.life--;
       v.x += v.vx * dt;
 
-      // Dynamic bounce arc for Bone Shaker (hits low on asphalt, mid while jumping!)
+      // Dynamic jump lift for Bone Shaker synced smoothly to its stunt-jump 13-frame sheet!
       let curHeight = v.def.height || 'low';
       if (v.def.bounce) {
         const s = Math.abs(Math.sin(v.t * v.def.bounceFreq));
         const lift = s * v.def.bounceAmp;
         v.y = v.baseY - lift;
-        v.tilt = -Math.cos(v.t * v.def.bounceFreq) * (Math.sin(v.t * v.def.bounceFreq) >= 0 ? 1 : -1) * 0.22 * v.facing;
-        curHeight = lift > 42 ? 'mid' : 'low';
+        v.tilt = 0; // Real Nano Banana Bone Shaker sheet already pitches nose-up/down!
+        curHeight = lift > 32 ? 'mid' : 'low';
       } else {
         v.y = v.baseY;
         v.tilt = 0;
@@ -1431,14 +1440,15 @@ export class FightingEngine {
 
       // Roaring exhaust flames, dust clouds, & fiery sparks!
       if (v.t % 2 === 0) {
-        const backX = v.x - v.facing * (v.def.w * 0.52);
-        const exhaustY = v.kind === 'hwMonster' ? v.y - v.def.h * 0.88 : v.y - 34;
+        const hwW = v.def.hitW || v.def.w;
+        const backX = v.x - v.facing * (hwW * 0.54);
+        const exhaustY = v.kind === 'hwMonster' ? v.y - 235 : v.y - 42;
         this.particles.push({
           x: backX,
           y: exhaustY + (Math.random() - 0.5) * 14,
           vx: -v.facing * (220 + Math.random() * 190),
           vy: (v.kind === 'hwMonster' ? -130 : -30) + (Math.random() - 0.5) * 70,
-          r: v.kind === 'hwMonster' ? 11 + Math.random() * 8 : 7 + Math.random() * 6,
+          r: v.kind === 'hwMonster' ? 9 + Math.random() * 6 : 6 + Math.random() * 5,
           life: 14,
           maxLife: 14,
           color: Math.random() < 0.4 ? '#ef4444' : (Math.random() < 0.5 ? '#fb923c' : '#fde047'),
@@ -1453,11 +1463,12 @@ export class FightingEngine {
       const defender = v.owner === 1 ? this.p2 : this.p1;
       const hurt = defender.getHurtbox();
       if (!v.hasHit && hurt) {
-        const hitH = v.def.hitH || v.def.h;
+        const hitW = v.def.hitW || v.def.w * 0.85;
+        const hitH = v.def.hitH || v.def.h * 0.45;
         const box = {
-          x: v.x - v.def.w * 0.48,
+          x: v.x - hitW * 0.5,
           y: v.y - hitH,
-          w: v.def.w * 0.96,
+          w: hitW,
           h: hitH,
         };
         if (rectsOverlap(box, hurt)) {
@@ -1669,11 +1680,30 @@ export class FightingEngine {
     this.phaseTimer = 108;
     this.slowMoCounter = 0;
     const loser = this.p1.hp <= 0 ? this.p1 : this.p2;
-    loser.state = 'knockdown';
-    loser.vy = -560;
-    loser.vx = -loser.facing * 420;
-    loser.grounded = false;
-    loser.setAnim('ko', true);
+    const attacker = loser === this.p1 ? this.p2 : this.p1;
+    const awayDir = loser.x >= attacker.x ? 1 : -1;
+
+    if (loser.state === 'thrown') {
+      // Let the throw arc finish cleanly so they fly all the way across & hit the floor knocked out!
+    } else if (!loser.grounded) {
+      // Preserve their exact current momentum, travel direction, and falling animation!
+      loser.state = 'knockdown';
+      loser.knockdownTimer = 90;
+      if (Math.abs(loser.vx) < 120) {
+        loser.vx = awayDir * 280;
+      }
+      if (loser.anim !== 'hitAir' && loser.anim !== 'hitAirFront' && loser.anim !== 'knockdown' && loser.anim !== 'ko') {
+        loser.setAnim('hitAir', true);
+      }
+    } else {
+      loser.state = 'knockdown';
+      loser.knockdownTimer = 90;
+      loser.vy = -540;
+      loser.vx = awayDir * 440;
+      loser.grounded = false;
+      loser.setAnim('ko', true);
+    }
+
     this.bannerText = 'K.O.!';
     this.bannerSub = '';
     this.bannerColor = '#ff4d4d';
@@ -2563,63 +2593,59 @@ export class FightingEngine {
     const img = assets.getSfxImage(v.kind);
     const w = v.def.w;
     const h = v.def.h;
+    const cols = v.def.cols || 1;
+    const frames = v.def.frames || 1;
+    const cell = v.def.cellSize || 256;
+    const fps = v.def.fps || 20;
+    const fi = Math.floor((v.t / 60) * fps) % frames;
+    const sx = (fi % cols) * cell;
+    const sy = Math.floor(fi / cols) * cell;
 
     ctx.save();
     // Ground contact shadow beneath bouncing/racing cars
     const airLift = Math.max(0, v.baseY - v.y);
     const shScale = Math.max(0.45, 1 - airLift / 220);
+    const hitW = v.def.hitW || w * 0.85;
+    const hitH = v.def.hitH || h * 0.45;
     ctx.fillStyle = `rgba(0,0,0,${0.48 * shScale})`;
     ctx.beginPath();
-    ctx.ellipse(v.x, v.baseY + 4, w * 0.44 * shScale, 12 * shScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(v.x, v.baseY + 4, hitW * 0.50 * shScale, 12 * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Roaring fiery orange speed-cone streak behind every car!
-    ctx.save();
-    ctx.translate(v.x, v.y - h * 0.35);
-    ctx.scale(v.facing, 1);
-    const fg = ctx.createLinearGradient(-w * 1.15, 0, -w * 0.25, 0);
-    fg.addColorStop(0, 'rgba(239, 68, 68, 0)');
-    fg.addColorStop(0.6, 'rgba(249, 115, 22, 0.52)');
-    fg.addColorStop(1, 'rgba(254, 240, 138, 0.85)');
-    ctx.fillStyle = fg;
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.35, -h * 0.28);
-    ctx.lineTo(-w * 1.25 - Math.sin(v.t * 1.4) * 18, 0);
-    ctx.lineTo(-w * 0.35, h * 0.28);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Flashing RED / BLUE firetruck siren light halos on Monster Truck Firetruck!
+    // Subtle flashing RED / BLUE ambient siren glow behind Monster Truck Firetruck!
     if (v.kind === 'hwMonster') {
       const flashRed = Math.floor(v.t / 4) % 2 === 0;
-      const sirenX = v.x + v.facing * w * 0.14;
-      const sirenY = v.y - h * 0.90;
-      const sg = ctx.createRadialGradient(sirenX, sirenY, 8, sirenX, sirenY, 150);
-      sg.addColorStop(0, flashRed ? 'rgba(239, 68, 68, 0.85)' : 'rgba(59, 130, 246, 0.85)');
+      const sirenX = v.x + v.facing * 52;
+      const sirenY = v.y - 245;
+      const sg = ctx.createRadialGradient(sirenX, sirenY, 8, sirenX, sirenY, 130);
+      sg.addColorStop(0, flashRed ? 'rgba(239, 68, 68, 0.52)' : 'rgba(59, 130, 246, 0.52)');
       sg.addColorStop(1, 'rgba(239, 68, 68, 0)');
       ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.arc(sirenX, sirenY, 150, 0, Math.PI * 2);
+      ctx.arc(sirenX, sirenY, 130, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Crisp pixel-art vehicle sprite!
-    ctx.translate(v.x, v.y - h * 0.5);
-    ctx.rotate(v.tilt || 0);
+    // Crisp animated 4×4 Nano Banana pixel-art Hot Wheels sheet!
+    ctx.save();
+    const baseOffset = ((v.def.baselinePad || 0) / cell) * h;
+    // Twin Mill sits grounded on its tires; Bone Shaker & Monster Truck sit cleanly inside cell center-bottom
+    const drawTopY = v.kind === 'hwTwinMill'
+      ? v.y - h + baseOffset
+      : (v.kind === 'hwMonster' ? v.y - h + 28 : v.y - h + 74);
+    ctx.translate(v.x, drawTopY + h * 0.5);
     ctx.scale(v.facing, 1);
     ctx.imageSmoothingEnabled = false;
     if (img) {
-      ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+      ctx.drawImage(img, sx, sy, cell, cell, -w * 0.5, -h * 0.5, w, h);
     }
+    ctx.restore();
 
     // Debug hitbox tint if Training Hitboxes ON
     if (this.mode === 'training' && this.training.showHitboxes) {
-      const hitH = v.def.hitH || h;
-      ctx.scale(v.facing, 1);
       ctx.strokeStyle = v.def.unavoidable ? 'rgba(255, 50, 50, 0.95)' : 'rgba(251, 146, 60, 0.9)';
       ctx.lineWidth = 3;
-      ctx.strokeRect(-w * 0.48, h * 0.5 - hitH, w * 0.96, hitH);
+      ctx.strokeRect(v.x - hitW * 0.5, v.y - hitH, hitW, hitH);
     }
     ctx.restore();
   }
