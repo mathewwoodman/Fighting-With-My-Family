@@ -389,6 +389,33 @@ class SoundEngine {
         this.playTone(440, 1320, 0.34, 'triangle', 0.26, 0.05);
         this.playNoise(0.32, 1800, 0.34, 1.0, 0.04, 'bandpass', 620);
         break;
+      case 'duelOfFates':
+        // Double-bladed Darth Maul saber ignition + menacing Sith hum + rapid spinning flourishes!
+        this.playSample('lightsaber', { vol: 1.0, rate: 0.85 });
+        this.playSample('lightsaber', { vol: 0.78, rate: 1.08, delay: 0.22 });
+        this.playSample('lightsaber', { vol: 0.82, rate: 0.96, delay: 0.56 });
+        this.playTone(72, 118, 0.9, 'sawtooth', 0.24, 0);
+        this.playTone(108, 76, 0.7, 'sawtooth', 0.18, 0.28);
+        this.playImpact({
+          subStart: 130, subEnd: 28, subDur: 0.36,
+          bodyStart: 220, bodyEnd: 65, bodyDur: 0.26,
+          crackFreq: 1850, crackDur: 0.18, vol: 0.92,
+        });
+        break;
+      case 'erasEncore': {
+        // Taylor Swift-inspired stadium shimmer chord arpeggio + crowd rush + camera flash finale!
+        const chord = [369.99, 466.16, 554.37, 739.99, 932.33, 1108.73]; // F# major 7 sparkle
+        chord.forEach((f, i) => {
+          this.playTone(f, f * 1.005, 0.55, 'triangle', 0.22, i * 0.09);
+          this.playTone(f * 2, f * 2, 0.35, 'sine', 0.10, i * 0.09 + 0.04);
+        });
+        this.playNoise(0.85, 2200, 0.24, 0.7, 0.05, 'bandpass', 650); // stadium crowd roar
+        this.playTone(92, 46, 0.65, 'sine', 0.68, 0.05);
+        setTimeout(() => {
+          if (!this.muted) this.playSample('cameraFlash', { vol: 0.95, rate: 1.0 });
+        }, 720);
+        break;
+      }
       case 'superFlash':
         // Iconic arcade Super Freeze brass chord + sub drop!
         this.playTone(140, 32, 0.42, 'sine', 0.78);

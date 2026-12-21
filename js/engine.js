@@ -116,7 +116,18 @@ class Fighter {
   getHitbox() {
     if (this.state !== 'attack' || !this.currentMove) return null;
     const m = this.currentMove;
-    const hb = m.hitbox || (m.meleeHitbox && this.moveFrame < m.startup + 6 ? m.meleeHitbox : null);
+    let hb = m.hitbox || (m.meleeHitbox && this.moveFrame < m.startup + 6 ? m.meleeHitbox : null);
+    if (m.type === 'multiSuper' && Array.isArray(m.hitSchedule) && Array.isArray(m.hitboxes)) {
+      let activeIdx = -1;
+      for (let i = 0; i < m.hitSchedule.length; i++) {
+        if (this.moveFrame >= m.hitSchedule[i] && this.moveFrame <= m.hitSchedule[i] + 5) {
+          activeIdx = i;
+          break;
+        }
+      }
+      if (activeIdx === -1) return null;
+      hb = m.hitboxes[activeIdx] || m.hitbox;
+    }
     if (!hb) return null;
     if (this.moveFrame < m.startup || this.moveFrame >= m.startup + m.active) return null;
     const x = this.facing === 1 ? this.x + hb.x : this.x - hb.x - hb.w;
@@ -138,6 +149,8 @@ class Fighter {
     this.moveFrame = 0;
     this.hasHitCurrentMove = false;
     this.spawnedProjectile = false;
+    this.superHitsDone = new Set();
+    this.saberTrail = [];
     if (move.invulnFrames) {
       this.invulnTimer = Math.max(this.invulnTimer, move.invulnFrames);
     }
@@ -342,6 +355,8 @@ export class FightingEngine {
       f.hasHitCurrentMove = false;
       f.spawnedProjectile = false;
       f.throwData = null;
+      f.saberTrail = [];
+      f.superHitsDone = null;
     }
 
     this.projectiles = [];
@@ -888,6 +903,42 @@ export class FightingEngine {
         this.spawnProjectile(f, m.projectile);
         if (m.sound) sound.play(m.sound);
       }
+      // Steady menacing stride across the stage for Mat's Duel of the Fates!
+      if (m.steadyWalkX && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
+        f.vx = f.facing * m.steadyWalkX;
+      } else if (m.steadyWalkX) {
+        f.vx *= 0.8;
+      }
+      // Record glowing twin-blade lightsaber after-image history for Mat's Duel of the Fates!
+      if (m.superKind === 'duelOfFates' && f.moveFrame >= m.startup - 2 && f.moveFrame < m.startup + m.active + 6) {
+        if (!f.saberTrail) f.saberTrail = [];
+        const tSpin = f.moveFrame - m.startup;
+        const ang = tSpin * 0.44 + Math.sin(tSpin * 0.19) * 0.65;
+        f.saberTrail.push({ x: f.x, y: f.y, facing: f.facing, ang, frame: f.moveFrame });
+        if (f.saberTrail.length > 10) f.saberTrail.shift();
+      }
+      // Spawn glittering Taylor Swift concert confetti during Britt's The Eras Encore!
+      if (m.superKind === 'erasEncore' && f.moveFrame >= m.startup - 2 && f.moveFrame < m.startup + m.active + 8) {
+        // Hold her iconic peace-sign concert selfie frames (6..10) instead of dropping back to standing idle!
+        if (f.moveFrame >= 16 && f.moveFrame < m.startup + m.active - 2) {
+          f.animFrame = 6 + (Math.floor((f.moveFrame - 16) / 6) % 5);
+        } else if (f.moveFrame >= m.startup + m.active - 2 && f.animFrame > 13) {
+          f.animFrame = 13;
+        }
+        const cols = ['#fde047', '#f472b6', '#c084fc', '#7dd3fc', '#ffffff'];
+        for (let k = 0; k < 2; k++) {
+          this.particles.push({
+            x: this.cameraX + (Math.random() - 0.5) * GAME_CONFIG.width * 1.05,
+            y: -10 + Math.random() * 60,
+            vx: (Math.random() - 0.5) * 140,
+            vy: 90 + Math.random() * 160,
+            r: 5 + Math.random() * 4,
+            life: 62 + Math.floor(Math.random() * 34),
+            maxLife: 96,
+            color: cols[Math.floor(Math.random() * cols.length)],
+          });
+        }
+      }
       // Friction on lunge moves (long slick slide for Robin's slide tackles!)
       if (f.grounded && m.lungeX) {
         f.vx *= (m.slideFriction || 0.87);
@@ -912,6 +963,7 @@ export class FightingEngine {
       if (f.moveFrame >= total) {
         f.currentMove = null;
         f.currentMoveKey = null;
+        f.saberTrail = [];
         f.vx = 0;
         if (f.grounded) {
           f.state = f.crouching ? 'crouch' : 'idle';
@@ -1224,6 +1276,41 @@ export class FightingEngine {
   }
 
   checkMeleeHits(attacker, defender) {
+    const m = attacker.currentMove;
+    if (attacker.state === 'attack' && m && m.type === 'multiSuper' && Array.isArray(m.hitSchedule)) {
+      const hurt = defender.getHurtbox();
+      if (!hurt) return;
+      if (!attacker.superHitsDone) attacker.superHitsDone = new Set();
+      for (let i = 0; i < m.hitSchedule.length; i++) {
+        if (attacker.superHitsDone.has(i)) continue;
+        const startF = m.hitSchedule[i];
+        if (attacker.moveFrame < startF || attacker.moveFrame > startF + 5) continue;
+        const hb = (m.hitboxes && m.hitboxes[i]) || m.hitbox;
+        if (!hb) continue;
+        const x = attacker.facing === 1 ? attacker.x + hb.x : attacker.x - hb.x - hb.w;
+        const hit = { x, y: attacker.y + hb.y, w: hb.w, h: hb.h };
+        if (rectsOverlap(hit, hurt)) {
+          attacker.superHitsDone.add(i);
+          attacker.hasHitCurrentMove = true;
+          const isFinal = i === m.hitSchedule.length - 1;
+          const perHitSound = m.superKind === 'duelOfFates'
+            ? 'saber'
+            : (m.superKind === 'erasEncore' ? (isFinal ? 'cameraFlash' : 'punchHeavy') : (m.sound || 'punchHeavy'));
+          const hitMove = isFinal
+            ? { ...m, sound: perHitSound, knockback: m.finalKnockback ?? m.knockback, launchY: m.finalLaunchY ?? m.launchY, hitstop: 12, knockdown: true }
+            : { ...m, sound: perHitSound, knockdown: false };
+          const ix = (Math.max(hit.x, hurt.x) + Math.min(hit.x + hit.w, hurt.x + hurt.w)) * 0.5;
+          const iy = (Math.max(hit.y, hurt.y) + Math.min(hit.y + hit.h, hurt.y + hurt.h)) * 0.5;
+          this.resolveHit(attacker, defender, hitMove, ix, iy, m.spark || 'heavy');
+          if (m.superKind === 'erasEncore' && isFinal) {
+            this.triggerShake(14, 18);
+            this.spawnSpark(ix, iy, 'flash');
+          }
+          break;
+        }
+      }
+      return;
+    }
     if (attacker.hasHitCurrentMove) return;
     const hit = attacker.getHitbox();
     const hurt = defender.getHurtbox();
@@ -1432,18 +1519,19 @@ export class FightingEngine {
   }
 
   spawnSpark(x, y, type = 'light') {
-    const count = type === 'block' ? 8 : (type === 'saber' || type === 'flash') ? 18 : type === 'heavy' ? 16 : 10;
+    const count = type === 'block' ? 8 : (type === 'saber' || type === 'saberRed' || type === 'flash') ? 18 : type === 'heavy' ? 16 : 10;
     const colors =
       type === 'block' ? ['#bae6fd', '#38bdf8', '#ffffff'] :
-      type === 'flash' ? ['#ffffff', '#fef9c3', '#fde047', '#fffbeb'] :
+      type === 'flash' ? ['#ffffff', '#fef9c3', '#fde047', '#f472b6'] :
+      type === 'saberRed' ? ['#ffffff', '#fca5a5', '#ef4444', '#dc2626'] :
       type === 'saber' ? ['#86efac', '#22c55e', '#ffffff', '#fde047'] :
       type === 'heavy' ? ['#fef08a', '#fb923c', '#ef4444', '#ffffff'] :
       ['#ffffff', '#fde047', '#fb923c'];
 
     // Ring flash
     this.particles.push({
-      x, y, kind: 'ring', r: type === 'flash' ? 28 : type === 'heavy' || type === 'saber' ? 22 : 12,
-      vr: type === 'flash' ? 18 : type === 'saber' ? 16 : 11, life: 12, maxLife: 12,
+      x, y, kind: 'ring', r: type === 'flash' ? 28 : type === 'heavy' || type === 'saber' || type === 'saberRed' ? 22 : 12,
+      vr: type === 'flash' ? 18 : type === 'saber' || type === 'saberRed' ? 16 : 11, life: 12, maxLife: 12,
       color: colors[0],
     });
 
@@ -1691,6 +1779,70 @@ export class FightingEngine {
       }
     }
 
+    // Active Cinematic Multi-Super Stage Atmospheres!
+    const activeSuperF =
+      (this.p1 && this.p1.state === 'attack' && this.p1.currentMove?.type === 'multiSuper') ? this.p1 :
+      (this.p2 && this.p2.state === 'attack' && this.p2.currentMove?.type === 'multiSuper') ? this.p2 : null;
+    if (activeSuperF) {
+      const sm = activeSuperF.currentMove;
+      const sf = activeSuperF.moveFrame;
+      const ovX = clampedCamX - W * 0.7;
+      const ovW = W * 1.4;
+      ctx.save();
+      if (sm.superKind === 'duelOfFates') {
+        // Moody Sith crimson-midnight duel rim light!
+        ctx.fillStyle = 'rgba(18, 6, 14, 0.56)';
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 180, 20, activeSuperF.x, activeSuperF.y - 180, 420);
+        rg.addColorStop(0, 'rgba(239, 68, 68, 0.34)');
+        rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+      } else if (sm.superKind === 'erasEncore') {
+        // Taylor Swift Eras Tour stadium concert lighting!
+        ctx.fillStyle = 'rgba(16, 8, 30, 0.58)';
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+        // Rotating pastel-gold concert spotlight cones fanning from the stadium rafters!
+        const beamCols = ['rgba(244,114,182,0.34)', 'rgba(253,224,71,0.32)', 'rgba(192,132,252,0.32)', 'rgba(125,211,252,0.28)'];
+        for (let b = 0; b < 4; b++) {
+          const anchorX = clampedCamX - W * 0.45 + b * (W * 0.30);
+          const sweep = Math.sin(sf * 0.14 + b * 1.4) * 210;
+          const targetX = activeSuperF.x + activeSuperF.facing * 90 + sweep;
+          ctx.fillStyle = beamCols[b];
+          ctx.beginPath();
+          ctx.moveTo(anchorX - 18, -40);
+          ctx.lineTo(anchorX + 18, -40);
+          ctx.lineTo(targetX + 125, H + 40);
+          ctx.lineTo(targetX - 125, H + 40);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // 3 Escalating Era Shockwave Rings / Sparkle Waves synced to hitSchedule [16, 40, 66]!
+        const sched = sm.hitSchedule || [16, 40, 66];
+        sched.forEach((hf, idx) => {
+          if (sf >= hf - 3 && sf <= hf + 24) {
+            const p = (sf - (hf - 3)) / 27;
+            const alpha = Math.max(0, 1 - p);
+            const wx = activeSuperF.x + (idx === 1 ? activeSuperF.facing * (120 + p * 440) : idx === 2 ? activeSuperF.facing * (180 + p * 340) : 0);
+            const wy = activeSuperF.y - 165;
+            const rad = idx === 0 ? 70 + p * 230 : idx === 1 ? 85 + p * 310 : 120 + p * 540;
+            const ringCol = idx === 0 ? `rgba(253,224,71,${alpha})` : idx === 1 ? `rgba(244,114,182,${alpha})` : `rgba(255,255,255,${alpha})`;
+            ctx.strokeStyle = ringCol;
+            ctx.lineWidth = idx === 2 ? 18 * alpha : 12 * alpha;
+            ctx.beginPath();
+            ctx.ellipse(wx, wy, rad, rad * 0.72, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            if (idx === 2 && p < 0.35) {
+              // Stadium camera-flash finale pop!
+              ctx.fillStyle = `rgba(255,250,240,${(0.35 - p) * 1.4})`;
+              ctx.fillRect(ovX, -100, ovW, H + 200);
+            }
+          }
+        });
+      }
+      ctx.restore();
+    }
+
     // Ground shadows
     if (this.p1 && this.p2) {
       this.drawShadow(this.p1);
@@ -1913,14 +2065,65 @@ export class FightingEngine {
       ctx.drawImage(fc, -ax, -by, cw, ch);
     }
 
-    // Extra bright saber glow arc when Mat throws Hyper Saber!
-    if (f.state === 'attack' && f.currentMoveKey === 'super' && f.def.id === 'mat' && f.moveFrame >= 8 && f.moveFrame <= 22) {
+    // Darth Maul double-bladed spinning lightsaber + glowing after-image trails when Mat unleashes DUEL OF THE FATES!
+    if (f.state === 'attack' && f.currentMove?.superKind === 'duelOfFates' && f.moveFrame >= f.currentMove.startup - 3) {
       ctx.filter = 'none';
-      ctx.strokeStyle = 'rgba(134, 239, 172, 0.85)';
-      ctx.lineWidth = 10;
+      ctx.save();
+      const pivotX = 16;
+      const pivotY = -104;
+      const bladeHalf = 102;
+      const drawDoubleBlade = (cx, cy, ang, alpha, widthScale = 1) => {
+        const ex = Math.cos(ang) * bladeHalf;
+        const ey = Math.sin(ang) * bladeHalf;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+        // Outer crimson plasma halo
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 13 * widthScale;
+        ctx.beginPath();
+        ctx.moveTo(cx - ex, cy - ey);
+        ctx.lineTo(cx + ex, cy + ey);
+        ctx.stroke();
+        // Hot white plasma core
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4.5 * widthScale;
+        ctx.beginPath();
+        ctx.moveTo(cx - ex, cy - ey);
+        ctx.lineTo(cx + ex, cy + ey);
+        ctx.stroke();
+        // Metallic hilt center grip
+        if (alpha > 0.7) {
+          ctx.strokeStyle = '#1f2937';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(cx - Math.cos(ang) * 20, cy - Math.sin(ang) * 20);
+          ctx.lineTo(cx + Math.cos(ang) * 20, cy + Math.sin(ang) * 20);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      // Draw ghostly after-image arcs from blade trail history for insane speed illusion!
+      const trail = f.saberTrail || [];
+      for (let i = 0; i < trail.length - 1; i++) {
+        const tr = trail[i];
+        const pct = (i + 1) / trail.length;
+        const localDx = ((tr.x - f.x) / (f.facing * scale));
+        const localDy = ((tr.y - f.y) / scale);
+        drawDoubleBlade(pivotX + localDx, pivotY + localDy, tr.ang, pct * 0.42, 0.72 + pct * 0.25);
+      }
+      // Subtle circular plasma motion smear ring around pivot
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.26)';
+      ctx.lineWidth = 18;
       ctx.beginPath();
-      ctx.arc(26, -110, 96, -1.2, 0.55);
+      ctx.arc(pivotX, pivotY, bladeHalf * 0.88, 0, Math.PI * 2);
       ctx.stroke();
+      // Active blazing twin lightsaber!
+      const tSpin = f.moveFrame - f.currentMove.startup;
+      const curAng = tSpin * 0.44 + Math.sin(tSpin * 0.19) * 0.65;
+      drawDoubleBlade(pivotX, pivotY, curAng, 1, 1.08);
+      ctx.restore();
     }
 
     // Blinding close-quarter Camera Flash cone when Britt snaps her camera!
