@@ -84,6 +84,7 @@ class SoundEngine {
     g.gain.setValueAtTime(vol, t);
     src.connect(g);
     g.connect(this.sampleBus || this.master);
+    src.start(t);
     if (maxDur) {
       if (fadeOut > 0) {
         const fs = Math.max(t, t + maxDur - fadeOut);
@@ -97,7 +98,6 @@ class SoundEngine {
       g.gain.setValueAtTime(vol, fs);
       g.gain.exponentialRampToValueAtTime(0.001, t + estDur);
     }
-    src.start(t);
     return true;
   }
 
