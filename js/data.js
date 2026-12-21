@@ -921,7 +921,7 @@ export const FIGHTERS = [
         guardDmg: 24,
         hitbox: { x: -25, y: -265, w: 195, h: 215 },
         spark: 'heavy',
-        sound: 'millRoar',
+        sound: 'punchHeavy',
         trailColor: '#3b82f6',
         canCancelInto: ['super'],
       },

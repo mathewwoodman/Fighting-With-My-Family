@@ -25,8 +25,8 @@ class SoundEngine {
       hwCrash1: 'assets/sfx/hw_crash_1.mp3',
       hwCrashHeavy: 'assets/sfx/hw_crash_heavy.mp3',
       hwSputter: 'assets/sfx/hw_sputter.mp3',
-      // Optional user-supplied chant: add assets/sfx/mill_chant.mp3 and uncomment below
-      // millChant: 'assets/sfx/mill_chant.mp3',
+      millChant: 'assets/sfx/mill_chant.mp3',
+      millChantSuper: 'assets/sfx/mill_chant_super.mp3',
     };
     this.rawSamples = {};
     this.samples = {};
@@ -624,38 +624,49 @@ class SoundEngine {
           crackFreq: 1450, crackDur: 0.14, vol: 0.90,
         });
         break;
-      case 'millRoar':
-        // Uses optional user-supplied mill_chant.mp3 if loaded, else booming electric-blue stadium horn + sonic burst!
-        if (!this.playSample('millChant', { vol: 0.92, maxDur: 2.0, fadeOut: 0.35 })) {
+      case 'millRoar': {
+        // User-recorded Millwall chant with gentle BGM duck + punchy sub thump!
+        const ctx = this.ctx;
+        if (ctx && this.bgmGain && !this.muted) {
+          const now = ctx.currentTime;
+          this.bgmGain.gain.cancelScheduledValues(now);
+          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
+          this.bgmGain.gain.linearRampToValueAtTime(0.05, now + 0.08);
+          this.bgmGain.gain.setValueAtTime(0.05, now + 2.0);
+          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 2.6);
+        }
+        if (!this.playSample('millChant', { vol: 1.0, fadeOut: 0.45 })) {
           this.playTone(146.83, 138, 0.44, 'sawtooth', 0.26, 0.02);
           this.playTone(220.0, 208, 0.42, 'sawtooth', 0.20, 0.02);
           this.playNoise(0.46, 1350, 0.34, 0.75, 0.02, 'bandpass', 260);
         }
         this.playImpact({
-          subStart: 120, subEnd: 26, subDur: 0.46,
-          bodyStart: 190, bodyEnd: 62, bodyDur: 0.38,
-          crackFreq: 1600, crackDur: 0.22, vol: 0.98,
+          subStart: 118, subEnd: 28, subDur: 0.38,
+          bodyStart: 175, bodyEnd: 58, bodyDur: 0.28,
+          crackFreq: 1400, crackDur: 0.16, vol: 0.62,
         });
         break;
+      }
       case 'daleSuper': {
-        // Stadium-shaking Millwall supporter horn chord + triple sonic blast + crowd roar!
+        // Massive stadium Millwall climax chant + low horn swell + triple bass booms!
         const ctx = this.ctx;
         if (!ctx || this.muted) break;
         const now = ctx.currentTime;
         if (this.bgmGain) {
           this.bgmGain.gain.cancelScheduledValues(now);
           this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
-          this.bgmGain.gain.linearRampToValueAtTime(0.03, now + 0.06);
-          this.bgmGain.gain.setValueAtTime(0.03, now + 1.6);
-          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 2.2);
+          this.bgmGain.gain.linearRampToValueAtTime(0.025, now + 0.06);
+          this.bgmGain.gain.setValueAtTime(0.025, now + 2.9);
+          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 3.5);
         }
-        [110, 164.81, 220, 329.63].forEach((f) => {
-          this.playTone(f, f * 0.985, 0.95, 'sawtooth', 0.22, 0.02);
+        if (!this.playSample('millChantSuper', { vol: 1.08, fadeOut: 0.65 })) {
+          this.playNoise(1.25, 1650, 0.34, 0.65, 0.02, 'bandpass', 420);
+        }
+        [110, 164.81, 220].forEach((f) => {
+          this.playTone(f, f * 0.99, 0.75, 'sawtooth', 0.11, 0.02);
         });
-        this.playNoise(1.25, 1650, 0.34, 0.65, 0.02, 'bandpass', 420);
         [0.02, 0.24, 0.48].forEach((d, i) => {
-          this.playTone(130 - i * 12, 26, 0.42, 'sine', 0.72, d, this.sampleBus || this.master);
-          this.playNoise(0.32, 1800, 0.26, 0.9, d, 'bandpass', 300);
+          this.playTone(130 - i * 12, 26, 0.42, 'sine', 0.66, d, this.sampleBus || this.master);
         });
         break;
       }

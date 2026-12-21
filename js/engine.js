@@ -173,7 +173,7 @@ class Fighter {
     if (move.type === 'attack' && moveKey !== 'special2') {
       sound.play(moveKey === 'heavyPunch' || moveKey === 'heavyKick' || moveKey === 'crouchKick' ? 'whiffHeavy' : 'whiff');
     }
-    if (moveKey === 'special1' || (moveKey === 'special2' && move.type === 'attack') || moveKey === 'super') {
+    if ((moveKey === 'special1' && move.id !== 'millRoar') || (moveKey === 'special2' && move.type === 'attack') || moveKey === 'super') {
       sound.play(move.sound || 'whiffHeavy');
     }
     return true;
@@ -1051,6 +1051,10 @@ export class FightingEngine {
           }
         });
       }
+      // Trigger Dale's Millwall chant right as he starts roaring (fires hit OR whiff!)
+      if (m.id === 'millRoar' && f.moveFrame === 6) {
+        sound.play('millRoar');
+      }
       // Spawn electric-blue radial melee sonic pulse centered tightly around Dale (NOT a projectile!)
       if (m.id === 'millRoar' && (f.moveFrame === 14 || f.moveFrame === 19 || f.moveFrame === 24)) {
         const waveIdx = Math.floor((f.moveFrame - 14) / 5);
@@ -1682,7 +1686,7 @@ export class FightingEngine {
           const isFinal = i === m.hitSchedule.length - 1;
           const perHitSound = m.superKind === 'duelOfFates'
             ? 'saber'
-            : (m.superKind === 'erasEncore' ? (isFinal ? 'cameraFlash' : 'punchHeavy') : (m.sound || 'punchHeavy'));
+            : (m.superKind === 'erasEncore' ? (isFinal ? 'cameraFlash' : 'punchHeavy') : m.superKind === 'millwallSuper' ? 'punchHeavy' : (m.sound || 'punchHeavy'));
           const hitMove = isFinal
             ? { ...m, sound: perHitSound, knockback: m.finalKnockback ?? m.knockback, launchY: m.finalLaunchY ?? m.launchY, hitstop: 12, knockdown: true }
             : { ...m, sound: perHitSound, knockdown: false };
