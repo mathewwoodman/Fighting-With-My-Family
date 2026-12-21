@@ -866,6 +866,31 @@ export class FightingEngine {
       throwLabel = 'BEAR HUG!';
       this.spawnSpark(attacker.x + oldFacing * 38, this.stage.floorY - 165, 'heavy');
       sound.play('throw');
+    } else if (attacker.def.id === 'dale') {
+      // Grandad Dale Net Scoop & Yeet: scoop into mesh -> ground slam -> heave over shoulder across stage!
+      defender.throwData = {
+        kind: 'netScoop',
+        attacker,
+        oldFacing,
+        frame: 0,
+        scoopFrames: 12,
+        slamFrames: 18,
+        duration: 32,
+        startX: clampX(attacker.x + oldFacing * 115),
+        startY: this.stage.floorY - 50,
+        slamX: clampX(attacker.x + oldFacing * 90),
+        endX: clampX(attacker.x - oldFacing * 165),
+        peakY: this.stage.floorY - 285,
+        endY: this.stage.floorY - 160,
+        launchVx: -oldFacing * 640,
+        launchVy: -520,
+        slammed: false,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'NET SCOOP!';
+      this.spawnSpark(attacker.x + oldFacing * 92, this.stage.floorY - 120, 'heavy');
+      sound.play('netScoop');
     } else {
       // Robin Monkey Flip: fast low duck-under overhead boot toss!
       defender.throwData = {
@@ -1026,6 +1051,55 @@ export class FightingEngine {
           }
         });
       }
+      // Spawn electric-blue concentric sonic waves & comic MILL!!! / MILLWALL!!! lettering for Dale!
+      if (m.id === 'millRoar' && (f.moveFrame === 14 || f.moveFrame === 19 || f.moveFrame === 24)) {
+        const waveIdx = Math.floor((f.moveFrame - 14) / 5);
+        this.superEffects.push({
+          kind: 'millWave',
+          x: f.x + f.facing * (120 + waveIdx * 95),
+          y: f.y - 165,
+          facing: f.facing,
+          r: 68 + waveIdx * 48,
+          maxR: 290 + waveIdx * 70,
+          text: waveIdx === 2 ? 'MILL!!!' : '',
+          life: 24,
+          maxLife: 24,
+          big: false,
+        });
+      }
+      if (m.superKind === 'millwallSuper') {
+        const sched = m.hitSchedule || [20, 34, 48];
+        sched.forEach((hf, idx) => {
+          if (f.moveFrame === hf - 2) {
+            this.superEffects.push({
+              kind: 'millWave',
+              x: f.x + f.facing * (150 + idx * 145),
+              y: f.y - 175,
+              facing: f.facing,
+              r: 92 + idx * 65,
+              maxR: 460 + idx * 90,
+              text: idx === 0 ? 'MILL!' : idx === 1 ? 'WALL!' : 'MILLWALL!!!',
+              life: 32,
+              maxLife: 32,
+              big: true,
+            });
+            this.triggerShake(10 + idx * 3, 12);
+          }
+        });
+        if (f.moveFrame >= 16 && f.moveFrame <= 62 && f.moveFrame % 2 === 0) {
+          this.particles.push({
+            x: f.x + f.facing * (80 + Math.random() * 140),
+            y: f.y - 180 + (Math.random() - 0.5) * 180,
+            vx: f.facing * (540 + Math.random() * 340),
+            vy: (Math.random() - 0.5) * 140,
+            r: 5 + Math.random() * 6,
+            life: 18,
+            maxLife: 18,
+            streak: true,
+            color: Math.random() < 0.4 ? '#ffffff' : Math.random() < 0.7 ? '#60a5fa' : '#2563eb',
+          });
+        }
+      }
       // Friction on lunge moves (long slick slide for Robin's slide tackles!)
       if (f.grounded && m.lungeX) {
         f.vx *= (m.slideFriction || 0.87);
@@ -1105,6 +1179,48 @@ export class FightingEngine {
         }
         td.attacker.y = this.stage.floorY - hop;
         td.attacker.grounded = hop <= 1;
+      } else if (td.kind === 'netScoop') {
+        // Grandad Dale Net Scoop & Yeet: scoop into net -> slam onto ground -> heave over shoulder behind!
+        if (td.frame <= td.scoopFrames) {
+          const st = td.frame / td.scoopFrames;
+          f.x = td.startX + (td.slamX - td.startX) * st;
+          f.y = this.stage.floorY - 68 + Math.sin(st * Math.PI) * -45;
+        } else if (td.frame <= td.slamFrames) {
+          const slt = (td.frame - td.scoopFrames) / (td.slamFrames - td.scoopFrames);
+          f.x = td.slamX;
+          f.y = this.stage.floorY - 68 * (1 - slt) - 10 * slt;
+          if (!td.slammed && slt >= 0.72) {
+            td.slammed = true;
+            this.spawnDust(f.x, this.stage.floorY, 10);
+            this.spawnSpark(f.x, this.stage.floorY - 26, 'heavy');
+            this.triggerShake(12, 12);
+            sound.play('knockdownSlam');
+          }
+        } else {
+          // Twist hips & heave over shoulder in a soaring spinning arc switching sides!
+          const yt = Math.min(1, (td.frame - td.slamFrames) / (td.duration - td.slamFrames));
+          const u = 1 - yt;
+          f.x = u * u * td.slamX + 2 * u * yt * td.attacker.x + yt * yt * td.endX;
+          f.y = u * u * (this.stage.floorY - 12) + 2 * u * yt * td.peakY + yt * yt * td.endY;
+        }
+      } else if (td.kind === 'fishingHook') {
+        // Fishing Rod Hook & Slam: hold taut w/ HOOKED! badge -> yank in semicircular overhead arc -> slam behind!
+        if (td.frame <= td.holdFrames) {
+          f.x = td.startX + Math.sin(td.frame * 2.1) * 4;
+          f.y = td.startY - Math.sin((td.frame / td.holdFrames) * Math.PI) * 18;
+        } else {
+          const yt = Math.min(1, (td.frame - td.holdFrames) / (td.duration - td.holdFrames));
+          const u = 1 - yt;
+          // Sweeping semicircular overhead arc right over Dale's head onto the floor behind him!
+          f.x = u * u * td.startX + 2 * u * yt * td.attacker.x + yt * yt * td.endX;
+          f.y = u * u * td.startY + 2 * u * yt * td.peakY + yt * yt * td.endY;
+          if (td.frame % 2 === 0) {
+            this.particles.push({
+              x: f.x, y: f.y - 60, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90,
+              r: 5, life: 12, maxLife: 12, color: '#38bdf8',
+            });
+          }
+        }
       } else {
         // Robin Monkey Flip quadratic overhead arc
         const t = Math.min(1, td.frame / td.duration);
@@ -1119,6 +1235,11 @@ export class FightingEngine {
           td.attacker.grounded = true;
           sound.play('jump');
           this.triggerShake(9, 10);
+        } else if (td.kind === 'fishingHook') {
+          this.spawnDust(f.x, this.stage.floorY, 12);
+          this.spawnSpark(f.x, this.stage.floorY - 30, 'heavy');
+          this.triggerShake(13, 14);
+          sound.play('knockdownSlam');
         }
         f.state = f.hp <= 0 ? 'knockdown' : 'hit';
         f.vx = td.launchVx;
@@ -1302,13 +1423,13 @@ export class FightingEngine {
 
       // Trailing glow particles
       if (this.frameCount % 2 === 0) {
-        const col = pr.kind === 'pokeball' ? '#f87171' : pr.kind === 'football' ? '#fef08a' : pr.kind === 'anchor' ? '#94a3b8' : '#fde047';
+        const col = pr.kind === 'pokeball' ? '#f87171' : pr.kind === 'football' ? '#fef08a' : pr.kind === 'anchor' ? '#94a3b8' : pr.kind === 'fishingHook' ? '#38bdf8' : '#fde047';
         this.particles.push({
           x: pr.x - pr.facing * 12,
           y: pr.y + (Math.random() - 0.5) * 20,
           vx: (Math.random() - 0.5) * 60,
           vy: (Math.random() - 0.5) * 60,
-          r: pr.kind === 'superStar' ? 9 : 4,
+          r: pr.kind === 'superStar' ? 9 : pr.kind === 'fishingHook' ? 5 : 4,
           life: 14,
           maxLife: 14,
           color: col,
@@ -1340,11 +1461,61 @@ export class FightingEngine {
       if (hurt && pr.hitsLeft > 0 && pr.hitCooldown <= 0 && pr.life > 0) {
         const prBox = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 };
         if (rectsOverlap(prBox, hurt)) {
-          this.resolveHit(attacker, defender, pr.def, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
-          pr.hitsLeft--;
-          pr.hitCooldown = 10;
-          if (pr.hitsLeft <= 0) {
+          const prevState = defender.state;
+          const wasBlocking = defender.isBlocking && defender.grounded && prevState !== 'attack' && prevState !== 'hit' && prevState !== 'guardBreak' && prevState !== 'knockdown';
+          if (pr.kind === 'fishingHook' && !wasBlocking && defender.invulnTimer <= 0 && defender.state !== 'thrown') {
+            // HOOKED! Lock defender, show stylized HOOKED! badge + reticle, switch Dale to slam part 2!
+            const oldFacing = attacker.facing;
+            const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
+            attacker.state = 'attack';
+            attacker.currentMove = { ...getMoveData(attacker.def, 'special2'), startup: 0, active: 0, recovery: 34, type: 'hookYank' };
+            attacker.moveFrame = 0;
+            attacker.hasHitCurrentMove = true;
+            attacker.setAnim('special2_part2', true);
+            defender.state = 'thrown';
+            defender.grounded = false;
+            defender.crouching = false;
+            defender.isBlocking = false;
+            defender.stunTimer = 46;
+            defender.vx = 0;
+            defender.vy = 0;
+            defender.setAnim('hitAir', true);
+            defender.throwData = {
+              kind: 'fishingHook',
+              attacker,
+              oldFacing,
+              frame: 0,
+              holdFrames: 11,
+              duration: 30,
+              startX: clampX(defender.x),
+              startY: Math.min(defender.y, this.stage.floorY - 12),
+              endX: clampX(attacker.x - oldFacing * 175),
+              peakY: this.stage.floorY - 315,
+              endY: this.stage.floorY - 120,
+              launchVx: -oldFacing * 480,
+              launchVy: -360,
+            };
+            this.superEffects.push({
+              kind: 'hookReticle',
+              target: defender,
+              x: defender.x,
+              y: defender.y - 165,
+              life: 24,
+              maxLife: 24,
+            });
+            this.applyDamage(attacker, defender, pr.def.damage, 6, false, null);
+            this.spawnSpark(defender.x, defender.y - 150, 'block');
+            this.triggerShake(10, 12);
+            sound.play('rodHook');
+            pr.hitsLeft = 0;
             pr.life = 0;
+          } else {
+            this.resolveHit(attacker, defender, pr.def, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
+            pr.hitsLeft--;
+            pr.hitCooldown = 10;
+            if (pr.hitsLeft <= 0) {
+              pr.life = 0;
+            }
           }
         }
       }
@@ -1748,7 +1919,27 @@ export class FightingEngine {
         setTimeout(() => {
           if (this.phase === 'roundOver') sound.play('cameraFlash');
         }, 900);
+      } else if (winner.def.id === 'dale') {
+        sound.play('millRoar');
       }
+    }
+    if (winner.def.id === 'dale') {
+      // Celebratory England (St. George's Cross) red & white confetti + camera flash starbursts!
+      const colors = ['#ef4444', '#ffffff', '#dc2626', '#f8fafc', '#fde047'];
+      for (let i = 0; i < 42; i++) {
+        this.particles.push({
+          x: winner.x + (Math.random() - 0.5) * 460,
+          y: winner.y - 320 - Math.random() * 140,
+          vx: (Math.random() - 0.5) * 260,
+          vy: -40 + Math.random() * 180,
+          r: 6 + Math.random() * 5,
+          life: 85 + Math.floor(Math.random() * 50),
+          maxLife: 135,
+          color: colors[i % colors.length],
+        });
+      }
+      this.spawnSpark(winner.x - 95, winner.y - 255, 'flash');
+      this.spawnSpark(winner.x + 105, winner.y - 275, 'flash');
     }
   }
 
@@ -2050,6 +2241,28 @@ export class FightingEngine {
             ctx.stroke();
           }
         }
+      } else if (sm?.superKind === 'millwallSuper') {
+        // Dramatic Millwall royal-blue stadium floodlight backdrop!
+        ctx.fillStyle = 'rgba(8, 16, 44, 0.62)';
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+        const beamCols = ['rgba(59,130,246,0.34)', 'rgba(255,255,255,0.22)', 'rgba(37,99,235,0.34)'];
+        for (let b = 0; b < 3; b++) {
+          const anchorX = clampedCamX - W * 0.4 + b * (W * 0.4);
+          const targetX = activeSuperF.x + activeSuperF.facing * (120 + Math.sin(sf * 0.16 + b * 2) * 140);
+          ctx.fillStyle = beamCols[b];
+          ctx.beginPath();
+          ctx.moveTo(anchorX - 24, -40);
+          ctx.lineTo(anchorX + 24, -40);
+          ctx.lineTo(targetX + 160, H + 40);
+          ctx.lineTo(targetX - 160, H + 40);
+          ctx.closePath();
+          ctx.fill();
+        }
+        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 175, 25, activeSuperF.x, activeSuperF.y - 175, 480);
+        rg.addColorStop(0, 'rgba(96, 165, 250, 0.42)');
+        rg.addColorStop(1, 'rgba(37, 99, 235, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(ovX, -100, ovW, H + 200);
       } else if (sm?.superKind === 'erasEncore') {
         // Taylor Swift Eras Tour stadium concert lighting!
         ctx.fillStyle = 'rgba(16, 8, 30, 0.58)';
@@ -2171,6 +2384,30 @@ export class FightingEngine {
         ctx.strokeStyle = `rgba(56, 189, 248, ${0.55 * pulse})`;
         ctx.beginPath();
         ctx.ellipse(tx, ty - 42, 48 + 6 * pulse, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const hooked = this.p1.state === 'thrown' && this.p1.throwData?.kind === 'fishingHook' ? this.p1
+        : this.p2.state === 'thrown' && this.p2.throwData?.kind === 'fishingHook' ? this.p2 : null;
+      if (hooked && hooked.throwData) {
+        const atk = hooked.throwData.attacker;
+        const rx = atk.x + atk.facing * 92;
+        const ry = atk.y - 210;
+        const hx = hooked.x;
+        const hy = hooked.y - 125;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(hx, hy);
         ctx.stroke();
         ctx.restore();
       }
@@ -2553,6 +2790,54 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.arc(0, -24, 6, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (pr.kind === 'fishingHook') {
+      // Glowing electric-blue fishing line stretching from Dale's rod tip straight to the flying hook!
+      const owner = pr.owner === 1 ? this.p1 : this.p2;
+      if (owner) {
+        const dx = (owner.x + owner.facing * 98) - pr.x;
+        const dy = (owner.y - 165) - pr.y;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.50)';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(dx, dy);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(dx, dy);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Razor-bright electric-blue fishhook head!
+      ctx.scale(pr.facing, 1);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.beginPath();
+      ctx.arc(0, 0, pr.radius * 1.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-14, -4);
+      ctx.lineTo(14, -4);
+      ctx.arc(10, 8, 12, -Math.PI * 0.5, Math.PI * 0.85);
+      ctx.stroke();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-14, -4);
+      ctx.lineTo(14, -4);
+      ctx.arc(10, 8, 12, -Math.PI * 0.5, Math.PI * 0.85);
+      ctx.stroke();
+      // Hook barb flash
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(2, 16, 4.5, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       // Star Blast / Super Star Surge!
       const isSuper = pr.kind === 'superStar';
@@ -2728,6 +3013,85 @@ export class FightingEngine {
       ctx.moveTo(-rad, 0);
       ctx.lineTo(rad, 0);
       ctx.stroke();
+    } else if (fx.kind === 'millWave') {
+      // Concentric electric-blue Millwall sonic shockwave rings + jagged comic MILL!!! / MILLWALL!!! text!
+      const prog = 1 - p;
+      const rad = fx.r + (fx.maxR - fx.r) * prog;
+      ctx.translate(fx.x + fx.facing * (prog * (fx.big ? 210 : 120)), fx.y);
+      ctx.globalAlpha = Math.min(1, p * 1.45);
+      // Triple concentric glowing electric-blue ellipses
+      for (let k = 0; k < 3; k++) {
+        const er = rad * (1 - k * 0.24);
+        if (er <= 8) continue;
+        ctx.strokeStyle = k === 0 ? '#1d4ed8' : k === 1 ? '#38bdf8' : '#e0f2fe';
+        ctx.lineWidth = (fx.big ? 16 : 11) * p * (1 - k * 0.18);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, er * 0.42, er * 0.92, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Giant jagged comic-book lettering right inside the sonic shockwave!
+      if (fx.text) {
+        const fontSize = Math.round((fx.big ? 86 : 62) * (0.9 + prog * 0.22));
+        ctx.save();
+        ctx.scale(1, 1);
+        ctx.rotate(fx.facing * -0.07);
+        ctx.font = `900 italic ${fontSize}px "Russo One", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = '#0f172a';
+        ctx.strokeText(fx.text, 0, 0);
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#2563eb';
+        ctx.strokeText(fx.text, 0, 0);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillText(fx.text, 0, 0);
+        ctx.restore();
+      }
+    } else if (fx.kind === 'hookReticle') {
+      // Stylized rotating electric-blue target reticle + comic HOOKED! starburst badge!
+      const tx = fx.target ? fx.target.x : fx.x;
+      const ty = fx.target ? fx.target.y - 165 : fx.y;
+      ctx.translate(tx, ty);
+      ctx.globalAlpha = Math.min(1, p * 1.6);
+      const rs = 52 + (1 - p) * 28;
+      ctx.save();
+      ctx.rotate((1 - p) * Math.PI * 1.5);
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.arc(0, 0, rs, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, rs, 0, Math.PI * 2);
+      ctx.stroke();
+      // Crosshair ticks
+      for (let a = 0; a < 4; a++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(rs - 14, 0);
+        ctx.lineTo(rs + 18, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Comic HOOKED! starburst pill right above reticle
+      ctx.save();
+      ctx.translate(0, -rs - 26);
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(-78, -22, 156, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '900 italic 28px "Russo One", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText('HOOKED!', 0, 2);
+      ctx.restore();
     }
     ctx.restore();
   }

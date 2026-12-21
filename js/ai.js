@@ -245,6 +245,7 @@ export class FighterAI {
         }
         if (dist < 255) {
           if (me.meter >= 100 && dist < 245 && Math.random() < 0.35) out.action = 'super';
+          else if (id === 'dale') out.action = dist < 215 ? 's1' : 'hp'; // 'MILL!!!' Roar punish!
           else if (id === 'robin' && dist > 155) out.action = 's1'; // Slide punish!
           else if (id === 'mat' && dist > 155) out.action = 's1';   // Saber punish!
           else if (id === 'britt' && dist < 210) out.action = 's2'; // Flash punish!
@@ -255,6 +256,10 @@ export class FighterAI {
           out.action = 's1'; // Full mid-range whiff-punish Slide Tackle!
           this.attackCooldown = 32;
           return out;
+        } else if (dist < 520 && id === 'dale' && Math.random() < 0.65) {
+          out.action = 's2'; // Mid/far-range Fishing Rod Hook snag!
+          this.attackCooldown = 36;
+          return out;
         }
       }
     }
@@ -262,6 +267,7 @@ export class FighterAI {
     // 5) Anti-air reaction against jumping opponent!
     if (!opp.grounded && opp.state !== 'thrown' && dist < 235 && me.grounded && this.attackCooldown === 0 && Math.random() < p.antiAirChance * 0.45) {
       if (id === 'mat' && dist > 110) out.action = 's1';
+      else if (id === 'dale') out.action = Math.random() < 0.55 ? 's1' : 'hp';
       else if (id === 'britt' && dist < 190) out.action = Math.random() < 0.55 ? 's2' : 'hp';
       else out.action = 'hp';
       this.attackCooldown = 24;
@@ -375,10 +381,12 @@ export class FighterAI {
           break;
         }
         if (!myProjActive && this.projCooldown === 0 && this.attackCooldown === 0) {
-          if (me.meter >= 100 && Math.random() < 0.22 && (id === 'britt' || (id === 'robin' && dist < 560))) {
+          if (me.meter >= 100 && Math.random() < 0.22 && (id === 'britt' || ((id === 'robin' || id === 'dale') && dist < 560))) {
             out.action = 'super';
           } else if (id === 'robin' && dist > 330 && dist < 520 && Math.random() < 0.34) {
             out.action = 's1'; // Surprise full-speed Slide Tackle mixup!
+          } else if (id === 'dale' && dist < 560) {
+            out.action = 's2'; // Fishing Rod Hook snag!
           } else {
             out.action = projAction;
           }
@@ -397,9 +405,10 @@ export class FighterAI {
         if (this.decisionTimer % 12 === 0 && Math.random() < 0.45) {
           this.footsieDir *= -1;
         }
-        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 330 : 240) && Math.random() < 0.30) {
+        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 330 : id === 'dale' ? 280 : 240) && Math.random() < 0.30) {
           const r = Math.random();
           if (id === 'robin' && dist > 220 && r < 0.55) out.action = 's1';
+          else if (id === 'dale' && dist > 180 && r < 0.48) out.action = 's1';
           else if (r < 0.40) out.action = 'hk';
           else if (r < 0.72) out.action = 'hp';
           else {
@@ -415,14 +424,14 @@ export class FighterAI {
         if (!iAmCornered) out.dirs.back = true;
         if (dist > 155 && dist < 245 && this.attackCooldown === 0 && Math.random() < 0.28) {
           out.dirs.back = false;
-          out.action = id === 'britt' && dist < 200 ? 's2' : 'hp';
+          out.action = id === 'britt' && dist < 200 ? 's2' : id === 'dale' ? 's1' : 'hp';
           this.attackCooldown = 24;
         }
         break;
 
       case 'cornerEscape':
         // Desperate/smart corner escape: side-switch THROW or forward jump-out!
-        if (dist < 118 && this.attackCooldown === 0 && Math.random() < 0.48) {
+        if (dist < (id === 'dale' ? 132 : 118) && this.attackCooldown === 0 && Math.random() < 0.48) {
           out.action = 'throw'; // Throws opponent INTO the corner behind us!
           this.attackCooldown = 28;
         } else if (me.grounded && this.jumpCooldown === 0 && dist < 210 && Math.random() < 0.22) {
@@ -474,10 +483,11 @@ export class FighterAI {
         break;
 
       case 'poke':
-        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 375 : 245)) {
+        if (this.attackCooldown === 0 && dist < (id === 'robin' ? 375 : id === 'dale' ? 285 : 245)) {
           const r = Math.random();
-          if (me.meter >= 100 && r < 0.14 && dist < 260) out.action = 'super';
+          if (me.meter >= 100 && r < 0.16 && dist < (id === 'dale' ? 460 : 260)) out.action = 'super';
           else if (id === 'robin' && dist > 215 && r < 0.62) out.action = 's1';
+          else if (id === 'dale' && dist > 180 && r < 0.45) out.action = 's1';
           else if (r < 0.36) out.action = 'hk';
           else if (r < 0.56) out.action = 'hp';
           else if (r < 0.78) out.action = id === 'britt' && dist < 210 ? 's2' : 's1';

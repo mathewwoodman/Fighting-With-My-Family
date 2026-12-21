@@ -588,6 +588,73 @@ class SoundEngine {
         this.playTone(440, 880, 0.36, 'square', 0.18);
         this.playNoise(0.3, 2800, 0.26, 1.5, 0, 'bandpass', 800);
         break;
+      case 'pintCheer':
+        // Crisp glass pint clink & slosh splash!
+        this.playTone(2480, 2460, 0.18, 'sine', 0.18);
+        this.playTone(3720, 3680, 0.12, 'sine', 0.10, 0.01);
+        this.playNoise(0.14, 1800, 0.10, 1.4, 0.04, 'bandpass', 900);
+        break;
+      case 'netScoop':
+        // Whoosh of landing net + meaty canvas thud + toss arc!
+        this.playNoise(0.18, 920, 0.28, 1.1, 0, 'bandpass', 380);
+        this.playImpact({
+          subStart: 130, subEnd: 32, subDur: 0.28,
+          bodyStart: 180, bodyEnd: 55, bodyDur: 0.20,
+          crackFreq: 1100, crackDur: 0.12, vol: 0.85,
+        });
+        break;
+      case 'rodCast':
+        // Whipping fishing rod zing & spinning reel zip!
+        this.playNoise(0.24, 2400, 0.26, 2.0, 0, 'bandpass', 720);
+        this.playTone(580, 1480, 0.16, 'triangle', 0.20, 0.02);
+        this.playTone(1240, 620, 0.14, 'sine', 0.12, 0.12);
+        break;
+      case 'rodHook':
+        // Sharp metallic snag ding + fast taut reel crank + heavy yank slam!
+        this.playTone(1180, 1760, 0.12, 'square', 0.22);
+        this.playTone(2360, 2320, 0.22, 'triangle', 0.18, 0.02);
+        for (let k = 0; k < 5; k++) {
+          this.playTone(620 + k * 75, 420 + k * 60, 0.045, 'sawtooth', 0.16, 0.08 + k * 0.055);
+        }
+        this.playImpact({
+          subStart: 145, subEnd: 30, subDur: 0.32,
+          bodyStart: 195, bodyEnd: 52, bodyDur: 0.24,
+          crackFreq: 1450, crackDur: 0.14, vol: 0.90,
+        });
+        break;
+      case 'millRoar':
+        // Massive electric-blue stadium horn + bass sonic shockwave (non-voice!)
+        this.playImpact({
+          subStart: 120, subEnd: 26, subDur: 0.46,
+          bodyStart: 190, bodyEnd: 62, bodyDur: 0.38,
+          crackFreq: 1600, crackDur: 0.22, vol: 0.98,
+        });
+        this.playTone(146.83, 138, 0.44, 'sawtooth', 0.26, 0.02);
+        this.playTone(220.0, 208, 0.42, 'sawtooth', 0.20, 0.02);
+        this.playNoise(0.46, 1350, 0.34, 0.75, 0.02, 'bandpass', 260);
+        break;
+      case 'daleSuper': {
+        // Stadium-shaking Millwall supporter horn chord + triple sonic blast + crowd roar!
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        if (this.bgmGain) {
+          this.bgmGain.gain.cancelScheduledValues(now);
+          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
+          this.bgmGain.gain.linearRampToValueAtTime(0.03, now + 0.06);
+          this.bgmGain.gain.setValueAtTime(0.03, now + 1.6);
+          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 2.2);
+        }
+        [110, 164.81, 220, 329.63].forEach((f) => {
+          this.playTone(f, f * 0.985, 0.95, 'sawtooth', 0.22, 0.02);
+        });
+        this.playNoise(1.25, 1650, 0.34, 0.65, 0.02, 'bandpass', 420);
+        [0.02, 0.24, 0.48].forEach((d, i) => {
+          this.playTone(130 - i * 12, 26, 0.42, 'sine', 0.72, d, this.sampleBus || this.master);
+          this.playNoise(0.32, 1800, 0.26, 0.9, d, 'bandpass', 300);
+        });
+        break;
+      }
       case 'ko': {
         // Dramatic heroic arcade K.O. finisher (non-horror!): booming sub slam + golden brass power hit + shimmering gong + crowd swell!
         const ctx = this.ctx;

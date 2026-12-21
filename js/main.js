@@ -170,7 +170,7 @@ function enterSelect(mode) {
     mode === 'versus'
       ? 'P1: A/D + Enter • P2: Arrows + J (or click cards!)'
       : mode === 'demo'
-      ? 'Pick CPU 1 and CPU 2 (Mat, Britt or Robin), choose a stage & WATCH!'
+      ? 'Pick CPU 1 and CPU 2 (Mat, Britt, Robin or Dale), choose a stage & WATCH!'
       : 'Click portrait or use A/D + Enter to lock in!';
 
   buildRosterAndStages();
@@ -236,7 +236,7 @@ function buildRosterAndStages() {
 function lockP1() {
   state.p1Locked = true;
   p1ConfirmTick = state.previewTick;
-  sound.play('uiSelect');
+  sound.play(FIGHTERS[state.p1Idx]?.id === 'dale' ? 'pintCheer' : 'uiSelect');
   if (state.mode === 'arcade') {
     // Pick opposite family fighter first, then mirror rematch finale if ladder continues!
     state.p2Idx = state.p1Idx === 0 ? 1 : 0;
@@ -251,7 +251,7 @@ function lockP1() {
 function lockP2() {
   state.p2Locked = true;
   p2ConfirmTick = state.previewTick;
-  sound.play('uiSelect');
+  sound.play(FIGHTERS[state.p2Idx]?.id === 'dale' ? 'pintCheer' : 'uiSelect');
 }
 
 function renderStats(el, fighter) {
