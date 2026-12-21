@@ -67,7 +67,7 @@ class SoundEngine {
     );
   }
 
-  playSample(key, { vol = 0.9, rate = 1.0, maxDur = null, delay = 0 } = {}) {
+  playSample(key, { vol = 0.9, rate = 1.0, maxDur = null, delay = 0, fadeOut = 0 } = {}) {
     const buf = this.samples[key];
     if (!buf || !this.ctx || this.muted) return false;
     const t = this.ctx.currentTime + delay;
@@ -78,10 +78,20 @@ class SoundEngine {
     g.gain.setValueAtTime(vol, t);
     src.connect(g);
     g.connect(this.sampleBus || this.master);
-    src.start(t);
     if (maxDur) {
+      if (fadeOut > 0) {
+        const fs = Math.max(t, t + maxDur - fadeOut);
+        g.gain.setValueAtTime(vol, fs);
+        g.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
+      }
       src.stop(t + maxDur);
+    } else if (fadeOut > 0) {
+      const estDur = buf.duration / Math.max(0.1, rate);
+      const fs = Math.max(t, t + estDur - fadeOut);
+      g.gain.setValueAtTime(vol, fs);
+      g.gain.exponentialRampToValueAtTime(0.001, t + estDur);
     }
+    src.start(t);
     return true;
   }
 
@@ -469,15 +479,14 @@ class SoundEngine {
         this.playSample('hwEnginePop', { vol: 0.72, rate: 0.88, maxDur: 1.0 });
         break;
       case 'hwMonsterHorn':
-        // Deep LOW DRONING fire engine air-horn layered with thunderous muscle truck + monster roar!
-        this.playSample('hwFireHorn', { vol: 1.08, rate: 0.86 });
-        this.playSample('hwFireHorn', { vol: 0.84, rate: 0.76, delay: 0.38 });
-        this.playSample('hwMuscleTruck', { vol: 0.88, rate: 0.78, maxDur: 2.0 });
-        this.playSample('hwMonsterRoar', { vol: 0.78, rate: 0.92, delay: 0.08, maxDur: 1.5 });
+        // Buzzing fire engine horn (from 5s mark, unmuffled, smooth fade-out) leading the mix!
+        this.playSample('hwFireHorn', { vol: 1.38, rate: 1.0, fadeOut: 1.4 });
+        this.playSample('hwMuscleTruck', { vol: 0.48, rate: 0.80, maxDur: 2.2, fadeOut: 0.7 });
+        this.playSample('hwMonsterRoar', { vol: 0.42, rate: 0.92, delay: 0.10, maxDur: 1.6, fadeOut: 0.55 });
         this.playImpact({
           subStart: 120, subEnd: 24, subDur: 0.44,
           bodyStart: 175, bodyEnd: 46, bodyDur: 0.34,
-          crackFreq: 1450, crackDur: 0.22, vol: 0.88,
+          crackFreq: 1450, crackDur: 0.22, vol: 0.62,
         });
         break;
       case 'hwCrashLight':
