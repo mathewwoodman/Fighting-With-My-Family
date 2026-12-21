@@ -942,10 +942,6 @@ export class FightingEngine {
         f.anim = m.superSequence[sIdx];
         f.animFrame = Math.min(15, Math.floor(segT * 16));
       }
-      // Play super intro theme once on startup frame 1
-      if ((m.type === 'multiSuper' || m.type === 'hotWheelsSuper') && f.moveFrame === 1 && m.sound && this.mode !== 'demo') {
-        sound.play(m.sound);
-      }
       // Spawn projectile at exact frame!
       if ((m.type === 'projectile' || m.type === 'superProjectile') && !f.spawnedProjectile && f.moveFrame >= (m.spawnFrame || m.startup)) {
         f.spawnedProjectile = true;
