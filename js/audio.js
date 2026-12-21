@@ -15,6 +15,16 @@ class SoundEngine {
     this.sampleUrls = {
       cameraFlash: 'assets/sfx/camera_flash.mp3',
       lightsaber: 'assets/sfx/lightsaber.mp3',
+      hwRevStart: 'assets/sfx/hw_rev_start.mp3',
+      hwEnginePop: 'assets/sfx/hw_engine_pop.mp3',
+      hwTireScreech: 'assets/sfx/hw_tire_screech.mp3',
+      hwF1Pass: 'assets/sfx/hw_f1_pass.mp3',
+      hwMuscleTruck: 'assets/sfx/hw_muscle_truck.mp3',
+      hwMonsterRoar: 'assets/sfx/hw_monster_roar.mp3',
+      hwFireHorn: 'assets/sfx/hw_fire_horn.mp3',
+      hwCrash1: 'assets/sfx/hw_crash_1.mp3',
+      hwCrashHeavy: 'assets/sfx/hw_crash_heavy.mp3',
+      hwSputter: 'assets/sfx/hw_sputter.mp3',
     };
     this.rawSamples = {};
     this.samples = {};
@@ -67,7 +77,7 @@ class SoundEngine {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol, t);
     src.connect(g);
-    g.connect(this.master);
+    g.connect(this.sampleBus || this.master);
     src.start(t);
     if (maxDur) {
       src.stop(t + maxDur);
@@ -100,6 +110,11 @@ class SoundEngine {
       lowShelf.connect(comp);
       comp.connect(this.master);
       this.master.connect(this.ctx.destination);
+
+      // Dedicated sample bus into the compressor so layered MP3 horns/crashes stay punchy and clean!
+      this.sampleBus = this.ctx.createGain();
+      this.sampleBus.gain.value = 0.92;
+      this.sampleBus.connect(comp);
 
       // Subtle soft-clip saturation waveshaper on SFX bus for meaty CPS2/arcade crunch
       this.sfxBus = this.ctx.createWaveShaper();
@@ -389,19 +404,30 @@ class SoundEngine {
         this.playTone(440, 1320, 0.34, 'triangle', 0.26, 0.05);
         this.playNoise(0.32, 1800, 0.34, 1.0, 0.04, 'bandpass', 620);
         break;
-      case 'duelOfFates':
-        // Double-bladed Darth Maul saber ignition + menacing Sith hum + rapid spinning flourishes!
+      case 'duelOfFates': {
+        // Dramatic original Sith-style orchestral-synth duel fanfare + layered real lightsabers!
         this.playSample('lightsaber', { vol: 1.0, rate: 0.85 });
-        this.playSample('lightsaber', { vol: 0.78, rate: 1.08, delay: 0.22 });
-        this.playSample('lightsaber', { vol: 0.82, rate: 0.96, delay: 0.56 });
-        this.playTone(72, 118, 0.9, 'sawtooth', 0.24, 0);
-        this.playTone(108, 76, 0.7, 'sawtooth', 0.18, 0.28);
+        this.playSample('lightsaber', { vol: 0.82, rate: 1.08, delay: 0.24 });
+        this.playSample('lightsaber', { vol: 0.88, rate: 0.94, delay: 0.62 });
+        // Driving low timpani & D-minor bass ostinato pulse
+        const bassSeq = [73.42, 73.42, 87.31, 73.42, 65.41, 73.42, 92.50, 73.42];
+        bassSeq.forEach((f, i) => {
+          const dt = i * 0.16;
+          this.playTone(f, f * 0.99, 0.14, 'sawtooth', 0.20, dt);
+          if (i % 2 === 0) this.playTone(f * 0.5, f * 0.5, 0.18, 'sine', 0.36, dt);
+        });
+        // Dark choir/brass swell chords (original composition inspired by epic sci-fi duels)
+        [146.83, 220.00, 261.63, 349.23].forEach((f) => {
+          this.playTone(f, f * 1.003, 1.35, 'sawtooth', 0.085, 0.04);
+          this.playTone(f * 2, f * 2, 1.15, 'triangle', 0.055, 0.18);
+        });
         this.playImpact({
-          subStart: 130, subEnd: 28, subDur: 0.36,
+          subStart: 130, subEnd: 28, subDur: 0.38,
           bodyStart: 220, bodyEnd: 65, bodyDur: 0.26,
           crackFreq: 1850, crackDur: 0.18, vol: 0.92,
         });
         break;
+      }
       case 'erasEncore': {
         // Taylor Swift-inspired stadium shimmer chord arpeggio + crowd rush + camera flash finale!
         const chord = [369.99, 466.16, 554.37, 739.99, 932.33, 1108.73]; // F# major 7 sparkle
@@ -417,28 +443,69 @@ class SoundEngine {
         break;
       }
       case 'hotWheelsStampede': {
-        // Race-start lights beep-beep-GO + roaring V8 engine rev + cheering rush!
-        this.playTone(440, 440, 0.09, 'square', 0.22, 0);
-        this.playTone(440, 440, 0.09, 'square', 0.22, 0.16);
-        this.playTone(880, 910, 0.24, 'square', 0.26, 0.32);
-        this.playTone(78, 168, 0.45, 'sawtooth', 0.32, 0.26);
-        this.playTone(168, 102, 0.42, 'sawtooth', 0.24, 0.68);
-        this.playNoise(0.55, 1100, 0.38, 0.85, 0.28, 'bandpass', 260);
+        // Aggressive rev start -> ignition pop -> screeching tire launch + subtle race lights!
+        const hasRev = this.playSample('hwRevStart', { vol: 0.95, rate: 1.0 });
+        this.playSample('hwEnginePop', { vol: 0.65, rate: 1.12, delay: 0.06 });
+        this.playSample('hwTireScreech', { vol: 0.88, rate: 1.02, delay: 0.28 });
+        this.playTone(440, 440, 0.08, 'square', 0.15, 0);
+        this.playTone(440, 440, 0.08, 'square', 0.15, 0.16);
+        this.playTone(880, 910, 0.20, 'square', 0.18, 0.32);
+        if (!hasRev) {
+          this.playTone(78, 168, 0.45, 'sawtooth', 0.32, 0.26);
+          this.playNoise(0.55, 1100, 0.38, 0.85, 0.28, 'bandpass', 260);
+        }
         break;
       }
-      case 'hwCarPass':
-        this.playTone(190, 74, 0.32, 'sawtooth', 0.30);
-        this.playNoise(0.32, 1650, 0.38, 0.95, 0, 'bandpass', 360);
+      case 'hwTwinMillPass':
+        if (!this.playSample('hwF1Pass', { vol: 0.95, rate: 1.12 })) {
+          this.playTone(190, 74, 0.32, 'sawtooth', 0.30);
+        }
+        this.playSample('hwTireScreech', { vol: 0.58, rate: 1.24, delay: 0.04, maxDur: 1.0 });
+        break;
+      case 'hwBoneShakerPass':
+        if (!this.playSample('hwMuscleTruck', { vol: 0.82, rate: 1.08, maxDur: 1.5 })) {
+          this.playTone(130, 58, 0.38, 'sawtooth', 0.32);
+        }
+        this.playSample('hwEnginePop', { vol: 0.72, rate: 0.88, maxDur: 1.0 });
         break;
       case 'hwMonsterHorn':
-        // Deep booming monster truck horn + twin exhaust rumble!
-        this.playTone(116, 112, 0.42, 'sawtooth', 0.38, 0);
-        this.playTone(146, 142, 0.42, 'sawtooth', 0.34, 0.01);
+        // Deep LOW DRONING fire engine air-horn layered with thunderous muscle truck + monster roar!
+        this.playSample('hwFireHorn', { vol: 1.08, rate: 0.86 });
+        this.playSample('hwFireHorn', { vol: 0.84, rate: 0.76, delay: 0.38 });
+        this.playSample('hwMuscleTruck', { vol: 0.88, rate: 0.78, maxDur: 2.0 });
+        this.playSample('hwMonsterRoar', { vol: 0.78, rate: 0.92, delay: 0.08, maxDur: 1.5 });
         this.playImpact({
           subStart: 120, subEnd: 24, subDur: 0.44,
           bodyStart: 175, bodyEnd: 46, bodyDur: 0.34,
-          crackFreq: 1450, crackDur: 0.22, vol: 1.05,
+          crackFreq: 1450, crackDur: 0.22, vol: 0.88,
         });
+        break;
+      case 'hwCrashLight':
+        this.playSample('hwCrash1', { vol: 0.94, rate: 1.05, maxDur: 1.25 });
+        this.playSample('hwTireScreech', { vol: 0.46, rate: 1.32, delay: 0.03, maxDur: 0.65 });
+        this.playImpact({
+          subStart: 155, subEnd: 32, subDur: 0.26,
+          bodyStart: 220, bodyEnd: 58, bodyDur: 0.18,
+          crackFreq: 1400, crackDur: 0.12, vol: 0.82,
+        });
+        break;
+      case 'hwCrashHeavy':
+        // Huge crashing & banging metal wreckage + low horn punch + engine sputter tail!
+        this.playSample('hwCrashHeavy', { vol: 1.12, rate: 0.96, maxDur: 1.75 });
+        this.playSample('hwCrash1', { vol: 0.82, rate: 0.82, delay: 0.05, maxDur: 1.2 });
+        this.playSample('hwSputter', { vol: 0.60, rate: 0.96, delay: 0.55, maxDur: 1.2 });
+        this.playImpact({
+          subStart: 135, subEnd: 22, subDur: 0.48,
+          bodyStart: 185, bodyEnd: 44, bodyDur: 0.36,
+          crackFreq: 1650, crackDur: 0.24, vol: 1.12,
+          reverbEcho: true,
+        });
+        break;
+      case 'hwCarPass':
+        if (!this.playSample('hwF1Pass', { vol: 0.85, rate: 1.0 })) {
+          this.playTone(190, 74, 0.32, 'sawtooth', 0.30);
+          this.playNoise(0.32, 1650, 0.38, 0.95, 0, 'bandpass', 360);
+        }
         break;
       case 'superFlash':
         // Iconic arcade Super Freeze brass chord + sub drop!

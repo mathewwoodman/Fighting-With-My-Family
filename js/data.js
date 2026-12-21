@@ -715,7 +715,8 @@ export const FIGHTERS = [
             launchY: -560,       // Pops opponent into mid-air for Bone Shaker juggle!
             knockdown: false,
             guardDmg: 18,
-            sound: 'hwCarPass',
+            sound: 'hwTwinMillPass',
+            hitSound: 'hwCrashLight',
           },
           {
             frame: 48,
@@ -743,7 +744,8 @@ export const FIGHTERS = [
             launchY: -540,       // Keeps opponent juggled high for Monster Firetruck!
             knockdown: false,
             guardDmg: 20,
-            sound: 'hwCarPass',
+            sound: 'hwBoneShakerPass',
+            hitSound: 'hwCrashLight',
           },
           {
             frame: 70,
@@ -770,6 +772,7 @@ export const FIGHTERS = [
             knockdown: true,
             guardDmg: 36,
             sound: 'hwMonsterHorn',
+            hitSound: 'hwCrashHeavy',
           },
         ],
         meterGain: 0,

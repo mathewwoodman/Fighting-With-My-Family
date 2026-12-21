@@ -1478,6 +1478,7 @@ export class FightingEngine {
           this.resolveHit(attacker, defender, {
             ...v.def,
             height: curHeight,
+            sound: v.def.hitSound || (v.def.unavoidable ? 'hwCrashHeavy' : 'hwCrashLight'),
             spark: 'heavy',
           }, ix, iy, 'heavy');
           this.triggerShake(v.def.unavoidable ? 15 : 8, v.def.unavoidable ? 16 : 9);
