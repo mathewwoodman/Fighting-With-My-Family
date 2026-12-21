@@ -7,6 +7,7 @@ class AssetManager {
     this.fighters = {}; // id -> { manifest, images: { animKey: HTMLImageElement }, portrait }
     this.stages = {};   // id -> HTMLImageElement
     this.stageLayers = {}; // id -> { bg: HTMLImageElement[], mg: HTMLImageElement[], fg: HTMLImageElement[] }
+    this.sfxImages = {}; // key -> HTMLImageElement
     this.titleBg = null;
     this.loaded = false;
   }
@@ -28,7 +29,12 @@ class AssetManager {
 
     // Fetch fighter manifests first
     const manifests = {};
-    let total = STAGES.length + 1 + FIGHTERS.length; // stages + title + portraits
+    const sfxList = [
+      ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
+      ['hwBoneShaker', 'assets/sfx/hw_bone_shaker.png'],
+      ['hwMonster', 'assets/sfx/hw_monster_firetruck.png'],
+    ];
+    let total = STAGES.length + 1 + FIGHTERS.length + sfxList.length; // stages + title + portraits + sfx
     for (const st of STAGES) {
       if (st.layers) {
         total += (st.layers.bg?.length || 0) + (st.layers.mg?.length || 0) + (st.layers.fg?.length || 0);
@@ -56,6 +62,16 @@ class AssetManager {
         tick();
       })
     );
+
+    // Hot Wheels & super prop sprites
+    for (const [key, src] of sfxList) {
+      promises.push(
+        this.loadImage(src).then((img) => {
+          this.sfxImages[key] = img;
+          tick();
+        })
+      );
+    }
 
     // Stages (plus animated parallax layer frames when present)
     for (const st of STAGES) {
@@ -120,6 +136,10 @@ class AssetManager {
 
   getStageLayers(id) {
     return this.stageLayers[id] || null;
+  }
+
+  getSfxImage(key) {
+    return this.sfxImages[key] || null;
   }
 }
 

@@ -100,6 +100,7 @@ class Fighter {
 
   getHurtbox() {
     if (this.state === 'knockdown' || this.state === 'thrown' || this.invulnTimer > 0) return null;
+    if (this.state === 'attack' && this.currentMove?.uninterruptible) return null;
     const hw = this.def.hurtboxW || 104;
     const standH = this.def.hurtboxH || 318;
     const crouchH = this.def.hurtboxCrouchH || 210;
@@ -150,7 +151,9 @@ class Fighter {
     this.hasHitCurrentMove = false;
     this.spawnedProjectile = false;
     this.superHitsDone = new Set();
+    this.spawnedVehicles = new Set();
     this.saberTrail = [];
+    this.afterImages = [];
     if (move.invulnFrames) {
       this.invulnTimer = Math.max(this.invulnTimer, move.invulnFrames);
     }
@@ -237,6 +240,8 @@ export class FightingEngine {
     this.ai2 = new FighterAI('normal');
 
     this.projectiles = [];
+    this.hwVehicles = [];
+    this.superEffects = [];
     this.particles = [];
     this.callouts = [];
     this.ambient = [];
@@ -356,10 +361,14 @@ export class FightingEngine {
       f.spawnedProjectile = false;
       f.throwData = null;
       f.saberTrail = [];
+      f.afterImages = [];
       f.superHitsDone = null;
+      f.spawnedVehicles = null;
     }
 
     this.projectiles = [];
+    this.hwVehicles = [];
+    this.superEffects = [];
     this.particles = [];
     this.callouts = [];
     this.hitstop = 0;
@@ -568,14 +577,21 @@ export class FightingEngine {
     this.updateFighterPhysics(this.p2);
     this.resolvePushboxes();
 
-    // Update projectiles & collisions
+    // Update projectiles, Hot Wheels stampede vehicles & collisions
     this.updateProjectiles();
+    this.updateHotWheels();
+    for (let i = this.superEffects.length - 1; i >= 0; i--) {
+      this.superEffects[i].life--;
+      if (this.superEffects[i].life <= 0) this.superEffects.splice(i, 1);
+    }
     this.checkMeleeHits(this.p1, this.p2);
     this.checkMeleeHits(this.p2, this.p1);
 
     // Animations & trailing HP bars
     for (const f of [this.p1, this.p2]) {
-      f.tickAnim(GAME_CONFIG.fixedDt);
+      if (!f.currentMove?.superSequence) {
+        f.tickAnim(GAME_CONFIG.fixedDt);
+      }
       if (f.displayHp > f.hp) {
         f.displayHp = Math.max(f.hp, f.displayHp - 5.5);
       } else {
@@ -897,34 +913,93 @@ export class FightingEngine {
     if (f.state === 'attack' && f.currentMove) {
       f.moveFrame++;
       const m = f.currentMove;
+      // 4-sheet × 16-frame (64 frames total) custom Nano Banana super sequence playback!
+      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits)) {
+        const splits = m.superSeqSplits;
+        let sIdx = 0;
+        for (let i = 0; i < m.superSequence.length; i++) {
+          if (f.moveFrame >= splits[i]) sIdx = i;
+        }
+        const segStart = splits[sIdx];
+        const segEnd = splits[sIdx + 1] ?? (m.startup + m.active + m.recovery);
+        const segT = Math.max(0, Math.min(0.9999, (f.moveFrame - segStart) / Math.max(1, segEnd - segStart)));
+        f.anim = m.superSequence[sIdx];
+        f.animFrame = Math.min(15, Math.floor(segT * 16));
+      }
+      // Play super intro theme once on startup frame 1
+      if ((m.type === 'multiSuper' || m.type === 'hotWheelsSuper') && f.moveFrame === 1 && m.sound && this.mode !== 'demo') {
+        sound.play(m.sound);
+      }
       // Spawn projectile at exact frame!
       if ((m.type === 'projectile' || m.type === 'superProjectile') && !f.spawnedProjectile && f.moveFrame >= (m.spawnFrame || m.startup)) {
         f.spawnedProjectile = true;
         this.spawnProjectile(f, m.projectile);
         if (m.sound) sound.play(m.sound);
       }
-      // Steady menacing stride across the stage for Mat's Duel of the Fates!
+      // Spawn Hot Wheels Stampede vehicles when Robin waves the checkered flag!
+      if (m.type === 'hotWheelsSuper' && Array.isArray(m.vehicleSpawns)) {
+        if (!f.spawnedVehicles) f.spawnedVehicles = new Set();
+        m.vehicleSpawns.forEach((vDef, idx) => {
+          if (!f.spawnedVehicles.has(idx) && f.moveFrame >= vDef.frame) {
+            f.spawnedVehicles.add(idx);
+            this.spawnHotWheelsVehicle(f, vDef);
+            this.triggerShake(vDef.unavoidable ? 12 : 6, vDef.unavoidable ? 14 : 8);
+            if (this.mode !== 'demo' && vDef.sound) sound.play(vDef.sound);
+          }
+        });
+        // Exhaust fire/speed sparks off Robin's flag while waving!
+        if (f.moveFrame >= 24 && f.moveFrame <= 88 && f.moveFrame % 2 === 0) {
+          this.particles.push({
+            x: f.x + f.facing * (45 + Math.random() * 65),
+            y: f.y - 120 - Math.random() * 90,
+            vx: f.facing * (280 + Math.random() * 240),
+            vy: (Math.random() - 0.5) * 90,
+            r: 5 + Math.random() * 5,
+            life: 14,
+            maxLife: 14,
+            color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
+          });
+        }
+      }
+      // Steady menacing stride across the stage for Mat's Duel of the Fates (during flurry sheets 2 & 3)!
       if (m.steadyWalkX && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
         f.vx = f.facing * m.steadyWalkX;
       } else if (m.steadyWalkX) {
         f.vx *= 0.8;
       }
-      // Record glowing twin-blade lightsaber after-image history for Mat's Duel of the Fates!
-      if (m.superKind === 'duelOfFates' && f.moveFrame >= m.startup - 2 && f.moveFrame < m.startup + m.active + 6) {
-        if (!f.saberTrail) f.saberTrail = [];
-        const tSpin = f.moveFrame - m.startup;
-        const ang = tSpin * 0.44 + Math.sin(tSpin * 0.19) * 0.65;
-        f.saberTrail.push({ x: f.x, y: f.y, facing: f.facing, ang, frame: f.moveFrame });
-        if (f.saberTrail.length > 10) f.saberTrail.shift();
-      }
-      // Spawn glittering Taylor Swift concert confetti during Britt's The Eras Encore!
-      if (m.superKind === 'erasEncore' && f.moveFrame >= m.startup - 2 && f.moveFrame < m.startup + m.active + 8) {
-        // Hold her iconic peace-sign concert selfie frames (6..10) instead of dropping back to standing idle!
-        if (f.moveFrame >= 16 && f.moveFrame < m.startup + m.active - 2) {
-          f.animFrame = 6 + (Math.floor((f.moveFrame - 16) / 6) % 5);
-        } else if (f.moveFrame >= m.startup + m.active - 2 && f.animFrame > 13) {
-          f.animFrame = 13;
+      // Record glowing crimson ghost after-image echoes for Mat's Duel of the Fates!
+      if (m.superKind === 'duelOfFates' && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
+        if (!f.afterImages) f.afterImages = [];
+        if (f.moveFrame % 3 === 0) {
+          f.afterImages.push({
+            x: f.x, y: f.y, facing: f.facing,
+            anim: f.anim, animFrame: f.animFrame,
+            life: 14, maxLife: 14, color: '#ef4444',
+          });
         }
+        if (f.moveFrame % 2 === 0) {
+          // Flying Sith crimson floor fire sparks!
+          this.particles.push({
+            x: f.x + (Math.random() - 0.3) * f.facing * 120,
+            y: f.y - 10 - Math.random() * 180,
+            vx: -f.facing * (90 + Math.random() * 140),
+            vy: -40 - Math.random() * 120,
+            r: 4 + Math.random() * 4,
+            life: 18,
+            maxLife: 18,
+            color: Math.random() < 0.35 ? '#ffffff' : (Math.random() < 0.5 ? '#ef4444' : '#fca5a5'),
+          });
+        }
+      }
+      // Fade after-images smoothly
+      if (f.afterImages && f.afterImages.length) {
+        for (let ai = f.afterImages.length - 1; ai >= 0; ai--) {
+          f.afterImages[ai].life--;
+          if (f.afterImages[ai].life <= 0) f.afterImages.splice(ai, 1);
+        }
+      }
+      // Spawn glittering Taylor Swift concert confetti & subtle shimmer during Britt's The Eras Encore!
+      if (m.superKind === 'erasEncore' && f.moveFrame >= m.startup - 6 && f.moveFrame < m.startup + m.active + 14) {
         const cols = ['#fde047', '#f472b6', '#c084fc', '#7dd3fc', '#ffffff'];
         for (let k = 0; k < 2; k++) {
           this.particles.push({
@@ -938,25 +1013,24 @@ export class FightingEngine {
             color: cols[Math.floor(Math.random() * cols.length)],
           });
         }
+        // Trigger dramatic Taylor Swift-shaped pink/gold lightning bolts synced to the 3 concert waves!
+        const sched = m.hitSchedule || [32, 54, 76];
+        sched.forEach((hf, idx) => {
+          if (f.moveFrame === hf - 1) {
+            const tx = opp ? opp.x : (f.x + f.facing * 260);
+            this.spawnTaylorLightning(tx, this.stage.floorY, idx);
+            if (idx === 2) {
+              this.spawnTaylorLightning(f.x + f.facing * 120, this.stage.floorY, 1);
+              this.spawnTaylorLightning(tx + f.facing * 140, this.stage.floorY, 0);
+            }
+          }
+        });
       }
       // Friction on lunge moves (long slick slide for Robin's slide tackles!)
       if (f.grounded && m.lungeX) {
         f.vx *= (m.slideFriction || 0.87);
         if (m.slideFriction && f.moveFrame >= 4 && f.moveFrame % 2 === 0) {
-          if (f.currentMoveKey === 'super') {
-            this.particles.push({
-              x: f.x - f.facing * 24,
-              y: f.y - 12 - Math.random() * 24,
-              vx: -f.facing * (80 + Math.random() * 90),
-              vy: -40 - Math.random() * 80,
-              r: 7 + Math.random() * 6,
-              life: 16,
-              maxLife: 16,
-              color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
-            });
-          } else {
-            this.spawnDust(f.x - f.facing * 18, f.y, 1);
-          }
+          this.spawnDust(f.x - f.facing * 18, f.y, 1);
         }
       }
       const total = m.startup + m.active + m.recovery;
@@ -964,6 +1038,7 @@ export class FightingEngine {
         f.currentMove = null;
         f.currentMoveKey = null;
         f.saberTrail = [];
+        f.afterImages = [];
         f.vx = 0;
         if (f.grounded) {
           f.state = f.crouching ? 'crouch' : 'idle';
@@ -1275,6 +1350,137 @@ export class FightingEngine {
     }
   }
 
+  spawnHotWheelsVehicle(owner, vDef) {
+    const startX = owner.facing === 1
+      ? Math.max(this.stageLeft - 240, this.cameraX - GAME_CONFIG.width * 0.62)
+      : Math.min(this.stageRight + 240, this.cameraX + GAME_CONFIG.width * 0.62);
+    this.hwVehicles.push({
+      owner: owner.slot,
+      def: vDef,
+      kind: vDef.kind,
+      x: startX,
+      y: this.stage.floorY,
+      baseY: this.stage.floorY,
+      facing: owner.facing,
+      vx: owner.facing * vDef.speed,
+      t: 0,
+      hasHit: false,
+      tilt: 0,
+      life: 210,
+    });
+  }
+
+  spawnTaylorLightning(tx, floorY, idx = 0) {
+    // Stylized jagged pink/gold/lavender Eras Tour lightning bolt striking from stadium rafters!
+    const palette = idx === 0
+      ? ['#fde047', '#fef08a', '#ffffff']
+      : idx === 1
+        ? ['#f472b6', '#fbcfe8', '#ffffff']
+        : ['#c084fc', '#f472b6', '#fde047'];
+    const pts = [];
+    let cx = tx + (Math.random() - 0.5) * 40;
+    const topY = -20;
+    const steps = 9;
+    for (let s = 0; s <= steps; s++) {
+      const y = topY + ((floorY - 30 - topY) * s) / steps;
+      const jitter = s === 0 || s === steps ? 0 : (s % 2 === 0 ? 1 : -1) * (28 + Math.random() * 26);
+      pts.push({ x: cx + jitter, y });
+    }
+    this.superEffects.push({
+      kind: 'taylorBolt',
+      x: tx,
+      y: floorY - 120,
+      pts,
+      colors: palette,
+      big: idx === 2,
+      life: idx === 2 ? 22 : 16,
+      maxLife: idx === 2 ? 22 : 16,
+    });
+  }
+
+  spawnSaberSwoosh(x, y, ang = -0.55) {
+    this.superEffects.push({
+      kind: 'laserSwoosh',
+      x, y, ang,
+      r: 145 + Math.random() * 45,
+      life: 14,
+      maxLife: 14,
+    });
+  }
+
+  updateHotWheels() {
+    const dt = GAME_CONFIG.fixedDt;
+    for (let i = this.hwVehicles.length - 1; i >= 0; i--) {
+      const v = this.hwVehicles[i];
+      v.t++;
+      v.life--;
+      v.x += v.vx * dt;
+
+      // Dynamic bounce arc for Bone Shaker (hits low on asphalt, mid while jumping!)
+      let curHeight = v.def.height || 'low';
+      if (v.def.bounce) {
+        const s = Math.abs(Math.sin(v.t * v.def.bounceFreq));
+        const lift = s * v.def.bounceAmp;
+        v.y = v.baseY - lift;
+        v.tilt = -Math.cos(v.t * v.def.bounceFreq) * (Math.sin(v.t * v.def.bounceFreq) >= 0 ? 1 : -1) * 0.22 * v.facing;
+        curHeight = lift > 42 ? 'mid' : 'low';
+      } else {
+        v.y = v.baseY;
+        v.tilt = 0;
+      }
+
+      // Roaring exhaust flames, dust clouds, & fiery sparks!
+      if (v.t % 2 === 0) {
+        const backX = v.x - v.facing * (v.def.w * 0.52);
+        const exhaustY = v.kind === 'hwMonster' ? v.y - v.def.h * 0.88 : v.y - 34;
+        this.particles.push({
+          x: backX,
+          y: exhaustY + (Math.random() - 0.5) * 14,
+          vx: -v.facing * (220 + Math.random() * 190),
+          vy: (v.kind === 'hwMonster' ? -130 : -30) + (Math.random() - 0.5) * 70,
+          r: v.kind === 'hwMonster' ? 11 + Math.random() * 8 : 7 + Math.random() * 6,
+          life: 14,
+          maxLife: 14,
+          color: Math.random() < 0.4 ? '#ef4444' : (Math.random() < 0.5 ? '#fb923c' : '#fde047'),
+        });
+        if (Math.abs(v.y - v.baseY) < 12) {
+          this.spawnDust(v.x - v.facing * 50, v.baseY, 1);
+        }
+      }
+
+      // Collision vs opposing fighter (unavoidable monster truck fills full vertical space!)
+      const attacker = v.owner === 1 ? this.p1 : this.p2;
+      const defender = v.owner === 1 ? this.p2 : this.p1;
+      const hurt = defender.getHurtbox();
+      if (!v.hasHit && hurt) {
+        const hitH = v.def.hitH || v.def.h;
+        const box = {
+          x: v.x - v.def.w * 0.48,
+          y: v.y - hitH,
+          w: v.def.w * 0.96,
+          h: hitH,
+        };
+        if (rectsOverlap(box, hurt)) {
+          v.hasHit = true;
+          const ix = (Math.max(box.x, hurt.x) + Math.min(box.x + box.w, hurt.x + hurt.w)) * 0.5;
+          const iy = (Math.max(box.y, hurt.y) + Math.min(box.y + box.h, hurt.y + hurt.h)) * 0.5;
+          this.resolveHit(attacker, defender, {
+            ...v.def,
+            height: curHeight,
+            spark: 'heavy',
+          }, ix, iy, 'heavy');
+          this.triggerShake(v.def.unavoidable ? 15 : 8, v.def.unavoidable ? 16 : 9);
+        }
+      }
+
+      const offLeft = v.x < this.cameraX - GAME_CONFIG.width * 0.85 && v.facing < 0;
+      const offRight = v.x > this.cameraX + GAME_CONFIG.width * 0.85 && v.facing > 0;
+      if (v.life <= 0 || offLeft || offRight) {
+        this.hwVehicles.splice(i, 1);
+      }
+    }
+  }
+
   checkMeleeHits(attacker, defender) {
     const m = attacker.currentMove;
     if (attacker.state === 'attack' && m && m.type === 'multiSuper' && Array.isArray(m.hitSchedule)) {
@@ -1302,9 +1508,15 @@ export class FightingEngine {
           const ix = (Math.max(hit.x, hurt.x) + Math.min(hit.x + hit.w, hurt.x + hurt.w)) * 0.5;
           const iy = (Math.max(hit.y, hurt.y) + Math.min(hit.y + hit.h, hurt.y + hurt.h)) * 0.5;
           this.resolveHit(attacker, defender, hitMove, ix, iy, m.spark || 'heavy');
-          if (m.superKind === 'erasEncore' && isFinal) {
-            this.triggerShake(14, 18);
-            this.spawnSpark(ix, iy, 'flash');
+          if (m.superKind === 'duelOfFates') {
+            this.spawnSaberSwoosh(ix, iy, (i % 2 === 0 ? -0.55 : 0.45) * attacker.facing);
+          }
+          if (m.superKind === 'erasEncore') {
+            this.spawnTaylorLightning(ix, this.stage.floorY, isFinal ? 2 : i);
+            if (isFinal) {
+              this.triggerShake(14, 18);
+              this.spawnSpark(ix, iy, 'flash');
+            }
           }
           break;
         }
@@ -1781,24 +1993,37 @@ export class FightingEngine {
 
     // Active Cinematic Multi-Super Stage Atmospheres!
     const activeSuperF =
-      (this.p1 && this.p1.state === 'attack' && this.p1.currentMove?.type === 'multiSuper') ? this.p1 :
-      (this.p2 && this.p2.state === 'attack' && this.p2.currentMove?.type === 'multiSuper') ? this.p2 : null;
-    if (activeSuperF) {
-      const sm = activeSuperF.currentMove;
-      const sf = activeSuperF.moveFrame;
+      (this.p1 && this.p1.state === 'attack' && (this.p1.currentMove?.type === 'multiSuper' || this.p1.currentMove?.type === 'hotWheelsSuper')) ? this.p1 :
+      (this.p2 && this.p2.state === 'attack' && (this.p2.currentMove?.type === 'multiSuper' || this.p2.currentMove?.type === 'hotWheelsSuper')) ? this.p2 : null;
+    if (activeSuperF || this.hwVehicles.length > 0) {
+      const sm = activeSuperF?.currentMove;
+      const sf = activeSuperF?.moveFrame || 0;
       const ovX = clampedCamX - W * 0.7;
       const ovW = W * 1.4;
       ctx.save();
-      if (sm.superKind === 'duelOfFates') {
-        // Moody Sith crimson-midnight duel rim light!
+      if (sm?.superKind === 'duelOfFates') {
+        // Moody Sith crimson-midnight duel rim light + dramatic horizontal laser speed lines!
         ctx.fillStyle = 'rgba(18, 6, 14, 0.56)';
         ctx.fillRect(ovX, -100, ovW, H + 200);
-        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 180, 20, activeSuperF.x, activeSuperF.y - 180, 420);
-        rg.addColorStop(0, 'rgba(239, 68, 68, 0.34)');
+        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 180, 20, activeSuperF.x, activeSuperF.y - 180, 440);
+        rg.addColorStop(0, 'rgba(239, 68, 68, 0.38)');
         rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
         ctx.fillStyle = rg;
         ctx.fillRect(ovX, -100, ovW, H + 200);
-      } else if (sm.superKind === 'erasEncore') {
+        // Subtle stylized crimson speed-streaks during flurry sheets 2 & 3
+        if (sf >= 24 && sf <= 96) {
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.25)';
+          ctx.lineWidth = 3;
+          for (let l = 0; l < 10; l++) {
+            const ly = 90 + ((l * 63 + sf * 7) % (H - 180));
+            const lx = ovX + ((l * 197 + sf * 58) % ovW);
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx + 180, ly);
+            ctx.stroke();
+          }
+        }
+      } else if (sm?.superKind === 'erasEncore') {
         // Taylor Swift Eras Tour stadium concert lighting!
         ctx.fillStyle = 'rgba(16, 8, 30, 0.58)';
         ctx.fillRect(ovX, -100, ovW, H + 200);
@@ -1817,8 +2042,8 @@ export class FightingEngine {
           ctx.closePath();
           ctx.fill();
         }
-        // 3 Escalating Era Shockwave Rings / Sparkle Waves synced to hitSchedule [16, 40, 66]!
-        const sched = sm.hitSchedule || [16, 40, 66];
+        // 3 Escalating Era Shockwave Rings synced to hitSchedule [32, 54, 76]!
+        const sched = sm.hitSchedule || [32, 54, 76];
         sched.forEach((hf, idx) => {
           if (sf >= hf - 3 && sf <= hf + 24) {
             const p = (sf - (hf - 3)) / 27;
@@ -1839,6 +2064,34 @@ export class FightingEngine {
             }
           }
         });
+      } else if (sm?.superKind === 'hotWheelsStampede' || this.hwVehicles.length > 0) {
+        // Dramatic dusk tint + glowing iconic ORANGE HOT WHEELS STUNT-TRACK lane across the floor!
+        ctx.fillStyle = 'rgba(24, 10, 6, 0.42)';
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+        const trackY = this.stage.floorY - 12;
+        const tg = ctx.createLinearGradient(0, trackY - 36, 0, trackY + 46);
+        tg.addColorStop(0, 'rgba(249, 115, 22, 0)');
+        tg.addColorStop(0.5, 'rgba(249, 115, 22, 0.65)');
+        tg.addColorStop(1, 'rgba(250, 204, 21, 0.15)');
+        ctx.fillStyle = tg;
+        ctx.fillRect(ovX, trackY - 36, ovW, 82);
+        // Glowing twin orange track guide rails!
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.75)';
+        ctx.fillRect(ovX, trackY - 3, ovW, 5);
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.85)';
+        ctx.fillRect(ovX, trackY + 8, ovW, 6);
+        // High-speed horizontal arcade race speed-lines!
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.28)';
+        ctx.lineWidth = 3;
+        const tDir = activeSuperF ? activeSuperF.facing : (this.hwVehicles[0]?.facing || 1);
+        for (let l = 0; l < 12; l++) {
+          const ly = 70 + ((l * 52 + this.frameCount * 5) % (H - 130));
+          const lx = ovX + ((((l * 240 + this.frameCount * 46 * tDir) % ovW) + ovW) % ovW);
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx + 160 * tDir, ly);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -1899,6 +2152,16 @@ export class FightingEngine {
     // Projectiles
     for (const pr of this.projectiles) {
       this.drawProjectile(pr);
+    }
+
+    // Hot Wheels Stampede Vehicles (Twin Mill, Bone Shaker, Monster Truck Firetruck!)
+    for (const v of this.hwVehicles) {
+      this.drawHotWheels(v);
+    }
+
+    // Stylized Super Effects (Taylor Swift lightning bolts & crimson lightsaber laser swooshes!)
+    for (const fx of this.superEffects) {
+      this.drawSuperEffect(fx);
     }
 
     // Hit sparks & particles
@@ -2014,14 +2277,43 @@ export class FightingEngine {
     const ctx = this.ctx;
     const fAssets = assets.getFighterAssets(f.def.id);
     if (!fAssets) return;
+    const scale = GAME_CONFIG.drawScale;
+
+    // Draw crimson ghost after-image echoes behind Mat during DUEL OF THE FATES flurry!
+    if (f.afterImages && f.afterImages.length > 0) {
+      for (const ai of f.afterImages) {
+        const aImg = fAssets.images[ai.anim] || fAssets.images.idle;
+        const aMeta = fAssets.manifest.animations[ai.anim] || fAssets.manifest.animations.idle;
+        const acw = aMeta.cellWidth || fAssets.manifest.cellWidth;
+        const ach = aMeta.cellHeight || fAssets.manifest.cellHeight;
+        const aax = aMeta.anchorX ?? fAssets.manifest.anchorX;
+        const aby = aMeta.baselineY ?? fAssets.manifest.baselineY;
+        const aCols = aMeta.cols || aMeta.frames || 1;
+        const afi = Math.min(aMeta.frames - 1, Math.max(0, ai.animFrame));
+        const sx = (afi % aCols) * acw;
+        const sy = Math.floor(afi / aCols) * ach;
+        const pct = ai.life / ai.maxLife;
+        ctx.save();
+        ctx.translate(ai.x, ai.y);
+        ctx.scale(ai.facing * scale, scale);
+        ctx.globalAlpha = pct * 0.42;
+        ctx.filter = 'sepia(1) hue-rotate(-52deg) saturate(5) brightness(1.05)';
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(aImg, sx, sy, acw, ach, -aax, -aby, acw, ach);
+        ctx.restore();
+      }
+    }
+
     const img = fAssets.images[f.anim] || fAssets.images.idle;
     const meta = fAssets.manifest.animations[f.anim] || fAssets.manifest.animations.idle;
-    const cw = fAssets.manifest.cellWidth;
-    const ch = fAssets.manifest.cellHeight;
-    const ax = fAssets.manifest.anchorX;
-    const by = fAssets.manifest.baselineY;
+    const cw = meta.cellWidth || fAssets.manifest.cellWidth;
+    const ch = meta.cellHeight || fAssets.manifest.cellHeight;
+    const ax = meta.anchorX ?? fAssets.manifest.anchorX;
+    const by = meta.baselineY ?? fAssets.manifest.baselineY;
+    const cols = meta.cols || meta.frames || 1;
     const fi = Math.min(meta.frames - 1, Math.max(0, f.animFrame));
-    const scale = GAME_CONFIG.drawScale;
+    const sx = (fi % cols) * cw;
+    const sy = Math.floor(fi / cols) * ch;
 
     ctx.save();
     ctx.translate(f.x, f.y);
@@ -2032,13 +2324,13 @@ export class FightingEngine {
       ctx.filter = 'hue-rotate(140deg) saturate(1.15)';
     }
 
-    // Invulnerability blink on wakeup
+    // Invulnerability blink on wakeup (skip blinking on uninterruptible cinematic supers!)
     if (f.invulnTimer > 0 && f.state !== 'attack' && this.frameCount % 4 < 2) {
       ctx.globalAlpha = 0.65;
     }
 
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, fi * cw, 0, cw, ch, -ax, -by, cw, ch);
+    ctx.drawImage(img, sx, sy, cw, ch, -ax, -by, cw, ch);
 
     // White impact flash overlay strictly masked to fighter silhouette via offscreen canvas
     if (f.flashTimer > 0) {
@@ -2057,73 +2349,12 @@ export class FightingEngine {
       fctx.clearRect(0, 0, cw, ch);
       fctx.globalCompositeOperation = 'source-over';
       fctx.imageSmoothingEnabled = false;
-      fctx.drawImage(img, fi * cw, 0, cw, ch, 0, 0, cw, ch);
+      fctx.drawImage(img, sx, sy, cw, ch, 0, 0, cw, ch);
       fctx.globalCompositeOperation = 'source-in';
       fctx.fillStyle = `rgba(255,255,255,${0.62 * (f.flashTimer / 6)})`;
       fctx.fillRect(0, 0, cw, ch);
       ctx.filter = 'none';
       ctx.drawImage(fc, -ax, -by, cw, ch);
-    }
-
-    // Darth Maul double-bladed spinning lightsaber + glowing after-image trails when Mat unleashes DUEL OF THE FATES!
-    if (f.state === 'attack' && f.currentMove?.superKind === 'duelOfFates' && f.moveFrame >= f.currentMove.startup - 3) {
-      ctx.filter = 'none';
-      ctx.save();
-      const pivotX = 16;
-      const pivotY = -104;
-      const bladeHalf = 102;
-      const drawDoubleBlade = (cx, cy, ang, alpha, widthScale = 1) => {
-        const ex = Math.cos(ang) * bladeHalf;
-        const ey = Math.sin(ang) * bladeHalf;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.lineCap = 'round';
-        // Outer crimson plasma halo
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 13 * widthScale;
-        ctx.beginPath();
-        ctx.moveTo(cx - ex, cy - ey);
-        ctx.lineTo(cx + ex, cy + ey);
-        ctx.stroke();
-        // Hot white plasma core
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 4.5 * widthScale;
-        ctx.beginPath();
-        ctx.moveTo(cx - ex, cy - ey);
-        ctx.lineTo(cx + ex, cy + ey);
-        ctx.stroke();
-        // Metallic hilt center grip
-        if (alpha > 0.7) {
-          ctx.strokeStyle = '#1f2937';
-          ctx.lineWidth = 8;
-          ctx.beginPath();
-          ctx.moveTo(cx - Math.cos(ang) * 20, cy - Math.sin(ang) * 20);
-          ctx.lineTo(cx + Math.cos(ang) * 20, cy + Math.sin(ang) * 20);
-          ctx.stroke();
-        }
-        ctx.restore();
-      };
-
-      // Draw ghostly after-image arcs from blade trail history for insane speed illusion!
-      const trail = f.saberTrail || [];
-      for (let i = 0; i < trail.length - 1; i++) {
-        const tr = trail[i];
-        const pct = (i + 1) / trail.length;
-        const localDx = ((tr.x - f.x) / (f.facing * scale));
-        const localDy = ((tr.y - f.y) / scale);
-        drawDoubleBlade(pivotX + localDx, pivotY + localDy, tr.ang, pct * 0.42, 0.72 + pct * 0.25);
-      }
-      // Subtle circular plasma motion smear ring around pivot
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.26)';
-      ctx.lineWidth = 18;
-      ctx.beginPath();
-      ctx.arc(pivotX, pivotY, bladeHalf * 0.88, 0, Math.PI * 2);
-      ctx.stroke();
-      // Active blazing twin lightsaber!
-      const tSpin = f.moveFrame - f.currentMove.startup;
-      const curAng = tSpin * 0.44 + Math.sin(tSpin * 0.19) * 0.65;
-      drawDoubleBlade(pivotX, pivotY, curAng, 1, 1.08);
-      ctx.restore();
     }
 
     // Blinding close-quarter Camera Flash cone when Britt snaps her camera!
@@ -2324,6 +2555,157 @@ export class FightingEngine {
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  drawHotWheels(v) {
+    const ctx = this.ctx;
+    const img = assets.getSfxImage(v.kind);
+    const w = v.def.w;
+    const h = v.def.h;
+
+    ctx.save();
+    // Ground contact shadow beneath bouncing/racing cars
+    const airLift = Math.max(0, v.baseY - v.y);
+    const shScale = Math.max(0.45, 1 - airLift / 220);
+    ctx.fillStyle = `rgba(0,0,0,${0.48 * shScale})`;
+    ctx.beginPath();
+    ctx.ellipse(v.x, v.baseY + 4, w * 0.44 * shScale, 12 * shScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Roaring fiery orange speed-cone streak behind every car!
+    ctx.save();
+    ctx.translate(v.x, v.y - h * 0.35);
+    ctx.scale(v.facing, 1);
+    const fg = ctx.createLinearGradient(-w * 1.15, 0, -w * 0.25, 0);
+    fg.addColorStop(0, 'rgba(239, 68, 68, 0)');
+    fg.addColorStop(0.6, 'rgba(249, 115, 22, 0.52)');
+    fg.addColorStop(1, 'rgba(254, 240, 138, 0.85)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.35, -h * 0.28);
+    ctx.lineTo(-w * 1.25 - Math.sin(v.t * 1.4) * 18, 0);
+    ctx.lineTo(-w * 0.35, h * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Flashing RED / BLUE firetruck siren light halos on Monster Truck Firetruck!
+    if (v.kind === 'hwMonster') {
+      const flashRed = Math.floor(v.t / 4) % 2 === 0;
+      const sirenX = v.x + v.facing * w * 0.14;
+      const sirenY = v.y - h * 0.90;
+      const sg = ctx.createRadialGradient(sirenX, sirenY, 8, sirenX, sirenY, 150);
+      sg.addColorStop(0, flashRed ? 'rgba(239, 68, 68, 0.85)' : 'rgba(59, 130, 246, 0.85)');
+      sg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sirenX, sirenY, 150, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp pixel-art vehicle sprite!
+    ctx.translate(v.x, v.y - h * 0.5);
+    ctx.rotate(v.tilt || 0);
+    ctx.scale(v.facing, 1);
+    ctx.imageSmoothingEnabled = false;
+    if (img) {
+      ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+    }
+
+    // Debug hitbox tint if Training Hitboxes ON
+    if (this.mode === 'training' && this.training.showHitboxes) {
+      const hitH = v.def.hitH || h;
+      ctx.scale(v.facing, 1);
+      ctx.strokeStyle = v.def.unavoidable ? 'rgba(255, 50, 50, 0.95)' : 'rgba(251, 146, 60, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-w * 0.48, h * 0.5 - hitH, w * 0.96, hitH);
+    }
+    ctx.restore();
+  }
+
+  drawSuperEffect(fx) {
+    const ctx = this.ctx;
+    const p = Math.max(0, fx.life / fx.maxLife);
+    ctx.save();
+    if (fx.kind === 'taylorBolt' && fx.pts && fx.pts.length > 1) {
+      // Glowing outer pink/lavender/gold lightning aura!
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = fx.colors[0];
+      ctx.globalAlpha = p * 0.65;
+      ctx.lineWidth = fx.big ? 38 * p : 24 * p;
+      ctx.beginPath();
+      fx.pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      ctx.stroke();
+
+      // Vibrant mid core
+      ctx.strokeStyle = fx.colors[1];
+      ctx.globalAlpha = p * 0.92;
+      ctx.lineWidth = fx.big ? 16 * p : 10 * p;
+      ctx.stroke();
+
+      // Blinding white inner bolt
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = p;
+      ctx.lineWidth = fx.big ? 6 * p : 4 * p;
+      ctx.stroke();
+
+      // Tiny stylized Taylor Swift concert star-burst & heart sparkle flare at impact point!
+      const bx = fx.x;
+      const by = fx.y;
+      ctx.globalAlpha = p;
+      ctx.fillStyle = fx.colors[0];
+      for (let s = 0; s < 4; s++) {
+        const ang = (s * Math.PI) / 4 + (1 - p) * 0.5;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(ang);
+        ctx.fillRect(-4, -95 * (1.2 - p * 0.4), 8, 190 * (1.2 - p * 0.4));
+        ctx.restore();
+      }
+      // Glowing concert heart pop at the bolt strike!
+      ctx.save();
+      ctx.translate(bx, by - 40);
+      const hs = (fx.big ? 1.55 : 1.0) * (1.25 - p * 0.35);
+      ctx.scale(hs, hs);
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.bezierCurveTo(-24, -4, -24, -24, 0, -10);
+      ctx.bezierCurveTo(24, -24, 24, -4, 0, 14);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    } else if (fx.kind === 'laserSwoosh') {
+      // Blazing Street Fighter crimson lightsaber diagonal slash swoosh!
+      ctx.translate(fx.x, fx.y);
+      ctx.rotate(fx.ang);
+      ctx.globalAlpha = p;
+      const rad = fx.r * (0.85 + (1 - p) * 0.45);
+      // Outer crimson energy crescent
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 26 * p;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.72, -1.15, 0.95);
+      ctx.stroke();
+      // Crisp white plasma inner flash
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 9 * p;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.72, -1.05, 0.85);
+      ctx.stroke();
+      // Cross laser flare streak!
+      ctx.strokeStyle = '#fca5a5';
+      ctx.lineWidth = 5 * p;
+      ctx.beginPath();
+      ctx.moveTo(-rad, 0);
+      ctx.lineTo(rad, 0);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

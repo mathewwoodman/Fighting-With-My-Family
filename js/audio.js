@@ -416,6 +416,30 @@ class SoundEngine {
         }, 720);
         break;
       }
+      case 'hotWheelsStampede': {
+        // Race-start lights beep-beep-GO + roaring V8 engine rev + cheering rush!
+        this.playTone(440, 440, 0.09, 'square', 0.22, 0);
+        this.playTone(440, 440, 0.09, 'square', 0.22, 0.16);
+        this.playTone(880, 910, 0.24, 'square', 0.26, 0.32);
+        this.playTone(78, 168, 0.45, 'sawtooth', 0.32, 0.26);
+        this.playTone(168, 102, 0.42, 'sawtooth', 0.24, 0.68);
+        this.playNoise(0.55, 1100, 0.38, 0.85, 0.28, 'bandpass', 260);
+        break;
+      }
+      case 'hwCarPass':
+        this.playTone(190, 74, 0.32, 'sawtooth', 0.30);
+        this.playNoise(0.32, 1650, 0.38, 0.95, 0, 'bandpass', 360);
+        break;
+      case 'hwMonsterHorn':
+        // Deep booming monster truck horn + twin exhaust rumble!
+        this.playTone(116, 112, 0.42, 'sawtooth', 0.38, 0);
+        this.playTone(146, 142, 0.42, 'sawtooth', 0.34, 0.01);
+        this.playImpact({
+          subStart: 120, subEnd: 24, subDur: 0.44,
+          bodyStart: 175, bodyEnd: 46, bodyDur: 0.34,
+          crackFreq: 1450, crackDur: 0.22, vol: 1.05,
+        });
+        break;
       case 'superFlash':
         // Iconic arcade Super Freeze brass chord + sub drop!
         this.playTone(140, 32, 0.42, 'sine', 0.78);

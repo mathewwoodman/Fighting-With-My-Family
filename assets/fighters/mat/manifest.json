@@ -196,6 +196,54 @@
       "fps": 10,
       "loop": false,
       "scaleApplied": 0.642
+    },
+    "super_1": {
+      "src": "assets/fighters/mat/super_1.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 260,
+      "anchorX": 190,
+      "baselineY": 240,
+      "fps": 16,
+      "loop": false
+    },
+    "super_2": {
+      "src": "assets/fighters/mat/super_2.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 260,
+      "anchorX": 190,
+      "baselineY": 240,
+      "fps": 16,
+      "loop": false
+    },
+    "super_3": {
+      "src": "assets/fighters/mat/super_3.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 260,
+      "anchorX": 190,
+      "baselineY": 240,
+      "fps": 16,
+      "loop": false
+    },
+    "super_4": {
+      "src": "assets/fighters/mat/super_4.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 260,
+      "anchorX": 190,
+      "baselineY": 240,
+      "fps": 16,
+      "loop": false
     }
   },
   "portrait": "assets/fighters/mat/portrait.png"
