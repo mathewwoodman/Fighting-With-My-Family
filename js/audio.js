@@ -26,6 +26,12 @@ class SoundEngine {
       hwCrashHeavy: 'assets/sfx/hw_crash_heavy.mp3',
       hwSputter: 'assets/sfx/hw_sputter.mp3',
     };
+    this.voiceLastPlayed = {};
+    for (const cid of ['mat', 'britt', 'robin']) {
+      for (const vk of ['light', 'heavy', 'throw', 'special', 'super', 'hit', 'ko']) {
+        this.sampleUrls[`voice_${cid}_${vk}`] = `assets/sfx/voices/${cid}_${vk}.mp3`;
+      }
+    }
     this.rawSamples = {};
     this.samples = {};
     this.loadingSamples = false;
@@ -93,6 +99,16 @@ class SoundEngine {
     }
     src.start(t);
     return true;
+  }
+
+  playVoice(fighterId, kind, { vol = 0.92, delay = 0, force = false } = {}) {
+    if (!fighterId || !this.ctx || this.muted) return false;
+    const now = performance.now();
+    const last = this.voiceLastPlayed[fighterId] || 0;
+    if (!force && now - last < 360) return false;
+    this.voiceLastPlayed[fighterId] = now;
+    const rate = fighterId === 'robin' ? (0.97 + Math.random() * 0.08) : (0.96 + Math.random() * 0.08);
+    return this.playSample(`voice_${fighterId}_${kind}`, { vol, rate, delay });
   }
 
   unlock() {
@@ -581,16 +597,46 @@ class SoundEngine {
         this.playTone(440, 880, 0.36, 'square', 0.18);
         this.playNoise(0.3, 2800, 0.26, 1.5, 0, 'bandpass', 800);
         break;
-      case 'ko':
-        // Massive echoing arcade K.O. slam!
+      case 'ko': {
+        // Dramatic heroic arcade K.O. finisher (non-horror!): booming sub slam + golden brass power hit + shimmering gong + crowd swell!
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
         this.playImpact({
-          subStart: 150, subEnd: 24, subDur: 0.72,
-          bodyStart: 195, bodyEnd: 38, bodyDur: 0.55,
-          crackFreq: 950, crackDur: 0.28, vol: 1.32,
+          subStart: 155, subEnd: 28, subDur: 0.65,
+          bodyStart: 210, bodyEnd: 46, bodyDur: 0.48,
+          crackFreq: 1450, crackDur: 0.24, vol: 1.24,
           reverbEcho: true,
         });
-        this.playTone(88, 22, 0.82, 'sine', 0.78, 0.04);
+        // Resonant arcade gong/bell ring (bright triumphant metallic shimmer)
+        [261.63, 392.00, 523.25, 659.25].forEach((f, i) => {
+          this.playTone(f, f * 0.996, 1.35, 'triangle', 0.22 - i * 0.02, 0.02, this.sampleBus || this.master);
+          this.playTone(f * 2.01, f * 1.99, 0.95, 'sine', 0.09, 0.02, this.sampleBus || this.master);
+        });
+        // Punchy heroic brass hit (warm lowpass sawtooth chord)
+        const koBus = ctx.createGain();
+        koBus.gain.setValueAtTime(0.001, now);
+        koBus.gain.linearRampToValueAtTime(0.62, now + 0.03);
+        koBus.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        const koLp = ctx.createBiquadFilter();
+        koLp.type = 'lowpass';
+        koLp.frequency.setValueAtTime(2800, now);
+        koLp.frequency.exponentialRampToValueAtTime(750, now + 1.1);
+        koBus.connect(koLp);
+        koLp.connect(this.sampleBus || this.master);
+        [130.81, 196.00, 261.63, 329.63].forEach((f) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, now);
+          osc.connect(koBus);
+          osc.start(now);
+          osc.stop(now + 1.2);
+        });
+        // Subtle stadium roar swell behind the bell
+        this.playNoise(0.95, 1900, 0.24, 0.65, 0.04, 'bandpass', 720);
+        this.playTone(98, 28, 0.72, 'sine', 0.68, 0.03, this.sampleBus || this.master);
         break;
+      }
       case 'victory': {
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((n, i) => {
