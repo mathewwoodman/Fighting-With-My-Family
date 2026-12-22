@@ -287,6 +287,58 @@
       "fps": 15,
       "loop": false,
       "scaleApplied": 0.917
+    },
+    "super_1": {
+      "src": "assets/fighters/dale/super_1.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.931
+    },
+    "super_2": {
+      "src": "assets/fighters/dale/super_2.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 1.033
+    },
+    "super_3": {
+      "src": "assets/fighters/dale/super_3.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.926
+    },
+    "super_4": {
+      "src": "assets/fighters/dale/super_4.png",
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.883
     }
   },
   "portrait": "assets/fighters/dale/portrait.png"

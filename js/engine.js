@@ -53,6 +53,12 @@ class Fighter {
     this.lastHitFrame = -99;
     this.isBlocking = false;
     this.blockLow = false;
+    this.chargeFrames = 0;
+    this.chargeLevel = 0;
+    this.isCharging = false;
+    this.holdHeavy = false;
+    this.spiralTimer = 0;
+    this.spiralAngle = 0;
   }
 
   get isAttacking() {
@@ -150,6 +156,9 @@ class Fighter {
     this.moveFrame = 0;
     this.hasHitCurrentMove = false;
     this.spawnedProjectile = false;
+    this.chargeFrames = 0;
+    this.chargeLevel = 0;
+    this.isCharging = false;
     this.superHitsDone = new Set();
     this.spawnedVehicles = new Set();
     this.saberTrail = [];
@@ -643,7 +652,7 @@ export class FightingEngine {
         }
       }
     }
-    return { dirs, action, dash };
+    return { dirs, action, dash, holdHeavy: !!(inp.pressed.hp || inp.pressed.hk) };
   }
 
   updateFacing(f, opp) {
@@ -672,6 +681,7 @@ export class FightingEngine {
 
   applyControl(f, opp, ctrl) {
     const { dirs, action, dash } = ctrl;
+    f.holdHeavy = !!ctrl.holdHeavy;
     f.isBlocking = false;
     f.blockLow = false;
 
@@ -943,8 +953,36 @@ export class FightingEngine {
     }
 
     if (f.state === 'attack' && f.currentMove) {
-      f.moveFrame++;
       const m = f.currentMove;
+      // Seamless Charged Heavy Attack (hold Heavy Punch or Heavy Kick past frame 2 up to 54F!)
+      const isChargeable = (f.currentMoveKey === 'heavyPunch' || f.currentMoveKey === 'heavyKick') && f.grounded;
+      if (isChargeable && f.moveFrame === 2 && f.holdHeavy && f.chargeFrames < 54) {
+        f.isCharging = true;
+        f.chargeFrames++;
+        f.chargeLevel = Math.min(1, f.chargeFrames / 54);
+        if (f.chargeFrames % 12 === 0 && this.mode !== 'demo') sound.play('chargeTick');
+        if (f.chargeFrames % 4 === 0) {
+          this.particles.push({
+            x: f.x + f.facing * 24 + (Math.random() - 0.5) * 90,
+            y: f.y - 110 + (Math.random() - 0.5) * 140,
+            vx: (Math.random() - 0.5) * 60,
+            vy: -70 - Math.random() * 80,
+            r: 4 + f.chargeLevel * 5,
+            life: 14,
+            maxLife: 14,
+            color: f.chargeLevel >= 0.85 ? '#f97316' : '#fde047',
+          });
+        }
+        return; // Stay poised in windup pose until released or auto-max!
+      }
+      if (f.isCharging) {
+        f.isCharging = false;
+        if (f.chargeLevel >= 0.35 && this.mode !== 'demo') {
+          sound.play('chargeRelease');
+          this.spawnCallout(f.x, f.y - 290, f.chargeLevel >= 0.85 ? 'MAX POWER!' : 'POWER!', f.chargeLevel >= 0.85 ? '#f97316' : '#fde047', 1.12);
+        }
+      }
+      f.moveFrame++;
       // 4-sheet × 16-frame (64 frames total) custom Nano Banana super sequence playback!
       if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits)) {
         const splits = m.superSeqSplits;
@@ -1110,30 +1148,47 @@ export class FightingEngine {
         });
       }
       if (m.superKind === 'millwallSuper') {
-        const sched = m.hitSchedule || [20, 34, 48];
+        // Electric-blue ghost after-images during Dale's flurry & meteor slam (sheets 2 & 3)!
+        if (f.moveFrame >= 26 && f.moveFrame <= 94 && f.moveFrame % 3 === 0) {
+          if (!f.afterImages) f.afterImages = [];
+          f.afterImages.push({
+            x: f.x, y: f.y, facing: f.facing,
+            anim: f.anim, animFrame: f.animFrame,
+            life: 15, maxLife: 15,
+            color: f.moveFrame < 58 ? '#38bdf8' : '#2563eb',
+          });
+        }
+        const sched = m.hitSchedule || [32, 46, 66, 80];
+        const words = ['MILL!', 'WALL!', 'SLAM!', 'MILLWALL!!!'];
         sched.forEach((hf, idx) => {
           if (f.moveFrame === hf - 2) {
             this.superEffects.push({
               kind: 'millWave',
-              x: f.x + f.facing * (150 + idx * 145),
-              y: f.y - 175,
+              x: f.x + f.facing * (idx < 2 ? 120 : 20),
+              y: idx === 2 ? this.stage.floorY - 40 : f.y - 175,
               facing: f.facing,
-              r: 92 + idx * 65,
-              maxR: 460 + idx * 90,
-              text: idx === 0 ? 'MILL!' : idx === 1 ? 'WALL!' : 'MILLWALL!!!',
-              life: 32,
-              maxLife: 32,
+              r: 80 + idx * 45,
+              maxR: 340 + idx * 95,
+              travel: idx < 2 ? 120 : 180,
+              text: words[idx] || 'MILLWALL!!!',
+              life: 28,
+              maxLife: 28,
               big: true,
+              radial: idx === 2,
             });
-            this.triggerShake(10 + idx * 3, 12);
+            this.triggerShake(idx === 2 ? 16 : 10 + idx * 2, idx === 2 ? 16 : 12);
+            if (idx === 2) {
+              this.spawnDust(f.x, this.stage.floorY, 18);
+              this.spawnSpark(f.x + f.facing * 40, this.stage.floorY - 24, 'heavy');
+            }
           }
         });
-        if (f.moveFrame >= 16 && f.moveFrame <= 62 && f.moveFrame % 2 === 0) {
+        if (f.moveFrame >= 24 && f.moveFrame <= 92 && f.moveFrame % 2 === 0) {
           this.particles.push({
-            x: f.x + f.facing * (80 + Math.random() * 140),
-            y: f.y - 180 + (Math.random() - 0.5) * 180,
-            vx: f.facing * (540 + Math.random() * 340),
-            vy: (Math.random() - 0.5) * 140,
+            x: f.x + f.facing * (50 + Math.random() * 140),
+            y: f.y - 180 + (Math.random() - 0.5) * 190,
+            vx: f.facing * (520 + Math.random() * 340),
+            vy: (Math.random() - 0.5) * 150,
             r: 5 + Math.random() * 6,
             life: 18,
             maxLife: 18,
@@ -1278,9 +1333,15 @@ export class FightingEngine {
           sound.play('jump');
           this.triggerShake(9, 10);
         } else if (td.kind === 'fishingHook') {
-          this.spawnDust(f.x, this.stage.floorY, 12);
-          this.spawnSpark(f.x, this.stage.floorY - 30, 'heavy');
-          this.triggerShake(13, 14);
+          // Brutal ground SLAM right behind Dale (crater shockwave, massive dust, low bounce!)
+          this.spawnDust(f.x, this.stage.floorY, 20);
+          this.spawnSpark(f.x, this.stage.floorY - 18, 'heavy');
+          this.spawnCallout(f.x, this.stage.floorY - 140, 'SLAM!', '#38bdf8', 1.25);
+          this.particles.push({
+            kind: 'ring', x: f.x, y: this.stage.floorY - 10, r: 95,
+            vx: 0, vy: 0, life: 16, maxLife: 16, color: '#38bdf8',
+          });
+          this.triggerShake(16, 16);
           sound.play('knockdownSlam');
         }
         f.state = f.hp <= 0 ? 'knockdown' : 'hit';
@@ -1335,6 +1396,20 @@ export class FightingEngine {
     // Gravity
     if (!f.grounded || f.vy < 0) {
       f.vy += GAME_CONFIG.gravity * dt;
+    }
+    // Spiraling American-football launch spin & wind-vortex trails!
+    if (f.spiralTimer > 0 && !f.grounded) {
+      f.spiralTimer--;
+      f.spiralAngle += 0.44 * (f.vx >= 0 ? 1 : -1);
+      if (f.spiralTimer % 3 === 0) {
+        this.particles.push({
+          kind: 'ring', x: f.x, y: f.y - 135, r: 44 + (f.spiralTimer % 6) * 4,
+          vx: -f.vx * 0.12, vy: 0, life: 12, maxLife: 12, color: '#fef08a',
+        });
+      }
+    } else if (f.grounded && f.spiralTimer > 0) {
+      f.spiralTimer = 0;
+      f.spiralAngle = 0;
     }
 
     // Stage floor landing
@@ -1450,11 +1525,21 @@ export class FightingEngine {
       pr.y += pr.vy * dt;
       if (pr.def.gravity) pr.vy += pr.def.gravity * dt;
 
-      // Pokéball & Football gentle floor bounce!
+      // Pokéball & Football lively ground bounce!
       if ((pr.kind === 'pokeball' || pr.kind === 'football') && pr.y > this.stage.floorY - pr.radius) {
         pr.y = this.stage.floorY - pr.radius;
-        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.72 : 0.68);
-        this.spawnDust(pr.x, this.stage.floorY, 3);
+        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : 0.68);
+        this.spawnDust(pr.x, this.stage.floorY, pr.kind === 'football' ? 6 : 3);
+      }
+      // Record glowing after-image trail & dynamically switch high/low block height for Robin's Football!
+      if (pr.kind === 'football') {
+        if (!pr.trail) pr.trail = [];
+        pr.trail.push({ x: pr.x, y: pr.y, rot: pr.rot });
+        if (pr.trail.length > 6) pr.trail.shift();
+        if (pr.def.dynamicBounceHeight) {
+          const distFromFloor = this.stage.floorY - pr.y;
+          pr.dynamicHeight = distFromFloor >= 122 ? 'high' : (distFromFloor <= 62 ? 'low' : 'mid');
+        }
       }
 
       // Britt's Anchor boomerang return
@@ -1531,11 +1616,11 @@ export class FightingEngine {
               duration: 30,
               startX: clampX(defender.x),
               startY: Math.min(defender.y, this.stage.floorY - 12),
-              endX: clampX(attacker.x - oldFacing * 175),
-              peakY: this.stage.floorY - 315,
-              endY: this.stage.floorY - 120,
-              launchVx: -oldFacing * 480,
-              launchVy: -360,
+              endX: clampX(attacker.x - oldFacing * 145),
+              peakY: this.stage.floorY - 355,
+              endY: this.stage.floorY - 18,
+              launchVx: -oldFacing * 155,
+              launchVy: -215,
             };
             this.superEffects.push({
               kind: 'hookReticle',
@@ -1552,7 +1637,8 @@ export class FightingEngine {
             pr.hitsLeft = 0;
             pr.life = 0;
           } else {
-            this.resolveHit(attacker, defender, pr.def, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
+            const prMove = pr.dynamicHeight ? { ...pr.def, _dynamicHeight: pr.dynamicHeight } : pr.def;
+            this.resolveHit(attacker, defender, prMove, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
             pr.hitsLeft--;
             pr.hitCooldown = 10;
             if (pr.hitsLeft <= 0) {
@@ -1772,8 +1858,9 @@ export class FightingEngine {
     // Gain meter for attacker
     attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + (move.meterGain || 6));
 
-    // Check high/low blocking!
-    const height = move.height || 'mid';
+    // Check high/low blocking! (Supports dynamic bouncing football high/low mixups!)
+    const height = move._dynamicHeight || move.height || 'mid';
+    const charge = attacker.chargeLevel >= 0.30 ? attacker.chargeLevel : 0;
     const canBlock =
       defender.grounded &&
       (defender.isBlocking || (defender.state === 'walkBack' && true)) &&
@@ -1790,13 +1877,13 @@ export class FightingEngine {
 
     if (blocksProperly) {
       defender.state = 'block';
-      defender.stunTimer = move.blockstun || 12;
+      defender.stunTimer = (move.blockstun || 12) + Math.round(charge * 10);
       defender.setAnim(defender.blockLow ? 'crouchBlock' : 'block', true);
-      defender.hp = Math.max(1, defender.hp - (move.chip || 0));
+      defender.hp = Math.max(1, defender.hp - (move.chip || 0) - Math.round(charge * 18));
       defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 5);
-      defender.guard = Math.max(0, defender.guard - (move.guardDmg || 10));
-      defender.vx = attacker.facing * (move.pushback || 22) * 9;
-      this.hitstop = Math.max(3, (move.hitstop || 5) - 2);
+      defender.guard = Math.max(0, defender.guard - (move.guardDmg || 10) - Math.round(charge * 28));
+      defender.vx = attacker.facing * ((move.pushback || 22) * 9 + charge * 260);
+      this.hitstop = Math.max(3, (move.hitstop || 5) - 2 + Math.round(charge * 5));
       this.spawnSpark(impactX, impactY, 'block');
       sound.play('block');
 
@@ -1825,7 +1912,7 @@ export class FightingEngine {
 
     // Counter hit bonus if defender was mid-startup!
     const isCounter = defender.state === 'attack';
-    let dmg = move.damage || 50;
+    let dmg = (move.damage || 50) * (1 + charge * 0.75);
     if (isCounter) {
       dmg = Math.round(dmg * 1.15);
       this.spawnCallout(impactX, impactY - 65, 'COUNTER!', '#fb923c', 1.0);
@@ -1846,19 +1933,31 @@ export class FightingEngine {
 
     this.applyDamage(attacker, defender, finalDmg, move.hitstop || 6, false);
 
-    // Hit reaction & knockback
+    // Hit reaction & knockback (Charged Heavy Attacks trigger dramatic spiraling American-football launch!)
     const atWall = defender.x <= this.stageLeft + 18 || defender.x >= this.stageRight - 18;
-    const kb = move.knockback || 260;
+    const isSpiral = charge >= 0.35;
+    const kb = isSpiral ? Math.round(780 + charge * 320) : (move.knockback || 260);
     if (atWall && attacker.grounded) {
-      attacker.vx = -attacker.facing * kb * 0.55;
+      attacker.vx = -attacker.facing * kb * 0.45;
     } else {
       defender.vx = attacker.facing * kb;
     }
 
     defender.state = 'hit';
-    defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0);
+    defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0) + (isSpiral ? 26 : 0);
 
-    if (move.launchY || !defender.grounded || move.knockdown) {
+    if (isSpiral) {
+      defender.vy = -560 - charge * 180;
+      defender.grounded = false;
+      defender.spiralTimer = 42 + Math.round(charge * 22);
+      defender.spiralAngle = 0;
+      defender.setAnim('hitAir', true);
+      this.spawnCallout(impactX, impactY - 110, charge >= 0.85 ? 'SPIRAL BLAST!' : 'LAUNCH!', '#f97316', 1.25);
+      this.particles.push({
+        kind: 'ring', x: impactX, y: impactY, r: 100,
+        vx: 0, vy: 0, life: 16, maxLife: 16, color: '#f97316',
+      });
+    } else if (move.launchY || !defender.grounded || move.knockdown) {
       defender.vy = move.launchY || -360;
       defender.grounded = false;
       defender.setAnim('hitAir', true);
@@ -1868,10 +1967,10 @@ export class FightingEngine {
       defender.setAnim('hitStand', true);
     }
 
-    this.hitstop = move.hitstop || 6;
-    this.triggerShake(sparkType === 'heavy' || sparkType === 'saber' ? 9 : 4, sparkType === 'heavy' || sparkType === 'saber' ? 11 : 6);
-    this.spawnSpark(impactX, impactY, sparkType);
-    sound.play(move.sound || (sparkType === 'heavy' ? 'punchHeavy' : 'punchLight'));
+    this.hitstop = (move.hitstop || 6) + (isSpiral ? 7 : 0);
+    this.triggerShake(isSpiral ? 15 : (sparkType === 'heavy' || sparkType === 'saber' ? 9 : 4), isSpiral ? 16 : (sparkType === 'heavy' || sparkType === 'saber' ? 11 : 6));
+    this.spawnSpark(impactX, impactY, isSpiral ? 'heavy' : sparkType);
+    sound.play(isSpiral ? 'chargeRelease' : (move.sound || (sparkType === 'heavy' ? 'punchHeavy' : 'punchLight')));
 
     if (this.mode === 'training') {
       const adv = (move.hitstun || 16) - (move.recovery || 10);
@@ -2745,8 +2844,17 @@ export class FightingEngine {
         ctx.save();
         ctx.translate(ai.x, ai.y);
         ctx.scale(ai.facing * scale, scale);
-        ctx.globalAlpha = pct * 0.42;
-        ctx.filter = 'sepia(1) hue-rotate(-52deg) saturate(5) brightness(1.05)';
+        ctx.globalAlpha = pct * 0.44;
+        const c = ai.color || '#ef4444';
+        ctx.filter = c === '#38bdf8' || c === '#2563eb'
+          ? 'sepia(1) hue-rotate(175deg) saturate(5) brightness(1.15)'
+          : c === '#fde047'
+            ? 'sepia(1) hue-rotate(8deg) saturate(4) brightness(1.2)'
+            : c === '#f472b6'
+              ? 'sepia(1) hue-rotate(285deg) saturate(4) brightness(1.15)'
+              : c === '#c084fc'
+                ? 'sepia(1) hue-rotate(235deg) saturate(4) brightness(1.15)'
+                : 'sepia(1) hue-rotate(-52deg) saturate(5) brightness(1.05)';
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(aImg, sx, sy, acw, ach, -aax, -aby, acw, ach);
         ctx.restore();
@@ -2766,11 +2874,21 @@ export class FightingEngine {
 
     ctx.save();
     ctx.translate(f.x, f.y);
+    // Spiraling end-over-end American-football tumble when launched by a charged heavy!
+    if (f.spiralTimer > 0 && !f.grounded) {
+      ctx.translate(0, -135);
+      ctx.rotate(f.spiralAngle);
+      ctx.scale(1, 0.72 + 0.28 * Math.abs(Math.cos(f.spiralAngle * 2.1))); // Tight 3D barrel-spiral wobble!
+      ctx.translate(0, 135);
+    }
     ctx.scale(f.facing * scale, scale);
 
     // Subtle mirror hue shift if P1 & P2 pick same fighter
     if (f.isMirror) {
       ctx.filter = 'hue-rotate(140deg) saturate(1.15)';
+    } else if (f.isCharging && f.chargeLevel > 0.08) {
+      const br = 1.0 + f.chargeLevel * 0.45 + Math.sin(this.frameCount * 0.6) * 0.12;
+      ctx.filter = `brightness(${br.toFixed(2)}) saturate(1.35)`;
     }
 
     // Invulnerability blink on wakeup (skip blinking on uninterruptible cinematic supers!)
@@ -2846,6 +2964,19 @@ export class FightingEngine {
     }
 
     ctx.restore();
+    // Pulsing golden/orange charge ring indicator while holding Heavy Punch / Kick!
+    if (f.isCharging && f.chargeLevel > 0.05) {
+      ctx.save();
+      const pulse = 1 + Math.sin(this.frameCount * 0.55) * 0.12;
+      const rad = (52 + f.chargeLevel * 58) * pulse;
+      ctx.strokeStyle = f.chargeLevel >= 0.85 ? '#f97316' : '#fde047';
+      ctx.lineWidth = 4 + f.chargeLevel * 5;
+      ctx.globalAlpha = 0.55 + f.chargeLevel * 0.35;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y - 145, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   drawProjectile(pr) {
@@ -2887,12 +3018,27 @@ export class FightingEngine {
       ctx.stroke();
     } else if (pr.kind === 'football') {
       const r = pr.radius;
-      // Golden blazing speed aura
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.36)';
+      const auraCol = pr.dynamicHeight === 'high' ? 'rgba(56, 189, 248, 0.44)' : pr.dynamicHeight === 'low' ? 'rgba(249, 115, 22, 0.48)' : 'rgba(253, 224, 71, 0.38)';
+      // Blazing after-image trail echoes behind the high-speed spinning ball!
+      if (pr.trail && pr.trail.length > 0) {
+        pr.trail.forEach((tr, ti) => {
+          const frac = (ti + 1) / (pr.trail.length + 1);
+          ctx.save();
+          ctx.translate(tr.x - pr.x, tr.y - pr.y);
+          ctx.globalAlpha = frac * 0.42;
+          ctx.fillStyle = pr.dynamicHeight === 'high' ? '#38bdf8' : pr.dynamicHeight === 'low' ? '#f97316' : '#fde047';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * (0.68 + frac * 0.32), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+      // Golden/high-low blazing speed aura
+      ctx.fillStyle = auraCol;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 1.56, 0, Math.PI * 2);
       ctx.fill();
-      ctx.rotate(pr.rot * 1.6);
+      ctx.rotate(pr.rot * 2.1);
       // Classic white football sphere
       ctx.fillStyle = '#f8fafc';
       ctx.strokeStyle = '#111827';
@@ -2976,24 +3122,26 @@ export class FightingEngine {
       ctx.arc(0, -24, 6, 0, Math.PI * 2);
       ctx.stroke();
     } else if (pr.kind === 'fishingHook') {
-      // Glowing electric-blue fishing line stretching from Dale's rod tip straight to the flying hook!
+      // Glowing electric-blue fishing line curving in a parabolic arc from Dale's rod tip to the hook!
       const owner = pr.owner === 1 ? this.p1 : this.p2;
       if (owner) {
         const dx = (owner.x + owner.facing * 98) - pr.x;
-        const dy = (owner.y - 165) - pr.y;
+        const dy = (owner.y - 210) - pr.y;
+        const midX = dx * 0.5;
+        const midY = Math.min(dy, 0) - 58; // High natural casting bow!
         ctx.save();
         ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.50)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.52)';
         ctx.lineWidth = 10;
         ctx.beginPath();
         ctx.moveTo(dx, dy);
-        ctx.lineTo(0, 0);
+        ctx.quadraticCurveTo(midX, midY, 0, 0);
         ctx.stroke();
         ctx.strokeStyle = '#e0f2fe';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(dx, dy);
-        ctx.lineTo(0, 0);
+        ctx.quadraticCurveTo(midX, midY, 0, 0);
         ctx.stroke();
         ctx.restore();
       }

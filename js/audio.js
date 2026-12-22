@@ -256,6 +256,18 @@ class SoundEngine {
       case 'uiBack':
         this.playTone(380, 210, 0.09, 'triangle', 0.22);
         break;
+      case 'chargeTick':
+        this.playTone(320, 480, 0.07, 'triangle', 0.14);
+        break;
+      case 'chargeRelease':
+        this.playImpact({
+          subStart: 165, subEnd: 28, subDur: 0.34,
+          bodyStart: 250, bodyEnd: 60, bodyDur: 0.24,
+          crackFreq: 1950, crackDur: 0.16, vol: 0.92,
+          reverbEcho: true,
+        });
+        this.playTone(220, 520, 0.14, 'sawtooth', 0.22);
+        break;
       case 'roundBell':
         // Classic boxing/arcade brass gong bell
         this.playTone(660, 650, 0.6, 'triangle', 0.35);
