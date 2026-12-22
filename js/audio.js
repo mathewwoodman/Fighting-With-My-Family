@@ -27,6 +27,8 @@ class SoundEngine {
       hwSputter: 'assets/sfx/hw_sputter.mp3',
       millChant: 'assets/sfx/mill_chant.mp3',
       millChantSuper: 'assets/sfx/mill_chant_super.mp3',
+      brittSuper: 'assets/sfx/britt_super.mp3',
+      matSuper: 'assets/sfx/mat_super.mp3',
     };
     this.rawSamples = {};
     this.samples = {};
@@ -466,56 +468,127 @@ class SoundEngine {
           });
         };
 
-        // Epic dark chord progression: Em -> F/E (Phrygian tension) -> Em -> C -> B -> Em finale!
-        playBrassChord([164.81, 246.94, 329.63, 392.00], 0.00, 0.46, 0.24);            // Em
-        playBrassChord([164.81, 174.61, 220.00, 261.63, 349.23], 0.44, 0.44, 0.25);    // F/E tension
-        playBrassChord([164.81, 246.94, 329.63, 392.00, 493.88], 0.86, 0.44, 0.27);    // Em high stab
-        playBrassChord([130.81, 196.00, 261.63, 329.63, 392.00], 1.28, 0.44, 0.28);    // C rising swell
-        playBrassChord([123.47, 185.00, 246.94, 311.13, 369.99], 1.70, 0.42, 0.30);    // B dominant build
-        playBrassChord([82.41, 123.47, 164.81, 246.94, 329.63, 392.00, 493.88], 2.08, 0.90, 0.30); // Em finale!
+        // User's recorded Mat super move audio commanding the mix over sabers & subtle brass backing!
+        const hasMatSuper = this.playSample('matSuper', { vol: 1.06, fadeOut: 0.70 });
+        if (!hasMatSuper) {
+          playBrassChord([164.81, 246.94, 329.63, 392.00], 0.00, 0.46, 0.24);
+          playBrassChord([164.81, 174.61, 220.00, 261.63, 349.23], 0.44, 0.44, 0.25);
+          playBrassChord([164.81, 246.94, 329.63, 392.00, 493.88], 0.86, 0.44, 0.27);
+          playBrassChord([130.81, 196.00, 261.63, 329.63, 392.00], 1.28, 0.44, 0.28);
+          playBrassChord([123.47, 185.00, 246.94, 311.13, 369.99], 1.70, 0.42, 0.30);
+          playBrassChord([82.41, 123.47, 164.81, 246.94, 329.63, 392.00, 493.88], 2.08, 0.90, 0.30);
+          const leadNotes = [
+            [329.63, 0.00, 0.40], [349.23, 0.44, 0.40], [392.00, 0.86, 0.40],
+            [523.25, 1.28, 0.40], [493.88, 1.70, 0.38], [659.25, 2.08, 0.86],
+          ];
+          leadNotes.forEach(([f, dt, dur]) => {
+            this.playTone(f, f * 1.002, dur, 'sawtooth', 0.22, dt, orchBus);
+            this.playTone(f * 0.5, f * 0.5, dur, 'triangle', 0.18, dt, orchBus);
+          });
+          const ostinato = [82.41, 82.41, 98.00, 82.41, 87.31, 82.41, 123.47, 82.41, 82.41, 98.00, 130.81, 130.81, 123.47, 123.47];
+          ostinato.forEach((f, i) => {
+            const dt = i * 0.148;
+            this.playTone(f, f * 0.99, 0.14, 'sawtooth', 0.28, dt, orchBus);
+            if (i % 2 === 0 || i >= 12) {
+              this.playTone(f * 0.65, 38, 0.22, 'sine', 0.48, dt, this.sampleBus || this.master);
+            }
+          });
+        } else {
+          // Subtle timpani accents to lock the visual saber flurries straight onto the track!
+          [0.02, 0.56, 1.12, 1.68].forEach((dt) => {
+            this.playTone(108, 36, 0.34, 'sine', 0.36, dt, this.sampleBus || this.master);
+          });
+        }
+        // Final huge timpani boom on the closing flourish
+        this.playTone(110, 36, 0.55, 'sine', 0.56, 2.08, this.sampleBus || this.master);
 
-        // Soaring high brass/horn lead notes punching cleanly over the chord stabs
-        const leadNotes = [
-          [329.63, 0.00, 0.40], [349.23, 0.44, 0.40], [392.00, 0.86, 0.40],
-          [523.25, 1.28, 0.40], [493.88, 1.70, 0.38], [659.25, 2.08, 0.86],
-        ];
-        leadNotes.forEach(([f, dt, dur]) => {
-          this.playTone(f, f * 1.002, dur, 'sawtooth', 0.22, dt, orchBus);
-          this.playTone(f * 0.5, f * 0.5, dur, 'triangle', 0.18, dt, orchBus);
-        });
-
-        // Driving pounding timpani & low-string ostinato under every bar
-        const ostinato = [82.41, 82.41, 98.00, 82.41, 87.31, 82.41, 123.47, 82.41, 82.41, 98.00, 130.81, 130.81, 123.47, 123.47];
-        ostinato.forEach((f, i) => {
-          const dt = i * 0.148;
-          this.playTone(f, f * 0.99, 0.14, 'sawtooth', 0.28, dt, orchBus);
-          if (i % 2 === 0 || i >= 12) {
-            this.playTone(f * 0.65, 38, 0.22, 'sine', 0.48, dt, this.sampleBus || this.master);
-          }
-        });
-        // Final huge timpani boom on the Em finale chord
-        this.playTone(110, 36, 0.55, 'sine', 0.64, 2.08, this.sampleBus || this.master);
-
-        // Staggered real lightsabers gently tucked beneath the commanding orchestra
-        this.playSample('lightsaber', { vol: 0.52, rate: 0.85, fadeOut: 0.35 });
-        this.playSample('lightsaber', { vol: 0.44, rate: 1.08, delay: 0.30, fadeOut: 0.35 });
-        this.playSample('lightsaber', { vol: 0.48, rate: 0.94, delay: 0.78, fadeOut: 0.4 });
+        // Staggered real lightsabers cleanly layered under Mat's super audio
+        this.playSample('lightsaber', { vol: 0.54, rate: 0.85, fadeOut: 0.35 });
+        this.playSample('lightsaber', { vol: 0.46, rate: 1.08, delay: 0.34, fadeOut: 0.35 });
+        this.playSample('lightsaber', { vol: 0.50, rate: 0.94, delay: 0.84, fadeOut: 0.4 });
         this.playImpact({
           subStart: 130, subEnd: 28, subDur: 0.34,
           bodyStart: 220, bodyEnd: 65, bodyDur: 0.22,
-          crackFreq: 1850, crackDur: 0.14, vol: 0.52,
+          crackFreq: 1850, crackDur: 0.14, vol: 0.50,
         });
         break;
       }
       case 'erasEncore': {
-        // Taylor Swift-inspired stadium shimmer chord arpeggio + crowd rush + camera flash finale!
-        const chord = [369.99, 466.16, 554.37, 739.99, 932.33, 1108.73]; // F# major 7 sparkle
-        chord.forEach((f, i) => {
-          this.playTone(f, f * 1.005, 0.55, 'triangle', 0.22, i * 0.09);
-          this.playTone(f * 2, f * 2, 0.35, 'sine', 0.10, i * 0.09 + 0.04);
+        // Britt's recorded super move audio + stadium crowd cheer swell + shimmering sparkle chord!
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        if (this.bgmGain) {
+          this.bgmGain.gain.cancelScheduledValues(now);
+          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
+          this.bgmGain.gain.linearRampToValueAtTime(0.02, now + 0.06);
+          this.bgmGain.gain.setValueAtTime(0.02, now + 2.55);
+          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 3.15);
+        }
+        // 1. User's recorded Britt super move track!
+        this.playSample('brittSuper', { vol: 1.06, fadeOut: 0.52 });
+
+        // 2. Massive stadium crowd cheer swell (layered warm roar + bright cheering formants + rhythmic applause)
+        const cheerBus = ctx.createGain();
+        cheerBus.gain.setValueAtTime(0.001, now);
+        cheerBus.gain.linearRampToValueAtTime(0.55, now + 0.22);
+        cheerBus.gain.setValueAtTime(0.62, now + 1.45);
+        cheerBus.gain.exponentialRampToValueAtTime(0.001, now + 2.95);
+        cheerBus.connect(this.sampleBus || this.master);
+
+        const spawnCheerLayer = (freq1, freq2, q, dur, vol, delay = 0) => {
+          const t0 = now + delay;
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer(dur);
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(freq1, t0);
+          bp.frequency.exponentialRampToValueAtTime(freq2, t0 + dur * 0.6);
+          bp.Q.value = q;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, t0);
+          g.gain.linearRampToValueAtTime(vol, t0 + 0.16);
+          g.gain.setValueAtTime(vol * 0.9, t0 + dur * 0.65);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(cheerBus);
+          src.start(t0);
+          src.stop(t0 + dur + 0.05);
+        };
+        spawnCheerLayer(680, 1180, 0.75, 2.85, 0.42, 0.0);    // Deep stadium roar bed
+        spawnCheerLayer(1450, 2150, 1.35, 2.75, 0.34, 0.04);  // Crowd "WHOAAA / YEA!" vowel formant
+        spawnCheerLayer(2800, 3400, 1.10, 2.55, 0.16, 0.12);  // Sparkling applause sizzle
+        // Subtle cheering burst accents synced to wave swells
+        [0.45, 0.95, 1.48].forEach((dt) => {
+          spawnCheerLayer(1750, 2400, 1.8, 0.42, 0.24, dt);
         });
-        this.playNoise(0.85, 2200, 0.22, 0.7, 0.05, 'bandpass', 650); // stadium crowd roar
-        this.playTone(92, 46, 0.65, 'sine', 0.54, 0.05);
+
+        // 3. Subtle sparkling major-7 chime flourish underneath
+        const chord = [369.99, 554.37, 739.99, 1108.73];
+        chord.forEach((f, i) => {
+          this.playTone(f, f * 1.004, 0.45, 'triangle', 0.11, i * 0.07);
+        });
+        this.playTone(96, 42, 0.48, 'sine', 0.42, 0.04);
+        break;
+      }
+      case 'thunderBolt': {
+        // Crisp crackling electric lightning strike + cascading thunder rumble!
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        // High-voltage snap crack!
+        this.playNoise(0.09, 4600, 0.55, 0.8, 0, 'highpass', 1800);
+        this.playTone(1850, 210, 0.12, 'sawtooth', 0.28);
+        // Sizzling electric whip down-sweep
+        this.playNoise(0.28, 2800, 0.42, 1.35, 0.02, 'bandpass', 580);
+        // Deep booming stadium thunder roll
+        this.playImpact({
+          subStart: 128, subEnd: 24, subDur: 0.48,
+          bodyStart: 185, bodyEnd: 46, bodyDur: 0.36,
+          crackFreq: 2100, crackDur: 0.18, vol: 0.68,
+          reverbEcho: true,
+        });
+        this.playNoise(0.65, 320, 0.36, 0.7, 0.06, 'lowpass', 72);
         break;
       }
       case 'hotWheelsStampede': {
@@ -631,11 +704,11 @@ class SoundEngine {
           const now = ctx.currentTime;
           this.bgmGain.gain.cancelScheduledValues(now);
           this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
-          this.bgmGain.gain.linearRampToValueAtTime(0.05, now + 0.08);
-          this.bgmGain.gain.setValueAtTime(0.05, now + 2.0);
-          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 2.6);
+          this.bgmGain.gain.linearRampToValueAtTime(0.05, now + 0.05);
+          this.bgmGain.gain.setValueAtTime(0.05, now + 0.92);
+          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 1.32);
         }
-        if (!this.playSample('millChant', { vol: 1.0, fadeOut: 0.45 })) {
+        if (!this.playSample('millChant', { vol: 1.0, maxDur: 1.05, fadeOut: 0.28 })) {
           this.playTone(146.83, 138, 0.44, 'sawtooth', 0.26, 0.02);
           this.playTone(220.0, 208, 0.42, 'sawtooth', 0.20, 0.02);
           this.playNoise(0.46, 1350, 0.34, 0.75, 0.02, 'bandpass', 260);

@@ -1068,12 +1068,13 @@ export class FightingEngine {
             maxLife: 32,
           });
         }
-        // Trigger dramatic multi-branch Era lightning strikes synced to hitSchedule [30, 50, 70]!
+        // Trigger dramatic multi-branch Era lightning strikes + crisp thunder crack synced to hitSchedule [30, 50, 70]!
         const sched = m.hitSchedule || [30, 50, 70];
         sched.forEach((hf, idx) => {
           if (f.moveFrame === hf - 2) {
             const tx = opp ? opp.x : (f.x + f.facing * 260);
             this.spawnTaylorLightning(tx, this.stage.floorY, idx);
+            if (this.mode !== 'demo') sound.play('thunderBolt');
             if (idx === 1) {
               this.spawnTaylorLightning(tx - f.facing * 160, this.stage.floorY, 0);
             }
