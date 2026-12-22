@@ -1073,7 +1073,7 @@ export class FightingEngine {
         }
       }
       f.moveFrame++;
-      // 4-sheet × 16-frame (64 frames total) custom Nano Banana super sequence playback!
+      // Variable-length multi-sheet custom super sequence playback!
       if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits)) {
         const splits = m.superSeqSplits;
         let sIdx = 0;
@@ -1084,7 +1084,9 @@ export class FightingEngine {
         const segEnd = splits[sIdx + 1] ?? (m.startup + m.active + m.recovery);
         const segT = Math.max(0, Math.min(0.9999, (f.moveFrame - segStart) / Math.max(1, segEnd - segStart)));
         f.anim = m.superSequence[sIdx];
-        f.animFrame = Math.min(15, Math.floor(segT * 16));
+        const fMeta = assets.getFighterAssets(f.def.id)?.manifest?.animations?.[f.anim];
+        const nf = fMeta?.frames || 16;
+        f.animFrame = Math.min(nf - 1, Math.floor(segT * nf));
       }
       // Spawn projectile at exact frame!
       if ((m.type === 'projectile' || m.type === 'superProjectile') && !f.spawnedProjectile && f.moveFrame >= (m.spawnFrame || m.startup)) {
@@ -1217,155 +1219,143 @@ export class FightingEngine {
           sound.play('dogBark');
         }
       }
-      // ========= ANDREW: SET PHASERS TO BRICK! (LEGO Enterprise Form -> Phaser Flash -> Warp Shake/Hum -> Light-Streak -> LEGO Cloud Eruption!) =========
+      // ========= ANDREW: BEAM ME UP, BLOCKY! (9 MAIN strips = 113F + 4 SUPP animated VFX sheets!) =========
       if (m.superKind === 'phasersToBrick') {
-        // Hold Andrew cleanly on his communicator raise -> brace -> proud smile!
-        f.anim = 'throw';
-        if (f.moveFrame < 24) f.animFrame = Math.min(5, Math.floor(f.moveFrame / 4));
-        else if (f.moveFrame < 130) f.animFrame = 4 + (Math.floor(f.moveFrame / 6) % 2);
-        else f.animFrame = Math.min(11, 8 + Math.floor((f.moveFrame - 130) / 10));
-
-        const shipBaseX = Math.max(this.cameraX - 310, Math.min(this.cameraX + 310, f.x + f.facing * 20));
-        const shipBaseY = 186;
-
-        if (f.moveFrame === 14) {
+        const shipBaseX = Math.max(this.cameraX - 280, Math.min(this.cameraX + 280, f.x + f.facing * 24));
+        const shipBaseY = 212;
+        if (f.moveFrame === 12) {
+          this.spawnCallout(f.x, f.y - 295, 'BEAM ME UP, BLOCKY!', '#38bdf8', 1.24);
+          sound.play('beamTransporter');
+        }
+        // SUPP 06: LEGO Enterprise Assembly — spawn at Sheet 01 Frame 12 (mf = 37) overlaid directly above Andrew!
+        if (f.moveFrame === 37) {
           f.entX = shipBaseX;
           f.entY = shipBaseY;
           this.superEffects.push({
-            kind: 'legoEnterprise',
+            kind: 'andrewEntAssembly',
             owner: f,
             x: shipBaseX,
             y: shipBaseY,
             facing: f.facing,
-            life: 146,
-            maxLife: 146,
+            life: 112,   // lives mf 37 -> 149 (vanishes straight into the Warp Streak Flash!)
+            maxLife: 112,
           });
           sound.play('beamTransporter');
-          // Converging LEGO pieces snapping together to materialize the ship!
-          const brickCols = ['#94a3b8', '#e2e8f0', '#38bdf8', '#ef4444', '#facc15', '#2563eb'];
-          for (let b = 0; b < 22; b++) {
-            const ang = (b / 22) * Math.PI * 2;
-            const dist = 165 + Math.random() * 90;
-            this.particles.push({
-              kind: 'lego',
-              x: shipBaseX + Math.cos(ang) * dist,
-              y: shipBaseY + Math.sin(ang) * dist * 0.55,
-              vx: -Math.cos(ang) * 430,
-              vy: -Math.sin(ang) * 240,
-              r: 6 + Math.random() * 5,
-              life: 18, maxLife: 18,
-              color: brickCols[b % brickCols.length],
+        }
+        // SUPP 07: Orbital Phaser Beam — spawn at Sheet 03 Frame 01 (mf = 80) straight from ship bow sweeping onto opponent!
+        if (f.moveFrame === 80) {
+          sound.play('phaserBlast');
+          this.triggerShake(14, 34);
+          this.spawnCallout(f.x + f.facing * 250, 210, 'PHASERS TO BRICK!', '#fbbf24', 1.32);
+        }
+        if (f.moveFrame >= 80 && f.moveFrame <= 140) {
+          const t = (f.moveFrame - 80) / 60;
+          const beamTargetX = opp ? (opp.x + (Math.sin(t * Math.PI * 2) * 30)) : (f.x + f.facing * (180 + t * 440));
+          const sx = (f.entX ?? shipBaseX) + f.facing * 124;
+          const sy = (f.entY ?? shipBaseY) - 6;
+          if ((f.moveFrame - 80) % 15 === 0) {
+            this.superEffects.push({
+              kind: 'andrewPhaserBeam',
+              x: sx,
+              y: sy,
+              ex: beamTargetX,
+              ey: this.stage.floorY - 40,
+              life: 20,
+              maxLife: 20,
             });
           }
-        }
-        if (f.moveFrame === 38) {
-          sound.play('phaserBlast');
-          this.triggerShake(16, 28);
-          this.spawnCallout(f.x + f.facing * 260, 220, 'PHASERS TO BRICK!', '#fbbf24', 1.35);
-        }
-        if (f.moveFrame >= 38 && f.moveFrame <= 94) {
-          // Spawn sweeping orbital phaser beam straight from the Enterprise saucer belly + exploding colorful LEGO bricks!
-          const t = (f.moveFrame - 38) / 56;
-          const beamX = f.x + f.facing * (120 + t * 560);
-          const saucerX = (f.entX ?? shipBaseX) + f.facing * 120;
-          const saucerY = (f.entY ?? shipBaseY) + 46;
-          if (f.moveFrame % 2 === 0) {
-            this.superEffects.push({
-              kind: 'orbitalPhaser',
-              x: saucerX,
-              y: saucerY,
-              ex: beamX,
-              ey: this.stage.floorY,
-              life: 9,
-              maxLife: 9,
-            });
+          if (f.moveFrame % 3 === 0) {
             const brickCols = ['#ef4444', '#facc15', '#2563eb', '#22c55e', '#f97316', '#ffffff'];
-            for (let b = 0; b < 3; b++) {
+            for (let b = 0; b < 2; b++) {
               this.particles.push({
                 kind: 'lego',
-                x: beamX + (Math.random() - 0.5) * 60,
-                y: this.stage.floorY - 12,
-                vx: (Math.random() - 0.5) * 440,
-                vy: -260 - Math.random() * 340,
+                x: beamTargetX + (Math.random() - 0.5) * 90,
+                y: this.stage.floorY - 18,
+                vx: (Math.random() - 0.5) * 420,
+                vy: -250 - Math.random() * 340,
                 grav: 880,
-                r: 9 + Math.random() * 5,
+                r: 8 + Math.random() * 5,
                 life: 36, maxLife: 36,
                 color: brickCols[Math.floor(Math.random() * brickCols.length)],
               });
             }
-            this.spawnDust(beamX, this.stage.floorY, 2);
+            this.spawnDust(beamTargetX, this.stage.floorY, 2);
           }
         }
-        // Phase 3: Warp speed charge-up hum & violent shaking!
-        if (f.moveFrame === 96) {
+        // Warp charge-up hum & violent shaking rings!
+        if (f.moveFrame === 118) {
           sound.play('warpCharge');
-          this.triggerShake(10, 30);
+          this.triggerShake(10, 28);
           this.spawnCallout(f.entX ?? shipBaseX, 240, 'WARP SPEED!', '#38bdf8', 1.38);
         }
-        if (f.moveFrame >= 96 && f.moveFrame < 126 && f.moveFrame % 3 === 0) {
+        if (f.moveFrame >= 118 && f.moveFrame < 148 && f.moveFrame % 4 === 0) {
           const sx = f.entX ?? shipBaseX;
           const sy = f.entY ?? shipBaseY;
           this.particles.push({
-            kind: 'ring', x: sx, y: sy, r: 42, vr: 14, life: 14, maxLife: 14, color: '#38bdf8',
+            kind: 'ring', x: sx, y: sy, r: 42, vr: 15, life: 14, maxLife: 14, color: '#38bdf8',
           });
-          // Energy streaks converging on warp nacelles
-          for (let s = 0; s < 2; s++) {
-            const side = s === 0 ? -1 : 1;
-            this.particles.push({
-              x: sx + side * (220 + Math.random() * 140),
-              y: sy + (Math.random() - 0.5) * 140,
-              vx: -side * (720 + Math.random() * 260),
-              vy: (Math.random() - 0.5) * 90,
-              r: 5, streak: true, life: 10, maxLife: 10, color: '#bae6fd',
-            });
-          }
         }
-        // Phase 4: Warp light-streak snap!
-        if (f.moveFrame === 126) {
+        // SUPP 08: Fullscreen Horizontal Warp Speed Streak Flash — Sheet 04 Frame 02 (mf = 148)!
+        if (f.moveFrame === 148) {
+          // Clear any lingering phaser beam tail so the warp flash cuts in razor clean!
+          this.superEffects = this.superEffects.filter((e) => e.kind !== 'andrewPhaserBeam');
           sound.play('warpSnap');
-          this.triggerShake(20, 18);
-          this.spawnCallout(this.cameraX, 175, 'ENGAGE!', '#e0f2fe', 1.48);
+          this.triggerShake(24, 22);
+          this.spawnCallout(this.cameraX, 168, 'ENGAGE!', '#e0f2fe', 1.52);
+          this.superEffects.push({
+            kind: 'andrewWarpStreak',
+            x: this.cameraX,
+            y: 230,
+            facing: f.facing,
+            life: 26,
+            maxLife: 26,
+          });
         }
-        // Phase 5: Enterprise erupts into a massive tumbling cloud of 56 colorful LEGO bricks!
-        if (f.moveFrame === 134) {
+        // SUPP 09: LEGO Cloud Eruption — Sheet 04 Frame 10 (mf = 164) overlaid cleanly above Andrew's cap!
+        if (f.moveFrame === 164) {
           const sx = f.entX ?? shipBaseX;
-          const sy = f.entY ?? shipBaseY;
+          const sy = (f.entY ?? shipBaseY) - 48;
+          this.superEffects.push({
+            kind: 'andrewLegoEruption',
+            x: sx,
+            y: sy,
+            facing: f.facing,
+            life: 44,
+            maxLife: 44,
+          });
+          this.triggerShake(16, 16);
           const brickCols = ['#ef4444', '#facc15', '#2563eb', '#22c55e', '#f97316', '#ffffff', '#cbd5e1', '#38bdf8'];
-          this.particles.push({
-            kind: 'ring', x: sx, y: sy, r: 30, vr: 24, life: 20, maxLife: 20, color: '#e0f2fe',
-          });
-          this.particles.push({
-            kind: 'ring', x: sx, y: sy, r: 22, vr: 16, life: 18, maxLife: 18, color: '#38bdf8',
-          });
-          for (let b = 0; b < 56; b++) {
+          for (let b = 0; b < 44; b++) {
             const ang = Math.random() * Math.PI * 2;
-            const spd = 160 + Math.random() * 680;
+            const spd = 160 + Math.random() * 640;
             this.particles.push({
               kind: 'lego',
-              x: sx + (Math.random() - 0.5) * 180,
-              y: sy + (Math.random() - 0.5) * 80,
-              vx: Math.cos(ang) * spd + f.facing * 180,
+              x: sx + (Math.random() - 0.5) * 160,
+              y: sy + (Math.random() - 0.5) * 90,
+              vx: Math.cos(ang) * spd + f.facing * 120,
               vy: Math.sin(ang) * spd * 0.85 - 120,
               grav: 720,
-              r: 7 + Math.random() * 8,
-              life: 58 + Math.floor(Math.random() * 24),
-              maxLife: 82,
+              r: 7 + Math.random() * 7,
+              life: 54 + Math.floor(Math.random() * 24),
+              maxLife: 78,
               color: brickCols[b % brickCols.length],
             });
           }
-          // Poochon beams in right as the LEGO eruption fills the sky!
-          const dogX = Math.max(this.stageLeft + 40, Math.min(this.stageRight - 40, f.x + f.facing * 125));
+        }
+        // Poochon beams in right beside Andrew as the colorful LEGO rain settles!
+        if (f.moveFrame === 176) {
+          const dogX = Math.max(this.stageLeft + 40, Math.min(this.stageRight - 40, f.x + f.facing * 128));
           sound.play('beamTransporter');
           this.superEffects.push({
             kind: 'transporterBeam', x: dogX, y: this.stage.floorY, life: 22, maxLife: 22, tall: false,
           });
           this.superEffects.push({
-            kind: 'poochonPopup', x: dogX, y: this.stage.floorY, facing: f.facing, life: 54, maxLife: 54,
+            kind: 'poochonPopup', x: dogX, y: this.stage.floorY, facing: f.facing, life: 56, maxLife: 56,
           });
         }
-        if (f.moveFrame === 146) {
+        if (f.moveFrame === 188) {
           sound.play('dogBark');
-          this.spawnCallout(f.x + f.facing * 125, this.stage.floorY - 190, 'WOOF!', '#38bdf8', 1.1);
+          this.spawnCallout(f.x + f.facing * 128, this.stage.floorY - 190, 'WOOF!', '#38bdf8', 1.1);
         }
       }
       // ========= PAUL: PACKING LIGHT! (Kneels facing away, furious blurred arms flinging 16 Easter-egg items!) =========
@@ -2384,7 +2374,7 @@ export class FightingEngine {
             ? 'saber'
             : (m.superKind === 'erasEncore' ? (isFinal ? 'cameraFlash' : 'punchHeavy') : m.superKind === 'millwallSuper' ? 'punchHeavy' : (m.sound || 'punchHeavy'));
           const hitMove = isFinal
-            ? { ...m, sound: perHitSound, knockback: m.finalKnockback ?? m.knockback, launchY: m.finalLaunchY ?? m.launchY, hitstop: 12, knockdown: true }
+            ? { ...m, damage: m.finalDamage ?? m.damage, sound: perHitSound, knockback: m.finalKnockback ?? m.knockback, launchY: m.finalLaunchY ?? m.launchY, hitstop: 12, knockdown: true }
             : { ...m, sound: perHitSound, knockdown: false };
           const ix = (Math.max(hit.x, hurt.x) + Math.min(hit.x + hit.w, hurt.x + hurt.w)) * 0.5;
           const iy = (Math.max(hit.y, hurt.y) + Math.min(hit.y + hit.h, hurt.y + hurt.h)) * 0.5;
@@ -3709,6 +3699,11 @@ export class FightingEngine {
       ctx.filter = `brightness(${br.toFixed(2)}) saturate(1.4) drop-shadow(0 0 ${Math.round(8 + f.chargeLevel * 12)}px ${f.chargeLevel >= 0.85 ? '#f97316' : '#fde047'})`;
     }
 
+    // Blinding cyan glow flash during Andrew's "ENGAGE!" point climax!
+    if (f.def.id === 'andrew' && f.state === 'attack' && f.currentMove?.superKind === 'phasersToBrick' && f.moveFrame >= 146 && f.moveFrame <= 158) {
+      const p = 1 - Math.abs(f.moveFrame - 151) / 7;
+      ctx.filter = `brightness(${(1.25 + p * 0.55).toFixed(2)}) saturate(1.3) drop-shadow(0 0 ${Math.round(14 + p * 22)}px #38bdf8)`;
+    }
     // Star Trek transporter beam dissolve/rematerialize shimmer (Andrew's Beam Me Up throw!)
     if (f.beamAlpha !== undefined && f.beamAlpha < 0.99) {
       ctx.globalAlpha = Math.max(0.06, f.beamAlpha);
@@ -4654,6 +4649,70 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.arc(dx, dy - 6, 78, 0, Math.PI * 2);
       ctx.fill();
+    } else if (fx.kind === 'andrewEntAssembly') {
+      const strip = assets.getSfxImage('andrewEntAssembly');
+      if (strip) {
+        const elapsed = fx.maxLife - fx.life; // 0 .. 112
+        let fi = 0;
+        let shake = 0;
+        if (elapsed < 42) {
+          // Tornado vortex -> bricks snapping together into Enterprise (frames 0..7)
+          fi = Math.min(7, Math.floor((elapsed / 42) * 8));
+        } else if (elapsed < 80) {
+          // Golden power-up -> bow phaser charging/firing (frames 8..11)
+          fi = 8 + Math.min(3, Math.floor(((elapsed - 42) / 38) * 4));
+        } else {
+          // Violent warp-charge shaking & cyan nacelle flare (frames 12..15)
+          const wt = (elapsed - 80) / 32;
+          fi = 12 + Math.min(3, Math.floor(wt * 4));
+          shake = 3 + wt * 11;
+        }
+        const bob = Math.sin(this.frameCount * 0.14) * (elapsed < 80 ? 7 : 2);
+        const jx = shake ? (Math.random() - 0.5) * shake * 2 : 0;
+        const jy = shake ? (Math.random() - 0.5) * shake * 1.5 : 0;
+        ctx.translate(fx.x + jx, fx.y + bob + jy);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = elapsed >= 80
+          ? 'drop-shadow(0 0 28px rgba(56, 189, 248, 0.9))'
+          : 'drop-shadow(0 10px 24px rgba(56, 189, 248, 0.55))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -210, -210, 420, 420);
+      }
+    } else if (fx.kind === 'andrewPhaserBeam') {
+      const strip = assets.getSfxImage('andrewPhaserBeam');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        const dx = fx.ex - fx.x;
+        const dy = fx.ey - fx.y;
+        const dist = Math.max(120, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
+        const midX = (fx.x + fx.ex) * 0.5;
+        const midY = (fx.y + fx.ey) * 0.5;
+        ctx.translate(midX, midY);
+        ctx.rotate(ang - Math.PI / 4);
+        const size = dist * 1.06;
+        ctx.filter = 'drop-shadow(0 0 18px rgba(251, 191, 36, 0.85))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -size * 0.5, -size * 0.5, size, size);
+      }
+    } else if (fx.kind === 'andrewWarpStreak') {
+      const strip = assets.getSfxImage('andrewWarpStreak');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'brightness(1.2) drop-shadow(0 0 32px rgba(56, 189, 248, 0.95))';
+        ctx.drawImage(strip, fi * 300, 0, 300, 223, -720, -290, 1440, 580);
+      }
+    } else if (fx.kind === 'andrewLegoEruption') {
+      const strip = assets.getSfxImage('andrewLegoEruption');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.filter = 'drop-shadow(0 8px 22px rgba(56, 189, 248, 0.6))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -215, -215, 430, 430);
+      }
     } else if (fx.kind === 'poochonPopup') {
       ctx.translate(fx.x, fx.y);
       const dog = assets.getSfxImage('poochonDog');

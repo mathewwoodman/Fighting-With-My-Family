@@ -14,6 +14,10 @@ const HW_SFX_IMAGES = [
 const ANDREW_SFX_IMAGES = [
   ['legoEnterprise', 'assets/sfx/ultimates/lego_enterprise.webp'],
   ['poochonDog', 'assets/sfx/ultimates/poochon_dog.webp'],
+  ['andrewEntAssembly', 'assets/sfx/ultimates/andrew_ent_assembly.webp'],
+  ['andrewPhaserBeam', 'assets/sfx/ultimates/andrew_phaser_beam.webp'],
+  ['andrewWarpStreak', 'assets/sfx/ultimates/andrew_warp_streak.webp'],
+  ['andrewLegoEruption', 'assets/sfx/ultimates/andrew_lego_eruption.webp'],
 ];
 
 class AssetManager {
