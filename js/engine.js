@@ -170,6 +170,8 @@ class Fighter {
     this.spawnedVehicles = new Set();
     this.saberTrail = [];
     this.afterImages = [];
+    this.snowRollAngle = 0;
+    this.snowScale = 1;
     if (move.invulnFrames) {
       this.invulnTimer = Math.max(this.invulnTimer, move.invulnFrames);
     }
@@ -1006,25 +1008,68 @@ export class FightingEngine {
         f.chargeFrames++;
         f.chargeLevel = Math.min(1, f.chargeFrames / 54);
         if (f.chargeFrames % 12 === 0 && this.mode !== 'demo') sound.play('chargeTick');
-        if (f.chargeFrames % 4 === 0) {
+        const col = f.chargeLevel >= 0.85 ? '#f97316' : (f.chargeLevel >= 0.5 ? '#facc15' : '#fde047');
+        if (f.chargeFrames % 2 === 0) {
+          // Energy sparks pulled INWARD toward the fighter's poised windup!
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 95 + f.chargeLevel * 55;
+          const px = f.x + Math.cos(ang) * dist;
+          const py = f.y - 140 + Math.sin(ang) * dist * 0.85;
           this.particles.push({
-            x: f.x + f.facing * 24 + (Math.random() - 0.5) * 90,
-            y: f.y - 110 + (Math.random() - 0.5) * 140,
-            vx: (Math.random() - 0.5) * 60,
-            vy: -70 - Math.random() * 80,
-            r: 4 + f.chargeLevel * 5,
-            life: 14,
-            maxLife: 14,
-            color: f.chargeLevel >= 0.85 ? '#f97316' : '#fde047',
+            x: px,
+            y: py,
+            vx: -Math.cos(ang) * (240 + f.chargeLevel * 180),
+            vy: -Math.sin(ang) * (220 + f.chargeLevel * 160),
+            r: 4 + f.chargeLevel * 4.5,
+            streak: true,
+            life: 12,
+            maxLife: 12,
+            color: f.chargeLevel >= 0.85 && Math.random() < 0.35 ? '#ffffff' : col,
+          });
+        }
+        if (f.chargeFrames % 10 === 0 && f.chargeLevel >= 0.35) {
+          this.particles.push({
+            kind: 'ring', x: f.x, y: f.y - 140,
+            r: 36 + f.chargeLevel * 32, vr: 6 + f.chargeLevel * 5,
+            life: 11, maxLife: 11, color: col,
           });
         }
         return; // Stay poised in windup pose until released or auto-max!
       }
       if (f.isCharging) {
         f.isCharging = false;
-        if (f.chargeLevel >= 0.35 && this.mode !== 'demo') {
-          sound.play('chargeRelease');
-          this.spawnCallout(f.x, f.y - 290, f.chargeLevel >= 0.85 ? 'MAX POWER!' : 'POWER!', f.chargeLevel >= 0.85 ? '#f97316' : '#fde047', 1.12);
+        if (f.chargeLevel >= 0.35) {
+          const isMax = f.chargeLevel >= 0.85;
+          const relCol = isMax ? '#f97316' : '#fde047';
+          f.flashTimer = 5;
+          this.triggerShake(isMax ? 10 : 6, isMax ? 10 : 7);
+          // Over-the-top snappy release shockwave rings + forward blast streaks!
+          this.particles.push({
+            kind: 'ring', x: f.x + f.facing * 24, y: f.y - 140,
+            r: 34, vr: isMax ? 17 : 12, life: 16, maxLife: 16, color: relCol,
+          });
+          this.particles.push({
+            kind: 'ring', x: f.x + f.facing * 24, y: f.y - 140,
+            r: 18, vr: isMax ? 11 : 8, life: 14, maxLife: 14, color: '#ffffff',
+          });
+          const streakCount = isMax ? 14 : 9;
+          for (let s = 0; s < streakCount; s++) {
+            const spread = (Math.random() - 0.5) * 260;
+            this.particles.push({
+              x: f.x + f.facing * (12 + Math.random() * 28),
+              y: f.y - 140 + (Math.random() - 0.5) * 110,
+              vx: f.facing * (540 + Math.random() * 480),
+              vy: spread,
+              r: isMax ? 7 : 5,
+              streak: true,
+              life: 13, maxLife: 13,
+              color: s % 3 === 0 ? '#ffffff' : relCol,
+            });
+          }
+          if (this.mode !== 'demo') {
+            sound.play('chargeRelease');
+            this.spawnCallout(f.x, f.y - 290, isMax ? 'MAX POWER!' : 'POWER!', relCol, isMax ? 1.24 : 1.12);
+          }
         }
       }
       f.moveFrame++;
@@ -1100,6 +1145,9 @@ export class FightingEngine {
               : fromX + (toX - fromX) * pt;
             f.y = this.stage.floorY;
             f.facing = p.dir;
+            // Smooth forward tumbling spin (accelerates across passes 1 -> 4!)
+            f.snowRollAngle = (f.snowRollAngle || 0) + (0.24 + p.idx * 0.068);
+            f.snowScale = 0.90 + p.idx * 0.12;
             if (f.moveFrame === p.s) {
               this.triggerShake(8 + p.idx * 3, 10 + p.idx * 2);
               sound.play('avalancheRoll');
@@ -1146,6 +1194,8 @@ export class FightingEngine {
         }
         // Return Janice center-stage for her hilarious dizzy explosion & Poochon wag close (super_4)!
         if (f.moveFrame === 146) {
+          f.snowRollAngle = 0;
+          f.snowScale = 1;
           f.x = Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, f.avalancheStartX || this.cameraX));
           f.facing = opp && opp.x >= f.x ? 1 : -1;
           this.spawnDust(f.x, this.stage.floorY, 24);
@@ -1167,40 +1217,63 @@ export class FightingEngine {
           sound.play('dogBark');
         }
       }
-      // ========= ANDREW: SET PHASERS TO BRICK! (LEGO Enterprise + Orbital Phaser Sweep + Poochon Beam-In!) =========
+      // ========= ANDREW: SET PHASERS TO BRICK! (LEGO Enterprise Form -> Phaser Flash -> Warp Shake/Hum -> Light-Streak -> LEGO Cloud Eruption!) =========
       if (m.superKind === 'phasersToBrick') {
         // Hold Andrew cleanly on his communicator raise -> brace -> proud smile!
         f.anim = 'throw';
         if (f.moveFrame < 24) f.animFrame = Math.min(5, Math.floor(f.moveFrame / 4));
-        else if (f.moveFrame < 104) f.animFrame = 4 + (Math.floor(f.moveFrame / 6) % 2);
-        else f.animFrame = Math.min(11, 8 + Math.floor((f.moveFrame - 104) / 14));
+        else if (f.moveFrame < 130) f.animFrame = 4 + (Math.floor(f.moveFrame / 6) % 2);
+        else f.animFrame = Math.min(11, 8 + Math.floor((f.moveFrame - 130) / 10));
+
+        const shipBaseX = Math.max(this.cameraX - 310, Math.min(this.cameraX + 310, f.x + f.facing * 20));
+        const shipBaseY = 186;
 
         if (f.moveFrame === 14) {
+          f.entX = shipBaseX;
+          f.entY = shipBaseY;
           this.superEffects.push({
             kind: 'legoEnterprise',
             owner: f,
-            x: f.x - f.facing * 95,
-            y: 112,
+            x: shipBaseX,
+            y: shipBaseY,
             facing: f.facing,
-            life: 118,
-            maxLife: 118,
+            life: 146,
+            maxLife: 146,
           });
           sound.play('beamTransporter');
+          // Converging LEGO pieces snapping together to materialize the ship!
+          const brickCols = ['#94a3b8', '#e2e8f0', '#38bdf8', '#ef4444', '#facc15', '#2563eb'];
+          for (let b = 0; b < 22; b++) {
+            const ang = (b / 22) * Math.PI * 2;
+            const dist = 165 + Math.random() * 90;
+            this.particles.push({
+              kind: 'lego',
+              x: shipBaseX + Math.cos(ang) * dist,
+              y: shipBaseY + Math.sin(ang) * dist * 0.55,
+              vx: -Math.cos(ang) * 430,
+              vy: -Math.sin(ang) * 240,
+              r: 6 + Math.random() * 5,
+              life: 18, maxLife: 18,
+              color: brickCols[b % brickCols.length],
+            });
+          }
         }
         if (f.moveFrame === 38) {
           sound.play('phaserBlast');
           this.triggerShake(16, 28);
           this.spawnCallout(f.x + f.facing * 260, 220, 'PHASERS TO BRICK!', '#fbbf24', 1.35);
         }
-        if (f.moveFrame >= 38 && f.moveFrame <= 96) {
-          // Spawn sweeping orbital phaser beam segments + exploding colorful LEGO bricks & studs!
-          const t = (f.moveFrame - 38) / 58;
+        if (f.moveFrame >= 38 && f.moveFrame <= 94) {
+          // Spawn sweeping orbital phaser beam straight from the Enterprise saucer belly + exploding colorful LEGO bricks!
+          const t = (f.moveFrame - 38) / 56;
           const beamX = f.x + f.facing * (120 + t * 560);
+          const saucerX = (f.entX ?? shipBaseX) + f.facing * 120;
+          const saucerY = (f.entY ?? shipBaseY) + 46;
           if (f.moveFrame % 2 === 0) {
             this.superEffects.push({
               kind: 'orbitalPhaser',
-              x: f.x + f.facing * 20,
-              y: 170,
+              x: saucerX,
+              y: saucerY,
               ex: beamX,
               ey: this.stage.floorY,
               life: 9,
@@ -1213,27 +1286,84 @@ export class FightingEngine {
                 x: beamX + (Math.random() - 0.5) * 60,
                 y: this.stage.floorY - 12,
                 vx: (Math.random() - 0.5) * 440,
-                vy: -240 - Math.random() * 340,
-                r: 10 + Math.random() * 6,
-                life: 32, maxLife: 32,
+                vy: -260 - Math.random() * 340,
+                grav: 880,
+                r: 9 + Math.random() * 5,
+                life: 36, maxLife: 36,
                 color: brickCols[Math.floor(Math.random() * brickCols.length)],
               });
             }
             this.spawnDust(beamX, this.stage.floorY, 2);
           }
         }
-        // Poochon dog beams in via Star Trek cyan/violet transporter pillar right beside Andrew!
-        if (f.moveFrame === 104) {
+        // Phase 3: Warp speed charge-up hum & violent shaking!
+        if (f.moveFrame === 96) {
+          sound.play('warpCharge');
+          this.triggerShake(10, 30);
+          this.spawnCallout(f.entX ?? shipBaseX, 240, 'WARP SPEED!', '#38bdf8', 1.38);
+        }
+        if (f.moveFrame >= 96 && f.moveFrame < 126 && f.moveFrame % 3 === 0) {
+          const sx = f.entX ?? shipBaseX;
+          const sy = f.entY ?? shipBaseY;
+          this.particles.push({
+            kind: 'ring', x: sx, y: sy, r: 42, vr: 14, life: 14, maxLife: 14, color: '#38bdf8',
+          });
+          // Energy streaks converging on warp nacelles
+          for (let s = 0; s < 2; s++) {
+            const side = s === 0 ? -1 : 1;
+            this.particles.push({
+              x: sx + side * (220 + Math.random() * 140),
+              y: sy + (Math.random() - 0.5) * 140,
+              vx: -side * (720 + Math.random() * 260),
+              vy: (Math.random() - 0.5) * 90,
+              r: 5, streak: true, life: 10, maxLife: 10, color: '#bae6fd',
+            });
+          }
+        }
+        // Phase 4: Warp light-streak snap!
+        if (f.moveFrame === 126) {
+          sound.play('warpSnap');
+          this.triggerShake(20, 18);
+          this.spawnCallout(this.cameraX, 175, 'ENGAGE!', '#e0f2fe', 1.48);
+        }
+        // Phase 5: Enterprise erupts into a massive tumbling cloud of 56 colorful LEGO bricks!
+        if (f.moveFrame === 134) {
+          const sx = f.entX ?? shipBaseX;
+          const sy = f.entY ?? shipBaseY;
+          const brickCols = ['#ef4444', '#facc15', '#2563eb', '#22c55e', '#f97316', '#ffffff', '#cbd5e1', '#38bdf8'];
+          this.particles.push({
+            kind: 'ring', x: sx, y: sy, r: 30, vr: 24, life: 20, maxLife: 20, color: '#e0f2fe',
+          });
+          this.particles.push({
+            kind: 'ring', x: sx, y: sy, r: 22, vr: 16, life: 18, maxLife: 18, color: '#38bdf8',
+          });
+          for (let b = 0; b < 56; b++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 160 + Math.random() * 680;
+            this.particles.push({
+              kind: 'lego',
+              x: sx + (Math.random() - 0.5) * 180,
+              y: sy + (Math.random() - 0.5) * 80,
+              vx: Math.cos(ang) * spd + f.facing * 180,
+              vy: Math.sin(ang) * spd * 0.85 - 120,
+              grav: 720,
+              r: 7 + Math.random() * 8,
+              life: 58 + Math.floor(Math.random() * 24),
+              maxLife: 82,
+              color: brickCols[b % brickCols.length],
+            });
+          }
+          // Poochon beams in right as the LEGO eruption fills the sky!
           const dogX = Math.max(this.stageLeft + 40, Math.min(this.stageRight - 40, f.x + f.facing * 125));
           sound.play('beamTransporter');
           this.superEffects.push({
             kind: 'transporterBeam', x: dogX, y: this.stage.floorY, life: 22, maxLife: 22, tall: false,
           });
           this.superEffects.push({
-            kind: 'poochonPopup', x: dogX, y: this.stage.floorY, facing: f.facing, life: 52, maxLife: 52,
+            kind: 'poochonPopup', x: dogX, y: this.stage.floorY, facing: f.facing, life: 54, maxLife: 54,
           });
         }
-        if (f.moveFrame === 120) {
+        if (f.moveFrame === 146) {
           sound.play('dogBark');
           this.spawnCallout(f.x + f.facing * 125, this.stage.floorY - 190, 'WOOF!', '#38bdf8', 1.1);
         }
@@ -1794,14 +1924,26 @@ export class FightingEngine {
         f.vy += GAME_CONFIG.gravity * dt;
       }
     }
-    // Spiraling American-football launch spin & wind-vortex trails!
+    // Spiraling horizontal bullet / American-football launch spin & wind-vortex trails!
     if (f.spiralTimer > 0 && !f.grounded) {
       f.spiralTimer--;
-      f.spiralAngle += 0.44 * (f.vx >= 0 ? 1 : -1);
+      f.spiralAngle += 0.56 * (f.vx >= 0 ? 1 : -1);
+      const dir = f.vx >= 0 ? 1 : -1;
       if (f.spiralTimer % 3 === 0) {
         this.particles.push({
-          kind: 'ring', x: f.x, y: f.y - 135, r: 44 + (f.spiralTimer % 6) * 4,
-          vx: -f.vx * 0.12, vy: 0, life: 12, maxLife: 12, color: '#fef08a',
+          kind: 'ring', x: f.x - dir * 24, y: f.y - 135, r: 28 + (f.spiralTimer % 6) * 4,
+          vr: 7, life: 11, maxLife: 11, color: '#fef08a',
+        });
+      }
+      if (f.spiralTimer % 2 === 0) {
+        this.particles.push({
+          x: f.x - dir * (40 + Math.random() * 55),
+          y: f.y - 135 + (Math.random() - 0.5) * 68,
+          vx: -f.vx * 0.35 + (Math.random() - 0.5) * 40,
+          vy: (Math.random() - 0.5) * 60,
+          r: 5 + Math.random() * 4, streak: true,
+          life: 11, maxLife: 11,
+          color: Math.random() < 0.45 ? '#f97316' : '#fef08a',
         });
       }
     } else if (f.grounded && f.spiralTimer > 0) {
@@ -2372,15 +2514,15 @@ export class FightingEngine {
     defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0) + (isSpiral ? 26 : 0);
 
     if (isSpiral) {
-      defender.vy = -560 - charge * 180;
+      defender.vy = -530 - charge * 130;
       defender.grounded = false;
-      defender.spiralTimer = 42 + Math.round(charge * 22);
+      defender.spiralTimer = 46 + Math.round(charge * 22);
       defender.spiralAngle = 0;
       defender.setAnim('hitAir', true);
       this.spawnCallout(impactX, impactY - 110, charge >= 0.85 ? 'SPIRAL BLAST!' : 'LAUNCH!', '#f97316', 1.25);
       this.particles.push({
-        kind: 'ring', x: impactX, y: impactY, r: 100,
-        vx: 0, vy: 0, life: 16, maxLife: 16, color: '#f97316',
+        kind: 'ring', x: impactX, y: impactY, r: 52,
+        vr: 12, life: 16, maxLife: 16, color: '#f97316',
       });
     } else if (isOTG || move.launchY || !defender.grounded || move.knockdown) {
       defender.vy = move.launchY || -360;
@@ -2584,12 +2726,17 @@ export class FightingEngine {
       const p = this.particles[i];
       p.life--;
       if (p.kind === 'ring') {
-        p.r += p.vr;
+        p.r += (p.vr ?? 6);
       } else {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vx *= 0.92;
-        p.vy *= 0.92;
+        if (p.grav) {
+          p.vy += p.grav * dt;
+          p.vx *= 0.985;
+        } else {
+          p.vx *= 0.92;
+          p.vy *= 0.92;
+        }
       }
       if (p.life <= 0) this.particles.splice(i, 1);
     }
@@ -3468,22 +3615,98 @@ export class FightingEngine {
     const sy = Math.floor(fi / cols) * ch;
 
     ctx.save();
-    ctx.translate(f.x, f.y);
-    // Spiraling end-over-end American-football tumble when launched by a charged heavy!
-    if (f.spiralTimer > 0 && !f.grounded) {
-      ctx.translate(0, -135);
-      ctx.rotate(f.spiralAngle);
-      ctx.scale(1, 0.72 + 0.28 * Math.abs(Math.cos(f.spiralAngle * 2.1))); // Tight 3D barrel-spiral wobble!
-      ctx.translate(0, 135);
+    // High-energy vibration while holding Charged Heavy Punch/Kick!
+    const chargeShake = (f.isCharging && f.chargeLevel > 0.25)
+      ? (f.chargeLevel >= 0.85 ? 4.2 : f.chargeLevel * 2.4)
+      : 0;
+    const jx = chargeShake ? (Math.random() - 0.5) * chargeShake * 2 : 0;
+    const jy = chargeShake ? (Math.random() - 0.5) * chargeShake * 1.4 : 0;
+    ctx.translate(f.x + jx, f.y + jy);
+
+    // Growing soft pulsing energy glow halo behind the charging fighter
+    if (f.isCharging && f.chargeLevel > 0.08) {
+      const isMax = f.chargeLevel >= 0.85;
+      const gRad = 78 + f.chargeLevel * 76 + Math.sin(this.frameCount * 0.55) * 10;
+      const aura = ctx.createRadialGradient(0, -140, 12, 0, -140, gRad);
+      aura.addColorStop(0, isMax ? 'rgba(255, 255, 255, 0.55)' : 'rgba(254, 240, 138, 0.42)');
+      aura.addColorStop(0.5, isMax ? 'rgba(249, 115, 22, 0.42)' : 'rgba(250, 204, 21, 0.28)');
+      aura.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.save();
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, -140, gRad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
-    ctx.scale(f.facing * scale, scale);
+
+    // Horizontal bullet / American-football spiral launch with blazing trailing damage aura!
+    const isHorizontalSpiral = f.spiralTimer > 0 && !f.grounded;
+    if (isHorizontalSpiral) {
+      const dir = f.vx >= 0 ? 1 : -1;
+      const tilt = Math.max(-0.20, Math.min(0.20, f.vy / 2100)) * dir;
+      // Trailing damage-aura cone & helical wind vortex bands behind the airborne projectile body!
+      ctx.save();
+      ctx.translate(0, -168);
+      ctx.rotate(tilt);
+      const coneLen = 280;
+      const cg = ctx.createLinearGradient(dir * 75, 0, -dir * coneLen, 0);
+      cg.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+      cg.addColorStop(0.28, 'rgba(250, 204, 21, 0.72)');
+      cg.addColorStop(0.65, 'rgba(249, 115, 22, 0.44)');
+      cg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(dir * 102, -16);
+      ctx.lineTo(-dir * coneLen, -78);
+      ctx.lineTo(-dir * coneLen, 78);
+      ctx.lineTo(dir * 102, 16);
+      ctx.closePath();
+      ctx.fill();
+      // 3 crisp spiraling bullet shock rings trailing along the flight axis
+      for (let r = 0; r < 3; r++) {
+        const off = -dir * (38 + r * 58 + ((this.frameCount * 9) % 24));
+        const ry = 36 + r * 15;
+        ctx.strokeStyle = r === 0 ? 'rgba(255, 255, 255, 0.9)' : 'rgba(253, 224, 71, 0.65)';
+        ctx.lineWidth = 4.5 - r * 0.8;
+        ctx.beginPath();
+        ctx.ellipse(off, 0, 12 + r * 2, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Rotate fighter perfectly horizontally along flight axis + tight longitudinal barrel-roll spin!
+      ctx.translate(0, -168);
+      ctx.rotate(dir * Math.PI * 0.5 + tilt);
+      const rc = Math.cos(f.spiralAngle * 2.8);
+      const roll = (rc >= 0 ? 1 : -1) * Math.max(0.26, Math.abs(rc));
+      ctx.scale(f.facing * scale * roll, scale);
+      ctx.translate(0, 135 / scale);
+    } else {
+      ctx.scale(f.facing * scale, scale);
+    }
+
+    // Smooth forward rolling rotation around exact boulder center for Janice's Avalanche Disaster!
+    const inSnowRoll = f.def.id === 'janice'
+      && f.state === 'attack'
+      && f.currentMove?.superKind === 'avalancheDisaster'
+      && f.moveFrame >= 32 && f.moveFrame < 146
+      && (f.anim === 'super_2' || f.anim === 'super_3');
+    if (inSnowRoll) {
+      const ss = f.snowScale || 1;
+      ctx.scale(ss, ss);
+      ctx.translate(0, -119);
+      ctx.rotate(f.snowRollAngle || 0);
+      ctx.translate(0, 119);
+    }
 
     // Subtle mirror hue shift if P1 & P2 pick same fighter
     if (f.isMirror) {
       ctx.filter = 'hue-rotate(140deg) saturate(1.15)';
+    } else if (isHorizontalSpiral) {
+      ctx.filter = 'brightness(1.22) drop-shadow(0 0 14px rgba(249, 115, 22, 0.85))';
     } else if (f.isCharging && f.chargeLevel > 0.08) {
-      const br = 1.0 + f.chargeLevel * 0.45 + Math.sin(this.frameCount * 0.6) * 0.12;
-      ctx.filter = `brightness(${br.toFixed(2)}) saturate(1.35)`;
+      const br = 1.05 + f.chargeLevel * 0.45 + Math.sin(this.frameCount * 0.65) * 0.14;
+      ctx.filter = `brightness(${br.toFixed(2)}) saturate(1.4) drop-shadow(0 0 ${Math.round(8 + f.chargeLevel * 12)}px ${f.chargeLevel >= 0.85 ? '#f97316' : '#fde047'})`;
     }
 
     // Star Trek transporter beam dissolve/rematerialize shimmer (Andrew's Beam Me Up throw!)
@@ -3564,17 +3787,57 @@ export class FightingEngine {
     }
 
     ctx.restore();
-    // Pulsing golden/orange charge ring indicator while holding Heavy Punch / Kick!
+    // Dual-ring growing charge aura + crackling lightning arcs while holding Heavy Punch / Kick!
     if (f.isCharging && f.chargeLevel > 0.05) {
       ctx.save();
-      const pulse = 1 + Math.sin(this.frameCount * 0.55) * 0.12;
-      const rad = (52 + f.chargeLevel * 58) * pulse;
-      ctx.strokeStyle = f.chargeLevel >= 0.85 ? '#f97316' : '#fde047';
-      ctx.lineWidth = 4 + f.chargeLevel * 5;
-      ctx.globalAlpha = 0.55 + f.chargeLevel * 0.35;
+      const cx = f.x + jx;
+      const cy = f.y + jy - 140;
+      const isMax = f.chargeLevel >= 0.85;
+      const col = isMax ? '#f97316' : '#fde047';
+      const pulse = 1 + Math.sin(this.frameCount * 0.6) * 0.11;
+      const innerR = (44 + f.chargeLevel * 50) * pulse;
+      const outerR = innerR + 22 + f.chargeLevel * 18;
+      // Inner solid glowing ring
+      ctx.strokeStyle = isMax ? '#fff7ed' : '#fef9c3';
+      ctx.lineWidth = 3 + f.chargeLevel * 3.5;
+      ctx.globalAlpha = 0.62 + f.chargeLevel * 0.34;
       ctx.beginPath();
-      ctx.arc(f.x, f.y - 145, rad, 0, Math.PI * 2);
+      ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
       ctx.stroke();
+      // Outer spinning segmented arc ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(this.frameCount * (0.09 + f.chargeLevel * 0.16));
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 5 + f.chargeLevel * 4;
+      ctx.setLineDash([28, 18]);
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      // Radial charge completion arc meter right beneath outer ring
+      ctx.strokeStyle = isMax ? '#ffffff' : col;
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f.chargeLevel);
+      ctx.stroke();
+      // Crackling electric energy arcs once charged past 45%!
+      if (f.chargeLevel >= 0.45) {
+        const boltCount = isMax ? 6 : 3;
+        ctx.strokeStyle = isMax ? '#ffffff' : '#fef08a';
+        ctx.lineWidth = isMax ? 3 : 2.2;
+        for (let b = 0; b < boltCount; b++) {
+          const baseAng = (b / boltCount) * Math.PI * 2 + this.frameCount * 0.35;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(baseAng) * (innerR * 0.65), cy + Math.sin(baseAng) * (innerR * 0.65));
+          const midAng = baseAng + (Math.random() - 0.5) * 0.55;
+          ctx.lineTo(cx + Math.cos(midAng) * (innerR + 8), cy + Math.sin(midAng) * (innerR + 8));
+          ctx.lineTo(cx + Math.cos(baseAng + (Math.random() - 0.5) * 0.4) * (outerR + 12), cy + Math.sin(baseAng + (Math.random() - 0.5) * 0.4) * (outerR + 12));
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
   }
@@ -4257,14 +4520,103 @@ export class FightingEngine {
       ctx.translate(fx.x, fx.y);
       const ship = assets.getSfxImage('legoEnterprise');
       if (ship) {
-        const p = fx.life / fx.maxLife;
-        const alpha = p > 0.86 ? (1 - p) / 0.14 : (p < 0.16 ? p / 0.16 : 1);
-        const bob = Math.sin(this.frameCount * 0.16) * 8;
-        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        ctx.translate(0, bob);
-        ctx.scale(fx.facing, 1);
-        ctx.filter = `drop-shadow(0 12px 26px rgba(56, 189, 248, 0.55))`;
-        ctx.drawImage(ship, -260, -100, 520, 205);
+        const elapsed = fx.maxLife - fx.life; // 0 .. 146
+        if (elapsed < 20) {
+          // Phase 1: Forming / materializing out of converging LEGO pieces + cyan shimmer!
+          const t = elapsed / 20;
+          const sc = 0.35 + t * 0.65;
+          ctx.globalAlpha = t * (0.72 + Math.sin(this.frameCount * 1.4) * 0.25);
+          ctx.scale(fx.facing * sc, sc);
+          ctx.filter = `brightness(${(1.65 - t * 0.65).toFixed(2)}) drop-shadow(0 0 28px rgba(56, 189, 248, 0.9))`;
+          ctx.drawImage(ship, -260, -100, 520, 205);
+        } else if (elapsed < 82) {
+          // Phase 2: Hovering & flashing bright white/cyan on each orbital phaser attack pulse!
+          const bob = Math.sin(this.frameCount * 0.16) * 8;
+          const isPulse = elapsed >= 24 && (elapsed % 8 < 3);
+          ctx.translate(0, bob);
+          ctx.scale(fx.facing, 1);
+          ctx.filter = isPulse
+            ? `brightness(1.42) saturate(1.3) drop-shadow(0 0 34px rgba(251, 191, 36, 0.95))`
+            : `drop-shadow(0 12px 28px rgba(56, 189, 248, 0.65))`;
+          ctx.drawImage(ship, -260, -100, 520, 205);
+          if (isPulse) {
+            // Bright saucer emitter flash
+            const sg = ctx.createRadialGradient(120, 44, 4, 120, 44, 46);
+            sg.addColorStop(0, 'rgba(255,255,255,0.95)');
+            sg.addColorStop(0.5, 'rgba(251,191,36,0.65)');
+            sg.addColorStop(1, 'rgba(56,189,248,0)');
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(120, 44, 46, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (elapsed < 112) {
+          // Phase 3: WARP POWER-UP! Holds dead in place shaking violently with glowing cyan nacelles & converging warp aura!
+          const wt = (elapsed - 82) / 30;
+          const amp = 2 + wt * 11;
+          const sx = (Math.random() - 0.5) * amp * 2;
+          const sy = (Math.random() - 0.5) * amp * 1.6;
+          ctx.translate(sx, sy);
+          // Massive cyan warp aura behind ship
+          const wg = ctx.createRadialGradient(0, 0, 25, 0, 0, 260 + wt * 120);
+          wg.addColorStop(0, `rgba(255, 255, 255, ${0.42 + wt * 0.42})`);
+          wg.addColorStop(0.45, `rgba(56, 189, 248, ${0.48 + wt * 0.35})`);
+          wg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 320 + wt * 160, 120 + wt * 40, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Nacelle flares & ship stretched slightly
+          ctx.save();
+          ctx.scale(fx.facing * (1 + wt * 0.14), 1 - wt * 0.08);
+          ctx.filter = `brightness(${(1.15 + wt * 0.95).toFixed(2)}) drop-shadow(0 0 ${Math.round(24 + wt * 36)}px #38bdf8)`;
+          ctx.drawImage(ship, -260, -100, 520, 205);
+          ctx.restore();
+          // Bright horizontal warp-charge flare streaks across the ship
+          ctx.strokeStyle = `rgba(224, 242, 254, ${0.5 + wt * 0.48})`;
+          ctx.lineWidth = 3 + wt * 6;
+          ctx.beginPath();
+          ctx.moveTo(-360 - wt * 220, -28);
+          ctx.lineTo(360 + wt * 220, -28);
+          ctx.stroke();
+        } else if (elapsed < 120) {
+          // Phase 4: Blinding horizontal ENERGIZED LIGHT-STREAK flashing forward at warp speed!
+          const st = (elapsed - 112) / 8;
+          const fade = 1 - st * 0.25;
+          const len = 1400;
+          const lg = ctx.createLinearGradient(-fx.facing * 260, 0, fx.facing * len, 0);
+          lg.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          lg.addColorStop(0.22, `rgba(56, 189, 248, ${0.95 * fade})`);
+          lg.addColorStop(0.55, `rgba(255, 255, 255, ${1.0 * fade})`);
+          lg.addColorStop(1, 'rgba(224, 242, 254, 0)');
+          ctx.fillStyle = lg;
+          ctx.fillRect(-fx.facing * 260, -28 * (1 - st * 0.4), fx.facing * (len + 260), 56 * (1 - st * 0.4));
+          // Razor-sharp white-hot core line
+          ctx.fillStyle = `rgba(255, 255, 255, ${fade})`;
+          ctx.fillRect(-fx.facing * 320, -9 * (1 - st * 0.35), fx.facing * (len + 460), 18 * (1 - st * 0.35));
+          // Central blinding star flash
+          const fg = ctx.createRadialGradient(0, 0, 8, 0, 0, 220 * (1 - st * 0.3));
+          fg.addColorStop(0, 'rgba(255,255,255,1)');
+          fg.addColorStop(0.4, 'rgba(56,189,248,0.85)');
+          fg.addColorStop(1, 'rgba(56,189,248,0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(0, 0, 220 * (1 - st * 0.3), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Phase 5: Lingering glowing cyan warp cloud while 56 LEGO bricks rain down!
+          const dt = (elapsed - 120) / 26;
+          const alpha = Math.max(0, 1 - dt);
+          const rad = 180 + dt * 160;
+          const cg = ctx.createRadialGradient(0, 0, 10, 0, 0, rad);
+          cg.addColorStop(0, `rgba(224, 242, 254, ${0.72 * alpha})`);
+          cg.addColorStop(0.5, `rgba(56, 189, 248, ${0.42 * alpha})`);
+          cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     } else if (fx.kind === 'orbitalPhaser') {
       ctx.translate(fx.x, fx.y);

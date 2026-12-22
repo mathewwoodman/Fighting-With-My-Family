@@ -860,6 +860,53 @@ class SoundEngine {
         this.playNoise(0.75, 2200, 0.42, 0.8, 0, 'bandpass', 420);
         this.playImpact({ subStart: 165, subEnd: 28, subDur: 0.45, bodyStart: 220, bodyEnd: 60, bodyDur: 0.30, crackFreq: 1900, crackDur: 0.20, vol: 0.95 });
         break;
+      case 'warpCharge': {
+        // Rising Star Trek warp-core hum + shaking turbine flutter before flashing to warp!
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.62, now + 0.14);
+        bus.gain.linearRampToValueAtTime(0.9, now + 0.46);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(340, now);
+        lp.frequency.exponentialRampToValueAtTime(2800, now + 0.50);
+        lp.Q.value = 3.0;
+        bus.connect(lp);
+        lp.connect(this.sampleBus || this.master);
+        [[110, 440, 'sawtooth', 0.34], [114, 452, 'sawtooth', 0.26], [220, 880, 'triangle', 0.24], [55, 196, 'sine', 0.44]].forEach(([f0, f1, type, vol]) => {
+          const osc = ctx.createOscillator();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f0, now);
+          osc.frequency.exponentialRampToValueAtTime(f1, now + 0.50);
+          const og = ctx.createGain();
+          og.gain.value = vol;
+          osc.connect(og); og.connect(bus);
+          osc.start(now); osc.stop(now + 0.58);
+        });
+        // Vibrating warp-coil shimmer LFO noise
+        this.playNoise(0.50, 2600, 0.24, 1.8, 0.02, 'bandpass', 620);
+        break;
+      }
+      case 'warpSnap': {
+        // Blinding energized warp light-streak snap + exploding cloud of plastic LEGO bricks clattering!
+        this.playImpact({ subStart: 220, subEnd: 26, subDur: 0.42, bodyStart: 620, bodyEnd: 95, bodyDur: 0.22, crackFreq: 3200, crackDur: 0.16, vol: 1.05, reverbEcho: true });
+        this.playTone(1760, 140, 0.18, 'sawtooth', 0.36, 0);
+        this.playNoise(0.22, 4200, 0.36, 1.1, 0, 'highpass', 1800);
+        // Cascading plastic LEGO brick scatter clatter (14 tiny clicks & taps)
+        for (let i = 0; i < 14; i++) {
+          const delay = 0.06 + i * 0.036 + Math.random() * 0.024;
+          const freq = 950 + Math.random() * 1650;
+          this.playTone(freq, freq * 0.65, 0.028, 'triangle', 0.11 + Math.random() * 0.07, delay);
+          if (i % 2 === 0) {
+            this.playNoise(0.022, 2400 + Math.random() * 1800, 0.12, 2.2, delay, 'bandpass');
+          }
+        }
+        break;
+      }
       case 'avalancheRoll':
         // Rumbling tumbling giant snowball crescendo + alpine wind howl!
         this.playNoise(0.55, 420, 0.42, 0.7, 0, 'lowpass', 180);
