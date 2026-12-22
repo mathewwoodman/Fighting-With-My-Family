@@ -1,127 +1,268 @@
-// Asset loader & cache for fighter sprite strips, portraits, manifests, and stages
+// Tiered lazy asset loader & cache for fighter sprite strips, portraits, manifests, and stages
+// Fast boot: loads only title assets, manifests, portraits, and title preview idles.
+// Select screen: lazy-loads selectIdle / selectConfirm per hovered fighter.
+// Match launch: loads only the 2 selected fighters, 1 selected stage, and needed super props.
 
 import { FIGHTERS, STAGES } from './data.js';
 
+const HW_SFX_IMAGES = [
+  ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
+  ['hwBoneShaker', 'assets/sfx/hw_bone_shaker.png'],
+  ['hwMonster', 'assets/sfx/hw_monster_firetruck.png'],
+];
+
 class AssetManager {
   constructor() {
-    this.fighters = {}; // id -> { manifest, images: { animKey: HTMLImageElement }, portrait }
-    this.stages = {};   // id -> HTMLImageElement
-    this.stageLayers = {}; // id -> { bg: HTMLImageElement[], mg: HTMLImageElement[], fg: HTMLImageElement[] }
-    this.sfxImages = {}; // key -> HTMLImageElement
+    this.fighters = {};       // id -> { manifest, images: { animKey: HTMLImageElement }, portrait, fullLoaded }
+    this.stages = {};         // id -> HTMLImageElement
+    this.stageLayers = {};    // id -> { bg: [], mg: [], fg: [] }
+    this.sfxImages = {};      // key -> HTMLImageElement
     this.titleBg = null;
+    this.titleLogo = null;
+    this.booted = false;
     this.loaded = false;
+    this._inFlight = new Map();
+    this._previewPromises = new Map();
+    this._fighterPromises = new Map();
+    this._stagePromises = new Map();
+    this._hwLoaded = false;
   }
 
   loadImage(src) {
-    return new Promise((resolve, reject) => {
+    if (this._inFlight.has(src)) return this._inFlight.get(src);
+    const p = new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error(`Failed to load ${src}`));
+      img.onerror = () => {
+        this._inFlight.delete(src);
+        reject(new Error(`Failed to load ${src}`));
+      };
       img.src = src;
+    });
+    this._inFlight.set(src, p);
+    return p;
+  }
+
+  // Tier 1: ultra-fast boot assets (title + manifests + portraits + Mat/Britt idle for title screen)
+  async loadBoot(onProgress) {
+    if (this.booted) {
+      onProgress?.(1);
+      return;
+    }
+
+    const manifests = await Promise.all(
+      FIGHTERS.map(async (f) => {
+        const res = await fetch(f.manifestSrc);
+        const manifest = await res.json();
+        return [f.id, manifest];
+      })
+    );
+    for (const [id, manifest] of manifests) {
+      if (!this.fighters[id]) {
+        this.fighters[id] = { manifest, images: {}, portrait: null, fullLoaded: false };
+      } else {
+        this.fighters[id].manifest = manifest;
+      }
+    }
+
+    const tasks = [];
+    // Title backdrop & logo
+    tasks.push(() => this.loadImage('assets/stages/title_bg.jpg').then((img) => (this.titleBg = img)));
+    tasks.push(() => this.loadImage('assets/ui/title_logo.webp').then((img) => (this.titleLogo = img)));
+
+    // Fighter portraits (tiny thumbnails for instant roster & HUD)
+    for (const f of FIGHTERS) {
+      const entry = this.fighters[f.id];
+      tasks.push(() => this.loadImage(entry.manifest.portrait).then((img) => (entry.portrait = img)));
+    }
+
+    // Mat & Britt idle strips for the live animated Title Screen duel
+    for (const id of ['mat', 'britt']) {
+      const entry = this.fighters[id];
+      const idleMeta = entry?.manifest?.animations?.idle;
+      if (idleMeta && !entry.images.idle) {
+        tasks.push(() => this.loadImage(idleMeta.src).then((img) => (entry.images.idle = img)));
+      }
+    }
+
+    let done = 0;
+    const total = Math.max(1, tasks.length);
+    await Promise.all(
+      tasks.map((fn) =>
+        fn().then(() => {
+          done++;
+          onProgress?.(Math.min(1, done / total));
+        })
+      )
+    );
+
+    this.booted = true;
+    onProgress?.(1);
+  }
+
+  // Tier 2: lazy-load select preview animations for one fighter
+  loadFighterPreview(id) {
+    const entry = this.fighters[id];
+    if (!entry) return Promise.resolve();
+    const keys = ['idle', 'selectIdle', 'selectConfirm'].filter(
+      (k) => entry.manifest.animations[k] && !entry.images[k]
+    );
+    if (!keys.length) return Promise.resolve();
+    if (this._previewPromises.has(id)) return this._previewPromises.get(id);
+
+    const p = Promise.all(
+      keys.map((k) =>
+        this.loadImage(entry.manifest.animations[k].src)
+          .then((img) => {
+            entry.images[k] = img;
+          })
+          .catch(() => {})
+      )
+    ).finally(() => this._previewPromises.delete(id));
+    this._previewPromises.set(id, p);
+    return p;
+  }
+
+  // Tier 3a: load ALL animation strips for one fighter (cached permanently)
+  loadFighter(id, onStep) {
+    const entry = this.fighters[id];
+    if (!entry || entry.fullLoaded) return Promise.resolve();
+    if (this._fighterPromises.has(id)) return this._fighterPromises.get(id);
+
+    const animEntries = Object.entries(entry.manifest.animations);
+    const p = Promise.all(
+      animEntries.map(([animKey, meta]) => {
+        if (entry.images[animKey]) {
+          onStep?.();
+          return Promise.resolve();
+        }
+        return this.loadImage(meta.src).then((img) => {
+          entry.images[animKey] = img;
+          onStep?.();
+        });
+      })
+    ).then(() => {
+      entry.fullLoaded = true;
+    }).finally(() => this._fighterPromises.delete(id));
+
+    this._fighterPromises.set(id, p);
+    return p;
+  }
+
+  // Tier 3b: load one stage (+ animated parallax layers if present)
+  loadStage(id, onStep) {
+    const st = STAGES.find((s) => s.id === id);
+    if (!st) return Promise.resolve();
+    if (this.stages[id] && (!st.layers || this.stageLayers[id]?.ready)) return Promise.resolve();
+    if (this._stagePromises.has(id)) return this._stagePromises.get(id);
+
+    const promises = [];
+    if (!this.stages[id]) {
+      promises.push(
+        this.loadImage(st.src).then((img) => {
+          this.stages[id] = img;
+          onStep?.();
+        })
+      );
+    }
+    if (st.layers) {
+      if (!this.stageLayers[id]) this.stageLayers[id] = { bg: [], mg: [], fg: [], ready: false };
+      const entry = this.stageLayers[id];
+      for (const key of ['bg', 'mg', 'fg']) {
+        const srcs = st.layers[key] || [];
+        srcs.forEach((src, i) => {
+          if (entry[key][i]) return;
+          promises.push(
+            this.loadImage(src).then((img) => {
+              entry[key][i] = img;
+              onStep?.();
+            })
+          );
+        });
+      }
+    }
+
+    const p = Promise.all(promises)
+      .then(() => {
+        if (st.layers && this.stageLayers[id]) this.stageLayers[id].ready = true;
+      })
+      .finally(() => this._stagePromises.delete(id));
+
+    this._stagePromises.set(id, p);
+    return p;
+  }
+
+  loadHotWheelsProps(onStep) {
+    if (this._hwLoaded) return Promise.resolve();
+    return Promise.all(
+      HW_SFX_IMAGES.map(([key, src]) => {
+        if (this.sfxImages[key]) {
+          onStep?.();
+          return Promise.resolve();
+        }
+        return this.loadImage(src).then((img) => {
+          this.sfxImages[key] = img;
+          onStep?.();
+        });
+      })
+    ).then(() => {
+      this._hwLoaded = true;
     });
   }
 
+  // Load ONLY what the upcoming match needs (huge speedup over loading entire roster + stages!)
+  async loadMatch(p1Id, p2Id, stageId, onProgress) {
+    await this.loadBoot();
+    const fIds = [...new Set([p1Id, p2Id])];
+    const needHW = fIds.includes('robin');
+    const st = STAGES.find((s) => s.id === stageId);
+
+    let total = 0;
+    for (const id of fIds) {
+      const e = this.fighters[id];
+      if (e && !e.fullLoaded) {
+        total += Object.keys(e.manifest.animations).filter((k) => !e.images[k]).length;
+      }
+    }
+    if (st) {
+      if (!this.stages[st.id]) total += 1;
+      if (st.layers && !this.stageLayers[st.id]?.ready) {
+        total += (st.layers.bg?.length || 0) + (st.layers.mg?.length || 0) + (st.layers.fg?.length || 0);
+      }
+    }
+    if (needHW && !this._hwLoaded) total += HW_SFX_IMAGES.length;
+
+    if (total === 0) {
+      onProgress?.(1);
+      return;
+    }
+
+    let done = 0;
+    const step = () => {
+      done++;
+      onProgress?.(Math.min(1, done / total));
+    };
+
+    const jobs = fIds.map((id) => this.loadFighter(id, step));
+    jobs.push(this.loadStage(stageId, step));
+    if (needHW) jobs.push(this.loadHotWheelsProps(step));
+    await Promise.all(jobs);
+    onProgress?.(1);
+  }
+
+  // Full preload kept for test harnesses or offline caching
   async loadAll(onProgress) {
     if (this.loaded) {
       onProgress?.(1);
       return;
     }
-
-    // Fetch fighter manifests first
-    const manifests = {};
-    const sfxList = [
-      ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
-      ['hwBoneShaker', 'assets/sfx/hw_bone_shaker.png'],
-      ['hwMonster', 'assets/sfx/hw_monster_firetruck.png'],
+    await this.loadBoot();
+    const jobs = [
+      ...FIGHTERS.map((f) => this.loadFighter(f.id)),
+      ...STAGES.map((st) => this.loadStage(st.id)),
+      this.loadHotWheelsProps(),
     ];
-    let total = STAGES.length + 1 + FIGHTERS.length + sfxList.length; // stages + title + portraits + sfx
-    for (const st of STAGES) {
-      if (st.layers) {
-        total += (st.layers.bg?.length || 0) + (st.layers.mg?.length || 0) + (st.layers.fg?.length || 0);
-      }
-    }
-    for (const f of FIGHTERS) {
-      const res = await fetch(f.manifestSrc);
-      const manifest = await res.json();
-      manifests[f.id] = manifest;
-      total += Object.keys(manifest.animations).length;
-    }
-
-    let done = 0;
-    const tick = () => {
-      done++;
-      onProgress?.(Math.min(1, done / total));
-    };
-
-    const promises = [];
-
-    // Title backdrop
-    promises.push(
-      this.loadImage('assets/stages/title_bg.jpg').then((img) => {
-        this.titleBg = img;
-        tick();
-      })
-    );
-
-    // Hot Wheels & super prop sprites
-    for (const [key, src] of sfxList) {
-      promises.push(
-        this.loadImage(src).then((img) => {
-          this.sfxImages[key] = img;
-          tick();
-        })
-      );
-    }
-
-    // Stages (plus animated parallax layer frames when present)
-    for (const st of STAGES) {
-      promises.push(
-        this.loadImage(st.src).then((img) => {
-          this.stages[st.id] = img;
-          tick();
-        })
-      );
-      if (st.layers) {
-        const entry = { bg: [], mg: [], fg: [] };
-        this.stageLayers[st.id] = entry;
-        for (const key of ['bg', 'mg', 'fg']) {
-          const srcs = st.layers[key] || [];
-          srcs.forEach((src, i) => {
-            promises.push(
-              this.loadImage(src).then((img) => {
-                entry[key][i] = img;
-                tick();
-              })
-            );
-          });
-        }
-      }
-    }
-
-    // Fighter sheets & portraits
-    for (const f of FIGHTERS) {
-      const manifest = manifests[f.id];
-      const entry = { manifest, images: {}, portrait: null };
-      this.fighters[f.id] = entry;
-
-      promises.push(
-        this.loadImage(manifest.portrait).then((img) => {
-          entry.portrait = img;
-          tick();
-        })
-      );
-
-      for (const [animKey, meta] of Object.entries(manifest.animations)) {
-        promises.push(
-          this.loadImage(meta.src).then((img) => {
-            entry.images[animKey] = img;
-            tick();
-          })
-        );
-      }
-    }
-
-    await Promise.all(promises);
+    await Promise.all(jobs);
     this.loaded = true;
     onProgress?.(1);
   }

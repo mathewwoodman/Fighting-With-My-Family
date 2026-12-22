@@ -1,0 +1,276 @@
+{
+  "id": "andrew",
+  "name": "Andrew",
+  "cellWidth": 280,
+  "cellHeight": 240,
+  "anchorX": 126,
+  "baselineY": 224,
+  "standHeight": 186,
+  "portrait": "assets/fighters/andrew/portrait.png",
+  "animations": {
+    "idle": {
+      "src": "assets/fighters/andrew/idle.webp",
+      "frames": 8,
+      "fps": 7,
+      "loop": true,
+      "scaleApplied": 0.562
+    },
+    "selectIdle": {
+      "src": "assets/fighters/andrew/selectIdle.webp",
+      "frames": 8,
+      "fps": 8,
+      "loop": true,
+      "scaleApplied": 0.562
+    },
+    "selectConfirm": {
+      "src": "assets/fighters/andrew/selectConfirm.webp",
+      "frames": 8,
+      "fps": 10,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "intro": {
+      "src": "assets/fighters/andrew/intro.webp",
+      "frames": 8,
+      "fps": 9,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "victory": {
+      "src": "assets/fighters/andrew/victory.webp",
+      "frames": 8,
+      "fps": 9,
+      "loop": true,
+      "scaleApplied": 0.562
+    },
+    "walkForward": {
+      "src": "assets/fighters/andrew/walkForward.webp",
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "scaleApplied": 0.562
+    },
+    "walkBack": {
+      "src": "assets/fighters/andrew/walkBack.webp",
+      "frames": 8,
+      "fps": 11,
+      "loop": true,
+      "scaleApplied": 0.562
+    },
+    "dashForward": {
+      "src": "assets/fighters/andrew/dashForward.webp",
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "dashBack": {
+      "src": "assets/fighters/andrew/dashBack.webp",
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.561
+    },
+    "crouch": {
+      "src": "assets/fighters/andrew/crouch.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.561
+    },
+    "jump": {
+      "src": "assets/fighters/andrew/jump.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.791
+    },
+    "flipForward": {
+      "src": "assets/fighters/andrew/flipForward.webp",
+      "frames": 12,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "flipBack": {
+      "src": "assets/fighters/andrew/flipBack.webp",
+      "frames": 12,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "airPunch": {
+      "src": "assets/fighters/andrew/airPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "airKickForward": {
+      "src": "assets/fighters/andrew/airKickForward.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "airKickBack": {
+      "src": "assets/fighters/andrew/airKickBack.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "lightPunch": {
+      "src": "assets/fighters/andrew/lightPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "heavyPunch": {
+      "src": "assets/fighters/andrew/heavyPunch.webp",
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "lightKick": {
+      "src": "assets/fighters/andrew/lightKick.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "heavyKick": {
+      "src": "assets/fighters/andrew/heavyKick.webp",
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "crouchPunch": {
+      "src": "assets/fighters/andrew/crouchPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "crouchKick": {
+      "src": "assets/fighters/andrew/crouchKick.webp",
+      "frames": 8,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "block": {
+      "src": "assets/fighters/andrew/block.webp",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.493
+    },
+    "crouchBlock": {
+      "src": "assets/fighters/andrew/crouchBlock.webp",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "hitStand": {
+      "src": "assets/fighters/andrew/hitStand.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.495
+    },
+    "hitCrouch": {
+      "src": "assets/fighters/andrew/hitCrouch.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "hitAir": {
+      "src": "assets/fighters/andrew/hitAir.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.556
+    },
+    "hitAirFront": {
+      "src": "assets/fighters/andrew/hitAirFront.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "hitAirBack": {
+      "src": "assets/fighters/andrew/hitAirBack.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "guardBreak": {
+      "src": "assets/fighters/andrew/guardBreak.webp",
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "scaleApplied": 0.486
+    },
+    "knockdown": {
+      "src": "assets/fighters/andrew/knockdown.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "ko": {
+      "src": "assets/fighters/andrew/ko.webp",
+      "frames": 12,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "wakeup": {
+      "src": "assets/fighters/andrew/wakeup.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.562
+    },
+    "throw": {
+      "src": "assets/fighters/andrew/throw.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.738,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    },
+    "special1": {
+      "src": "assets/fighters/andrew/special1.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.782,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    },
+    "special2": {
+      "src": "assets/fighters/andrew/special2.webp",
+      "frames": 12,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.775,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    }
+  }
+}

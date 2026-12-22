@@ -1,0 +1,265 @@
+{
+  "id": "paul",
+  "name": "Paul",
+  "cellWidth": 280,
+  "cellHeight": 240,
+  "anchorX": 126,
+  "baselineY": 224,
+  "standHeight": 188,
+  "portrait": "assets/fighters/paul/portrait.png",
+  "animations": {
+    "idle": {
+      "src": "assets/fighters/paul/idle.webp",
+      "frames": 8,
+      "fps": 7,
+      "loop": true,
+      "scaleApplied": 0.521
+    },
+    "selectIdle": {
+      "src": "assets/fighters/paul/selectIdle.webp",
+      "frames": 8,
+      "fps": 8,
+      "loop": true,
+      "scaleApplied": 0.521
+    },
+    "selectConfirm": {
+      "src": "assets/fighters/paul/selectConfirm.webp",
+      "frames": 8,
+      "fps": 10,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "intro": {
+      "src": "assets/fighters/paul/intro.webp",
+      "frames": 8,
+      "fps": 9,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "victory": {
+      "src": "assets/fighters/paul/victory.webp",
+      "frames": 8,
+      "fps": 9,
+      "loop": true,
+      "scaleApplied": 0.521
+    },
+    "walkForward": {
+      "src": "assets/fighters/paul/walkForward.webp",
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "scaleApplied": 0.521
+    },
+    "walkBack": {
+      "src": "assets/fighters/paul/walkBack.webp",
+      "frames": 8,
+      "fps": 11,
+      "loop": true,
+      "scaleApplied": 0.521
+    },
+    "dashForward": {
+      "src": "assets/fighters/paul/dashForward.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "dashBack": {
+      "src": "assets/fighters/paul/dashBack.webp",
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.444
+    },
+    "crouch": {
+      "src": "assets/fighters/paul/crouch.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.499
+    },
+    "jump": {
+      "src": "assets/fighters/paul/jump.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.699
+    },
+    "flipForward": {
+      "src": "assets/fighters/paul/flipForward.webp",
+      "frames": 12,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "flipBack": {
+      "src": "assets/fighters/paul/flipBack.webp",
+      "frames": 12,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "airPunch": {
+      "src": "assets/fighters/paul/airPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "airKickForward": {
+      "src": "assets/fighters/paul/airKickForward.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "airKickBack": {
+      "src": "assets/fighters/paul/airKickBack.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "lightPunch": {
+      "src": "assets/fighters/paul/lightPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "heavyPunch": {
+      "src": "assets/fighters/paul/heavyPunch.webp",
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "lightKick": {
+      "src": "assets/fighters/paul/lightKick.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "heavyKick": {
+      "src": "assets/fighters/paul/heavyKick.webp",
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "crouchPunch": {
+      "src": "assets/fighters/paul/crouchPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "crouchKick": {
+      "src": "assets/fighters/paul/crouchKick.webp",
+      "frames": 8,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "block": {
+      "src": "assets/fighters/paul/block.webp",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.45
+    },
+    "crouchBlock": {
+      "src": "assets/fighters/paul/crouchBlock.webp",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.507
+    },
+    "hitStand": {
+      "src": "assets/fighters/paul/hitStand.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.437
+    },
+    "hitCrouch": {
+      "src": "assets/fighters/paul/hitCrouch.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.507
+    },
+    "hitAir": {
+      "src": "assets/fighters/paul/hitAir.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "hitAirFront": {
+      "src": "assets/fighters/paul/hitAirFront.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.507
+    },
+    "hitAirBack": {
+      "src": "assets/fighters/paul/hitAirBack.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.508
+    },
+    "guardBreak": {
+      "src": "assets/fighters/paul/guardBreak.webp",
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "scaleApplied": 0.456
+    },
+    "knockdown": {
+      "src": "assets/fighters/paul/knockdown.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "ko": {
+      "src": "assets/fighters/paul/ko.webp",
+      "frames": 12,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "wakeup": {
+      "src": "assets/fighters/paul/wakeup.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.521
+    },
+    "special1": {
+      "src": "assets/fighters/paul/special1.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.704,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    },
+    "special2": {
+      "src": "assets/fighters/paul/special2.webp",
+      "frames": 12,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.662,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    }
+  }
+}

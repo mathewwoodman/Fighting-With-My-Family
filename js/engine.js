@@ -1613,10 +1613,10 @@ export class FightingEngine {
       pr.y += pr.vy * dt;
       if (pr.def.gravity) pr.vy += pr.def.gravity * dt;
 
-      // Pokéball & Football lively ground bounce!
-      if ((pr.kind === 'pokeball' || pr.kind === 'football') && pr.y > this.stage.floorY - pr.radius) {
+      // Pokéball, Football & Cricket Ball lively ground bounce!
+      if ((pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall') && pr.y > this.stage.floorY - pr.radius) {
         pr.y = this.stage.floorY - pr.radius;
-        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : 0.68);
+        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'cricketBall' ? 0.78 : 0.68);
         this.spawnDust(pr.x, this.stage.floorY, pr.kind === 'football' ? 6 : 3);
       }
       // Record glowing after-image trail & dynamically switch high/low block height for Robin's Football!
@@ -1638,7 +1638,15 @@ export class FightingEngine {
 
       // Trailing glow particles
       if (this.frameCount % 2 === 0) {
-        const col = pr.kind === 'pokeball' ? '#f87171' : pr.kind === 'football' ? '#fef08a' : pr.kind === 'anchor' ? '#94a3b8' : pr.kind === 'fishingHook' ? '#38bdf8' : '#fde047';
+        const col =
+          pr.kind === 'pokeball' ? '#f87171' :
+          pr.kind === 'football' ? '#fef08a' :
+          pr.kind === 'snowball' ? '#e0f2fe' :
+          pr.kind === 'cricketBall' ? '#ef4444' :
+          pr.kind === 'briefcase' ? '#d97706' :
+          pr.kind === 'anchor' ? '#94a3b8' :
+          pr.kind === 'fishingHook' ? '#38bdf8' :
+          '#fde047';
         this.particles.push({
           x: pr.x - pr.facing * 12,
           y: pr.y + (Math.random() - 0.5) * 20,
@@ -2420,6 +2428,141 @@ export class FightingEngine {
 
       // PLANE 5 (1.00x): Foreground street, cheering FIGHT! kids, ghost dog, cemetery gravestones & roadblock
       drawPingPong(layers.fg, 1, 1);
+    } else if (this.stage.beachParallax) {
+      const worldW = this.worldWidth;
+      const tSec = this.frameCount / 60;
+      const camDelta = clampedCamX - this.stageCenterX;
+      const stImg = assets.getStageImage(this.stage.id);
+      if (stImg) {
+        ctx.drawImage(stImg, 0, 0, worldW, H);
+      } else {
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(0, 0, worldW, H);
+      }
+
+      // PARALLAX 1 (0.18x): Diagonal warm golden tropical sunbeams sweeping softly over the bay
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let r = 0; r < 5; r++) {
+        const beamX = this.stageCenterX - 1100 + r * 540 + camDelta * (1 - 0.18) + Math.sin(tSec * 0.28 + r) * 35;
+        const grad = ctx.createLinearGradient(beamX - 120, 0, beamX + 220, 560);
+        grad.addColorStop(0, 'rgba(254, 249, 195, 0.14)');
+        grad.addColorStop(0.55, 'rgba(253, 224, 71, 0.05)');
+        grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(beamX - 90, 0);
+        ctx.lineTo(beamX + 120, 0);
+        ctx.lineTo(beamX + 360, 580);
+        ctx.lineTo(beamX + 60, 580);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // PARALLAX 2 (0.28x): Fluffy soft sunlit tropical clouds high across the azure sky (zero overlapping seam lines!)
+      ctx.save();
+      for (let c = 0; c < 7; c++) {
+        const span = 2800;
+        const rawX = (c * 410 + tSec * (11 + (c % 3) * 4)) % span;
+        const cxC = this.stageCenterX - span / 2 + rawX + camDelta * (1 - 0.28);
+        const cyC = 54 + (c % 3) * 34;
+        const sc = 0.85 + (c % 3) * 0.22;
+        const puffs = [
+          [0, 0, 96 * sc, 24 * sc],
+          [-48 * sc, 6 * sc, 60 * sc, 18 * sc],
+          [52 * sc, 5 * sc, 66 * sc, 19 * sc],
+        ];
+        for (const [ox, oy, rx, ry] of puffs) {
+          const cg = ctx.createRadialGradient(cxC + ox, cyC + oy, 4, cxC + ox, cyC + oy, rx);
+          cg.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+          cg.addColorStop(0.55, 'rgba(255, 255, 255, 0.16)');
+          cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.ellipse(cxC + ox, cyC + oy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // PARALLAX 3 (0.40x): Soaring white seagulls with flapping wings gliding past the cruise ship
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      for (let g = 0; g < 6; g++) {
+        const span = 2400;
+        const dir = g % 2 === 0 ? 1 : -1;
+        const rawX = ((g * 430 + tSec * (36 + g * 5) * dir) % span + span) % span;
+        const gx = this.stageCenterX - span / 2 + rawX + camDelta * (1 - 0.40);
+        const gy = 78 + (g % 3) * 42 + Math.sin(tSec * 1.9 + g * 2.2) * 11;
+        const flap = Math.sin(tSec * 7.5 + g * 1.6) * 7;
+        ctx.beginPath();
+        ctx.moveTo(gx - 14, gy + flap);
+        ctx.quadraticCurveTo(gx - 6, gy - 6, gx, gy);
+        ctx.quadraticCurveTo(gx + 6, gy - 6, gx + 14, gy + flap);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Animated billowing pirate ship cannon smoke anchored right on the bow cannon blast (1.0x world-locked!)
+      ctx.save();
+      for (let s = 0; s < 5; s++) {
+        const age = (tSec * 0.72 + s * 0.2) % 1;
+        const sxP = 2406 - age * 78;
+        const syP = 304 - age * 52 + Math.sin(tSec * 2 + s) * 6;
+        ctx.fillStyle = `rgba(241, 245, 249, ${(1 - age) * 0.34})`;
+        ctx.beginPath();
+        ctx.arc(sxP, syP, 12 + age * 26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let f = 0; f < 4; f++) {
+        const age = (tSec * 0.42 + f * 0.25) % 1;
+        const sxF = 2050 + age * 110;
+        const syF = 112 - age * 46;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - age) * 0.20})`;
+        ctx.beginPath();
+        ctx.arc(sxF, syF, 12 + age * 26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Shimmering turquoise ocean sun-glints & gentle rolling shore foam (subtle 0.92x depth)
+      ctx.save();
+      const waveOff = Math.sin(tSec * 1.45) * 18;
+      ctx.globalCompositeOperation = 'lighter';
+      for (let w = 0; w < 22; w++) {
+        const wx = 1280 + ((w * 155 + Math.sin(tSec * 0.9 + w) * 28) % 3200) + camDelta * 0.08;
+        const wy = 398 + (w % 5) * 22 + Math.sin(tSec * 1.7 + w * 1.3) * 3;
+        const twinkle = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(tSec * 3.1 + w * 2.4)), 2);
+        const len = 18 + (w % 3) * 14;
+        ctx.fillStyle = `rgba(224, 247, 250, ${0.42 * twinkle})`;
+        ctx.fillRect(wx, wy, len, 2.5);
+      }
+      ctx.restore();
+
+      // Gentle rolling translucent shoreline surf edge
+      ctx.save();
+      const foamGrad = ctx.createLinearGradient(0, 502 + waveOff * 0.28, 0, 558 + waveOff * 0.28);
+      foamGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      foamGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.24)');
+      foamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = foamGrad;
+      ctx.fillRect(clampedCamX - W * 0.65, 502 + waveOff * 0.28, W * 1.3, 56);
+      ctx.restore();
+
+      // PARALLAX 4 (1.18x foreground depth): Soft passing edge palm-frond shadow sweep over sand
+      ctx.save();
+      const palmOff = -camDelta * 0.20;
+      ctx.fillStyle = 'rgba(12, 48, 62, 0.09)';
+      for (let p = 0; p < 3; p++) {
+        const px = this.stageCenterX - 1100 + p * 1100 + palmOff + Math.sin(tSec * 1.1 + p) * 16;
+        ctx.beginPath();
+        ctx.ellipse(px, 675, 210, 34, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     } else {
       const stImg = assets.getStageImage(this.stage.id);
       if (stImg) {
@@ -2430,13 +2573,14 @@ export class FightingEngine {
       }
     }
 
-    // Ambient stage particles (dust / BBQ embers / steam / Halloween mist motes)
+    // Ambient stage particles (dust / BBQ embers / steam / Halloween mist motes / tropical sea spray)
     const ambLeft = clampedCamX - W * 0.55;
     for (const a of this.ambient) {
       const ax = isWide ? ambLeft + ((a.x % (W * 1.1)) + W * 1.1) % (W * 1.1) : a.x;
       ctx.fillStyle =
         this.stage.ambient === 'embers' ? `rgba(255,190,90,${a.a})` :
         this.stage.ambient === 'mist' ? `rgba(196,181,253,${a.a * 0.72})` :
+        this.stage.ambient === 'spray' ? `rgba(224,242,254,${a.a * 0.65})` :
         this.stage.ambient === 'steam' ? `rgba(255,255,255,${a.a * 0.65})` :
         `rgba(255,236,180,${a.a})`;
       ctx.beginPath();
@@ -2861,29 +3005,51 @@ export class FightingEngine {
       const camDelta = clampedCamX - this.stageCenterX;
       ctx.save();
       const span = 1800;
-      // Soft wispy road mist drifting faster across the very bottom curb
-      for (let m = 0; m < 4; m++) {
-        const mx = clampedCamX - span / 2 + (((m * 470 - camDelta * 0.38 - tSec * 36) % span) + span) % span;
-        const my = 696 + Math.sin(tSec * 0.8 + m * 2.1) * 8;
-        const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 210);
-        mg.addColorStop(0, 'rgba(196, 181, 253, 0.14)');
-        mg.addColorStop(1, 'rgba(196, 181, 253, 0)');
-        ctx.fillStyle = mg;
-        ctx.fillRect(mx - 210, my - 70, 420, 140);
-      }
-      // Blowing autumn maple leaves scrolling past at 1.38x speed!
-      for (let l = 0; l < 11; l++) {
-        const lx = clampedCamX - span / 2 + (((l * 172 - camDelta * 0.38 - tSec * (54 + (l % 4) * 14)) % span) + span) % span;
-        const ly = (l * 83 + tSec * (28 + (l % 3) * 10)) % (H - 30) + 15;
-        const ang = tSec * (1.8 + (l % 3) * 0.7) + l;
-        ctx.save();
-        ctx.translate(lx, ly);
-        ctx.rotate(ang);
-        ctx.fillStyle = l % 3 === 0 ? 'rgba(234, 88, 12, 0.72)' : l % 3 === 1 ? 'rgba(217, 119, 6, 0.65)' : 'rgba(180, 83, 9, 0.68)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 7 + (l % 3) * 2, 3.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+      if (this.stage.beachParallax) {
+        // Gentle sunlit sea breeze sparkles & bright coastal mist gliding across the foreground!
+        for (let m = 0; m < 4; m++) {
+          const mx = clampedCamX - span / 2 + (((m * 470 - camDelta * 0.34 - tSec * 28) % span) + span) % span;
+          const my = 690 + Math.sin(tSec * 0.9 + m * 2.1) * 7;
+          const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 210);
+          mg.addColorStop(0, 'rgba(224, 247, 250, 0.14)');
+          mg.addColorStop(1, 'rgba(224, 247, 250, 0)');
+          ctx.fillStyle = mg;
+          ctx.fillRect(mx - 210, my - 70, 420, 140);
+        }
+        for (let l = 0; l < 10; l++) {
+          const lx = clampedCamX - span / 2 + (((l * 190 - camDelta * 0.38 - tSec * (44 + (l % 4) * 12)) % span) + span) % span;
+          const ly = (l * 79 + tSec * (18 + (l % 3) * 8)) % (H - 40) + 20;
+          const tw = 0.35 + 0.65 * Math.pow(Math.max(0, Math.sin(tSec * 3.4 + l * 1.9)), 2);
+          ctx.fillStyle = l % 2 === 0 ? `rgba(255, 255, 255, ${0.65 * tw})` : `rgba(186, 230, 253, ${0.60 * tw})`;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 2.2 + (l % 3) * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Soft wispy road mist drifting faster across the very bottom curb
+        for (let m = 0; m < 4; m++) {
+          const mx = clampedCamX - span / 2 + (((m * 470 - camDelta * 0.38 - tSec * 36) % span) + span) % span;
+          const my = 696 + Math.sin(tSec * 0.8 + m * 2.1) * 8;
+          const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 210);
+          mg.addColorStop(0, 'rgba(196, 181, 253, 0.14)');
+          mg.addColorStop(1, 'rgba(196, 181, 253, 0)');
+          ctx.fillStyle = mg;
+          ctx.fillRect(mx - 210, my - 70, 420, 140);
+        }
+        // Blowing autumn maple leaves scrolling past at 1.38x speed!
+        for (let l = 0; l < 11; l++) {
+          const lx = clampedCamX - span / 2 + (((l * 172 - camDelta * 0.38 - tSec * (54 + (l % 4) * 14)) % span) + span) % span;
+          const ly = (l * 83 + tSec * (28 + (l % 3) * 10)) % (H - 30) + 15;
+          const ang = tSec * (1.8 + (l % 3) * 0.7) + l;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(ang);
+          ctx.fillStyle = l % 3 === 0 ? 'rgba(234, 88, 12, 0.72)' : l % 3 === 1 ? 'rgba(217, 119, 6, 0.65)' : 'rgba(180, 83, 9, 0.68)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 7 + (l % 3) * 2, 3.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -3176,6 +3342,78 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.ellipse(-r * 0.25, -r * 0.32, r * 0.28, r * 0.16, -0.5, 0, Math.PI * 2);
       ctx.fill();
+    } else if (pr.kind === 'snowball') {
+      const r = pr.radius;
+      // Frosted icy glow + packed snowball + sparkle flecks
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.rotate(pr.rot * 0.9);
+      const sg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.65, '#e0f2fe');
+      sg.addColorStop(1, '#7dd3fc');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-r * 0.32, -r * 0.25, r * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pr.kind === 'cricketBall') {
+      const r = pr.radius;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.40)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.rotate(pr.rot * 1.5);
+      const cg = ctx.createRadialGradient(-r * 0.28, -r * 0.28, 2, 0, 0, r);
+      cg.addColorStop(0, '#dc2626');
+      cg.addColorStop(0.7, '#991b1b');
+      cg.addColorStop(1, '#450a0a');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      // White stitched leather seam!
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.85, -0.9, 0.9);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (pr.kind === 'briefcase') {
+      ctx.rotate(pr.rot * 0.7);
+      // Spinning brown leather briefcase with brass latches & handle!
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.30)';
+      ctx.fillRect(-34, -26, 68, 52);
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(-27, -18, 54, 36, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Brass trim & latches
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-16, -18, 7, 6);
+      ctx.fillRect(9, -18, 7, 6);
+      ctx.fillRect(-27, -2, 54, 3);
+      // Top handle
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(-10, -26, 20, 9, 4);
+      ctx.stroke();
     } else if (pr.kind === 'anchor') {
       ctx.rotate(pr.rot * 1.3);
       const s = 1.25;

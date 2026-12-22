@@ -790,6 +790,45 @@ class SoundEngine {
         });
         break;
       }
+      case 'wineClink':
+        // Bright crystal wine-glass toast chime for Janice!
+        this.playTone(1760, 1745, 0.42, 'sine', 0.24, 0);
+        this.playTone(2637, 2615, 0.34, 'sine', 0.14, 0.01);
+        this.playTone(2093, 2080, 0.38, 'triangle', 0.11, 0.04);
+        break;
+      case 'vacuumRoar':
+        // Punchy cordless Dyson turbine suction whine + gust!
+        this.playTone(210, 420, 0.18, 'sawtooth', 0.22, 0);
+        this.playTone(420, 260, 0.26, 'sawtooth', 0.18, 0.18);
+        this.playNoise(0.38, 1250, 0.34, 1.3, 0, 'bandpass', 480);
+        break;
+      case 'skiWhoosh':
+        // Crisp carving snow spray + icy snowball toss whoosh
+        this.playNoise(0.28, 2800, 0.34, 0.9, 0, 'bandpass', 920);
+        this.playTone(620, 240, 0.16, 'triangle', 0.18, 0.04);
+        break;
+      case 'toolboxSlam':
+        // Heavy metallic toolbox clank + deep ground thud for Andrew!
+        this.playImpact({ subStart: 135, subEnd: 30, subDur: 0.34, bodyStart: 220, bodyEnd: 65, bodyDur: 0.22, crackFreq: 1650, crackDur: 0.16, vol: 0.85 });
+        this.playTone(540, 380, 0.14, 'square', 0.12, 0);
+        this.playTone(820, 620, 0.12, 'triangle', 0.14, 0.02);
+        break;
+      case 'cricketBowl':
+        // Whipping leather seam release + wooden bat crack pop!
+        this.playNoise(0.16, 1750, 0.28, 1.2, 0, 'bandpass', 520);
+        this.playTone(340, 140, 0.11, 'triangle', 0.28, 0.02);
+        break;
+      case 'golfSwing':
+        // Whipping iron club whoosh + crisp metallic divot smash for Paul!
+        this.playNoise(0.20, 2200, 0.32, 1.6, 0, 'bandpass', 640);
+        this.playImpact({ subStart: 145, subEnd: 34, subDur: 0.32, bodyStart: 240, bodyEnd: 72, bodyDur: 0.20, crackFreq: 1900, crackDur: 0.14, vol: 0.82 });
+        this.playTone(1180, 880, 0.12, 'sine', 0.16, 0.06);
+        break;
+      case 'briefcaseThud':
+        // Heavy leather briefcase launch whoosh + latch snap
+        this.playNoise(0.20, 980, 0.30, 1.1, 0, 'bandpass', 280);
+        this.playTone(220, 90, 0.16, 'triangle', 0.34, 0.02);
+        break;
       case 'ko': {
         // Dramatic heroic arcade K.O. finisher (non-horror!): booming sub slam + golden brass power hit + shimmering gong + crowd swell!
         const ctx = this.ctx;

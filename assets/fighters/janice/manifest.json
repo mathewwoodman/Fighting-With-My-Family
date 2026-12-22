@@ -1,0 +1,276 @@
+{
+  "id": "janice",
+  "name": "Janice",
+  "cellWidth": 280,
+  "cellHeight": 240,
+  "anchorX": 126,
+  "baselineY": 224,
+  "standHeight": 178,
+  "portrait": "assets/fighters/janice/portrait.png",
+  "animations": {
+    "idle": {
+      "src": "assets/fighters/janice/idle.webp",
+      "frames": 8,
+      "fps": 7,
+      "loop": true,
+      "scaleApplied": 0.535
+    },
+    "selectIdle": {
+      "src": "assets/fighters/janice/selectIdle.webp",
+      "frames": 8,
+      "fps": 8,
+      "loop": true,
+      "scaleApplied": 0.535
+    },
+    "selectConfirm": {
+      "src": "assets/fighters/janice/selectConfirm.webp",
+      "frames": 8,
+      "fps": 10,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "intro": {
+      "src": "assets/fighters/janice/intro.webp",
+      "frames": 8,
+      "fps": 9,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "victory": {
+      "src": "assets/fighters/janice/victory.webp",
+      "frames": 8,
+      "fps": 9,
+      "loop": true,
+      "scaleApplied": 0.535
+    },
+    "walkForward": {
+      "src": "assets/fighters/janice/walkForward.webp",
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "scaleApplied": 0.535
+    },
+    "walkBack": {
+      "src": "assets/fighters/janice/walkBack.webp",
+      "frames": 8,
+      "fps": 11,
+      "loop": true,
+      "scaleApplied": 0.535
+    },
+    "dashForward": {
+      "src": "assets/fighters/janice/dashForward.webp",
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "dashBack": {
+      "src": "assets/fighters/janice/dashBack.webp",
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.465
+    },
+    "crouch": {
+      "src": "assets/fighters/janice/crouch.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "jump": {
+      "src": "assets/fighters/janice/jump.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.751
+    },
+    "flipForward": {
+      "src": "assets/fighters/janice/flipForward.webp",
+      "frames": 12,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "flipBack": {
+      "src": "assets/fighters/janice/flipBack.webp",
+      "frames": 12,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "airPunch": {
+      "src": "assets/fighters/janice/airPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "airKickForward": {
+      "src": "assets/fighters/janice/airKickForward.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "airKickBack": {
+      "src": "assets/fighters/janice/airKickBack.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "lightPunch": {
+      "src": "assets/fighters/janice/lightPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "heavyPunch": {
+      "src": "assets/fighters/janice/heavyPunch.webp",
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "lightKick": {
+      "src": "assets/fighters/janice/lightKick.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "heavyKick": {
+      "src": "assets/fighters/janice/heavyKick.webp",
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "crouchPunch": {
+      "src": "assets/fighters/janice/crouchPunch.webp",
+      "frames": 8,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "crouchKick": {
+      "src": "assets/fighters/janice/crouchKick.webp",
+      "frames": 8,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "block": {
+      "src": "assets/fighters/janice/block.webp",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.475
+    },
+    "crouchBlock": {
+      "src": "assets/fighters/janice/crouchBlock.webp",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "hitStand": {
+      "src": "assets/fighters/janice/hitStand.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "hitCrouch": {
+      "src": "assets/fighters/janice/hitCrouch.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "hitAir": {
+      "src": "assets/fighters/janice/hitAir.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "hitAirFront": {
+      "src": "assets/fighters/janice/hitAirFront.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "hitAirBack": {
+      "src": "assets/fighters/janice/hitAirBack.webp",
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "guardBreak": {
+      "src": "assets/fighters/janice/guardBreak.webp",
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "scaleApplied": 0.477
+    },
+    "knockdown": {
+      "src": "assets/fighters/janice/knockdown.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "ko": {
+      "src": "assets/fighters/janice/ko.webp",
+      "frames": 12,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "wakeup": {
+      "src": "assets/fighters/janice/wakeup.webp",
+      "frames": 12,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.535
+    },
+    "throw": {
+      "src": "assets/fighters/janice/throw.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.757,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    },
+    "special1": {
+      "src": "assets/fighters/janice/special1.webp",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.733,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    },
+    "special2": {
+      "src": "assets/fighters/janice/special2.webp",
+      "frames": 12,
+      "fps": 13,
+      "loop": false,
+      "scaleApplied": 0.757,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256
+    }
+  }
+}

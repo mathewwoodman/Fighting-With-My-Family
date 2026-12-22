@@ -86,12 +86,14 @@ function drawPreviewSprite(ctx, fighterId, animKey, tick, fpsOverride = null) {
     : Math.min(meta.frames - 1, Math.floor(tick * fps));
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.imageSmoothingEnabled = false;
+  const cw = meta.cellWidth || fAssets.manifest.cellWidth;
+  const ch = meta.cellHeight || fAssets.manifest.cellHeight;
   ctx.drawImage(
     img,
-    fi * fAssets.manifest.cellWidth,
+    fi * cw,
     0,
-    fAssets.manifest.cellWidth,
-    fAssets.manifest.cellHeight,
+    cw,
+    ch,
     0,
     0,
     ctx.canvas.width,
@@ -170,7 +172,7 @@ function enterSelect(mode) {
     mode === 'versus'
       ? 'P1: A/D + Enter • P2: Arrows + J (or click cards!)'
       : mode === 'demo'
-      ? 'Pick CPU 1 and CPU 2 (Mat, Britt, Robin or Dale), choose a stage & WATCH!'
+      ? 'Pick CPU 1 and CPU 2 from all 7 family fighters, choose a stage & WATCH!'
       : 'Click portrait or use A/D + Enter to lock in!';
 
   buildRosterAndStages();
@@ -236,9 +238,8 @@ function buildRosterAndStages() {
 function lockP1() {
   state.p1Locked = true;
   p1ConfirmTick = state.previewTick;
-  sound.play(FIGHTERS[state.p1Idx]?.id === 'dale' ? 'pintCheer' : 'uiSelect');
+  sound.play(FIGHTERS[state.p1Idx]?.id === 'dale' ? 'pintCheer' : FIGHTERS[state.p1Idx]?.id === 'janice' ? 'wineClink' : 'uiSelect');
   if (state.mode === 'arcade') {
-    // Pick opposite family fighter first, then mirror rematch finale if ladder continues!
     state.p2Idx = state.p1Idx === 0 ? 1 : 0;
     state.p2Locked = true;
     p2ConfirmTick = state.previewTick;
@@ -251,7 +252,7 @@ function lockP1() {
 function lockP2() {
   state.p2Locked = true;
   p2ConfirmTick = state.previewTick;
-  sound.play(FIGHTERS[state.p2Idx]?.id === 'dale' ? 'pintCheer' : 'uiSelect');
+  sound.play(FIGHTERS[state.p2Idx]?.id === 'dale' ? 'pintCheer' : FIGHTERS[state.p2Idx]?.id === 'janice' ? 'wineClink' : 'uiSelect');
 }
 
 function renderStats(el, fighter) {
@@ -275,6 +276,10 @@ function renderStats(el, fighter) {
 function renderSelectUI() {
   const p1 = FIGHTERS[state.p1Idx];
   const p2 = FIGHTERS[state.p2Idx];
+  // Lazy-load select preview animations on demand for hovered/selected fighters!
+  assets.loadFighterPreview(p1.id);
+  assets.loadFighterPreview(p2.id);
+
   $('name-p1').textContent = p1.name;
   $('epithet-p1').textContent = p1.epithet;
   renderStats($('stats-p1'), p1);
@@ -351,14 +356,17 @@ $('btn-fight-go').addEventListener('click', () => {
 });
 
 // ==================== MATCH LAUNCH & VS SPLASH ====================
+let _launchSeq = 0;
 function launchMatch(mode, p1Id, p2Id, stageId, difficulty = state.difficulty) {
   clearAttract();
+  const mySeq = ++_launchSeq;
   state.mode = mode;
   const p1Def = FIGHTERS.find((f) => f.id === p1Id) || FIGHTERS[0];
   const p2Def = FIGHTERS.find((f) => f.id === p2Id) || FIGHTERS[1];
   const stDef = STAGES.find((s) => s.id === stageId) || STAGES[0];
 
   const beginFight = () => {
+    if (mySeq !== _launchSeq) return;
     engine.startMatch({ mode, p1Id, p2Id, stageId, difficulty, roundTime: state.roundTime });
     // Populate HUD portraits & names
     $('hud-p1-portrait').src = p1Def.portraitSrc;
@@ -368,12 +376,29 @@ function launchMatch(mode, p1Id, p2Id, stageId, difficulty = state.difficulty) {
     showScreen('fight');
   };
 
+  // Lazy-load ONLY the 2 fighters + 1 stage needed for this match!
+  const loadPromise = assets.loadMatch(p1Id, p2Id, stageId, (p) => {
+    if (state.screen === 'loading') {
+      const pct = Math.round(p * 100);
+      $('loading-fill').style.width = `${pct}%`;
+      $('loading-pct').textContent = `${pct}%`;
+    }
+  });
+
   if (mode === 'demo' || mode === 'training') {
-    beginFight();
+    showScreen('loading');
+    $('loading-fill').style.width = '10%';
+    $('loading-pct').textContent = 'Loading match…';
+    loadPromise.then(() => {
+      if (mySeq === _launchSeq && state.screen === 'loading') beginFight();
+    }).catch((err) => {
+      console.error(err);
+      $('loading-pct').textContent = `Load error: ${err.message}`;
+    });
     return;
   }
 
-  // Classic Street Fighter VS Splash Screen!
+  // Classic Street Fighter VS Splash Screen loads match assets in parallel during the 1.9s splash!
   $('vs-p1-img').src = p1Def.portraitSrc;
   $('vs-p2-img').src = p2Def.portraitSrc;
   $('vs-p1-name').textContent = p1Def.name;
@@ -381,9 +406,12 @@ function launchMatch(mode, p1Id, p2Id, stageId, difficulty = state.difficulty) {
   $('vs-stage-name').textContent = stDef.name;
   showScreen('vs');
   sound.play('fightCall');
-  setTimeout(() => {
-    if (state.screen === 'vs') beginFight();
-  }, 1900);
+  const minDelay = new Promise((r) => setTimeout(r, 1750));
+  Promise.all([loadPromise, minDelay]).then(() => {
+    if (mySeq === _launchSeq && state.screen === 'vs') beginFight();
+  }).catch((err) => {
+    console.error(err);
+  });
 }
 
 // ==================== VICTORY SCREEN ====================
@@ -720,7 +748,7 @@ function loop(now) {
 async function boot() {
   try {
     sound.preloadSamples();
-    await assets.loadAll((p) => {
+    await assets.loadBoot((p) => {
       const pct = Math.round(p * 100);
       $('loading-fill').style.width = `${pct}%`;
       $('loading-pct').textContent = `${pct}%`;

@@ -203,27 +203,21 @@ html, body {
   align-items: center;
   line-height: 0.9;
   font-family: var(--font-display);
-  transform: skewX(-6deg) rotate(-1.5deg);
-  filter: drop-shadow(0 8px 0 #450a0a) drop-shadow(0 16px 32px rgba(0, 0, 0, 0.8));
+  margin: -0.6cqw 0 -2cqw;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.85));
+  animation: logoPop 2.8s ease-in-out infinite;
 }
-.logo-top {
-  font-size: 7.4cqw;
-  letter-spacing: 0.06em;
-  color: #fde047;
-  -webkit-text-stroke: 0.28cqw #7c2d12;
+.title-logo-img {
+  width: 52cqw;
+  max-width: 670px;
+  height: auto;
+  display: block;
+  user-select: none;
+  pointer-events: none;
 }
-.logo-mid {
-  font-size: 3.1cqw;
-  letter-spacing: 0.32em;
-  color: #ffffff;
-  -webkit-text-stroke: 0.16cqw #991b1b;
-  margin: 0.3cqw 0;
-}
-.logo-bot {
-  font-size: 8.6cqw;
-  letter-spacing: 0.08em;
-  color: #fb923c;
-  -webkit-text-stroke: 0.3cqw #450a0a;
+@keyframes logoPop {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.028) translateY(-4px); }
 }
 .title-fighters {
   display: flex;
@@ -636,8 +630,8 @@ html, body {
 }
 .stage-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.6cqw;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5cqw;
 }
 .stage-card {
   position: relative;
