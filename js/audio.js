@@ -829,6 +829,60 @@ class SoundEngine {
         this.playNoise(0.20, 980, 0.30, 1.1, 0, 'bandpass', 280);
         this.playTone(220, 90, 0.16, 'triangle', 0.34, 0.02);
         break;
+      case 'beamTransporter': {
+        // Classic shimmering Star Trek cyan-violet transporter chord + sparkle cascade!
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.55, now + 0.08);
+        bus.gain.setValueAtTime(0.45, now + 0.42);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+        bus.connect(this.sampleBus || this.master);
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(f * (1 + (i % 2 ? 0.015 : -0.01)), now);
+          osc.frequency.exponentialRampToValueAtTime(f * 1.12, now + 0.85);
+          const og = ctx.createGain();
+          og.gain.value = 0.22;
+          osc.connect(og); og.connect(bus);
+          osc.start(now); osc.stop(now + 0.95);
+        });
+        this.playNoise(0.65, 3600, 0.26, 2.0, 0.02, 'bandpass', 1400);
+        break;
+      }
+      case 'phaserBlast':
+        // Roaring orbital Star Trek phaser sweep + booming LEGO brick detonation!
+        this.playTone(880, 140, 0.55, 'sawtooth', 0.34, 0);
+        this.playTone(440, 68, 0.65, 'square', 0.24, 0.04);
+        this.playNoise(0.75, 2200, 0.42, 0.8, 0, 'bandpass', 420);
+        this.playImpact({ subStart: 165, subEnd: 28, subDur: 0.45, bodyStart: 220, bodyEnd: 60, bodyDur: 0.30, crackFreq: 1900, crackDur: 0.20, vol: 0.95 });
+        break;
+      case 'avalancheRoll':
+        // Rumbling tumbling giant snowball crescendo + alpine wind howl!
+        this.playNoise(0.55, 420, 0.42, 0.7, 0, 'lowpass', 180);
+        this.playNoise(0.52, 1650, 0.24, 1.4, 0.03, 'bandpass', 620);
+        this.playTone(115, 58, 0.46, 'sine', 0.48, 0);
+        break;
+      case 'snowBurst':
+        // Huge powdery snowball explosion!
+        this.playNoise(0.45, 2600, 0.44, 0.85, 0, 'bandpass', 540);
+        this.playImpact({ subStart: 130, subEnd: 32, subDur: 0.32, bodyStart: 190, bodyEnd: 60, bodyDur: 0.22, crackFreq: 2100, crackDur: 0.16, vol: 0.72 });
+        break;
+      case 'dogBark':
+        // Playful cute cartoon Poochon "yip-bark!" (non-human synth chirp!)
+        this.playTone(540, 920, 0.06, 'triangle', 0.26, 0);
+        this.playTone(920, 460, 0.08, 'triangle', 0.22, 0.05);
+        this.playTone(580, 980, 0.055, 'triangle', 0.22, 0.17);
+        this.playTone(980, 490, 0.075, 'triangle', 0.18, 0.22);
+        break;
+      case 'suitcaseFling':
+        // Snappy cartoon whip-zip as Paul flings random Easter eggs over his shoulder!
+        this.playTone(280, 820, 0.07, 'triangle', 0.20, 0);
+        this.playNoise(0.09, 2100, 0.22, 1.4, 0, 'bandpass', 920);
+        break;
       case 'ko': {
         // Dramatic heroic arcade K.O. finisher (non-horror!): booming sub slam + golden brass power hit + shimmering gong + crowd swell!
         const ctx = this.ctx;

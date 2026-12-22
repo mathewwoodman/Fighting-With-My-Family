@@ -260,6 +260,16 @@
       "cellHeight": 280,
       "anchorX": 190,
       "baselineY": 256
+    },
+    "super_unpack": {
+      "src": "assets/fighters/paul/super_unpack.webp",
+      "frames": 4,
+      "cellWidth": 380,
+      "cellHeight": 280,
+      "anchorX": 190,
+      "baselineY": 256,
+      "fps": 18,
+      "loop": true
     }
   }
 }

@@ -381,6 +381,7 @@ export class FightingEngine {
       f.superHitsDone = null;
       f.spawnedVehicles = null;
       f.otgHitUsed = false;
+      f.beamAlpha = 1;
     }
 
     this.projectiles = [];
@@ -463,7 +464,9 @@ export class FightingEngine {
       }
     } else {
       this.cameraZoom += (1 - this.cameraZoom) * 0.1;
-      const midX = (this.p1.x + this.p2.x) * 0.5;
+      const p1Av = this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 32 && this.p1.moveFrame < 146;
+      const p2Av = this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 32 && this.p2.moveFrame < 146;
+      const midX = p1Av && !p2Av ? this.p2.x : p2Av && !p1Av ? this.p1.x : (this.p1.x + this.p2.x) * 0.5;
       const W = GAME_CONFIG.width;
       const targetCam = this.worldWidth > W
         ? Math.max(W / 2, Math.min(this.worldWidth - W / 2, midX))
@@ -912,6 +915,40 @@ export class FightingEngine {
       throwLabel = 'NET SCOOP!';
       this.spawnSpark(attacker.x + oldFacing * 92, this.stage.floorY - 120, 'heavy');
       sound.play('netScoop');
+    } else if (attacker.def.id === 'andrew') {
+      // Star Trek "BEAM ME UP!": matching cyan/violet transporter beams engulf BOTH fighters,
+      // swap their positions instantly, and rematerialize the opponent HIGH in the sky to slam down!
+      const attStartX = clampX(attacker.x);
+      const defStartX = clampX(defender.x);
+      defender.throwData = {
+        kind: 'beamMeUp',
+        attacker,
+        oldFacing,
+        frame: 0,
+        swapFrame: 12,
+        duration: 28,
+        attStartX,
+        defStartX,
+        startX: defStartX,
+        startY: this.stage.floorY,
+        endX: attStartX,
+        endY: this.stage.floorY - 340, // Rematerialize HIGH in the sky!
+        swapped: false,
+        launchVx: -oldFacing * 110,
+        launchVy: 40, // Immediately drops heavily straight down!
+      };
+      defender.x = defStartX;
+      defender.y = this.stage.floorY;
+      defender.beamAlpha = 1;
+      attacker.beamAlpha = 1;
+      throwLabel = 'BEAM ME UP!';
+      sound.play('beamTransporter');
+      this.superEffects.push({
+        kind: 'transporterBeam', x: defStartX, y: this.stage.floorY, life: 16, maxLife: 16, tall: false,
+      });
+      this.superEffects.push({
+        kind: 'transporterBeam', x: attStartX, y: this.stage.floorY, life: 28, maxLife: 28, tall: true,
+      });
     } else {
       // Robin Monkey Flip: fast low duck-under overhead boot toss!
       defender.throwData = {
@@ -1033,6 +1070,242 @@ export class FightingEngine {
             maxLife: 14,
             color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
           });
+        }
+      }
+      // ========= JANICE: AVALANCHE DISASTER (4 fast pinball passes, growing bigger & clutter each pass!) =========
+      if (m.superKind === 'avalancheDisaster') {
+        const leftEdge = Math.max(this.stageLeft + 24, this.cameraX - GAME_CONFIG.width * 0.56);
+        const rightEdge = Math.min(this.stageRight - 24, this.cameraX + GAME_CONFIG.width * 0.56);
+        if (f.moveFrame === 1) {
+          f.avalancheStartX = f.x;
+          f.avalancheHits = new Set();
+        }
+        // Pass 1 (32..60): Small dizzy Janice rolls RIGHT off-screen
+        // Pass 2 (60..86): Medium (+bushes & street sign!) rockets LEFT off-screen
+        // Pass 3 (86..114): Large (+fluffy white Poochon barks!) tears RIGHT off-screen
+        // Pass 4 (114..146): COLOSSAL peak boulder slams LEFT -> launches opponent SKY-HIGH & explodes!
+        const passes = [
+          { idx: 0, s: 32, e: 60, dir: f.facing, halfW: 118, halfH: 155, dmg: 64, launchY: -360 },
+          { idx: 1, s: 60, e: 86, dir: -f.facing, halfW: 148, halfH: 195, dmg: 70, launchY: -440 },
+          { idx: 2, s: 86, e: 114, dir: f.facing, halfW: 175, halfH: 235, dmg: 74, launchY: -520 },
+          { idx: 3, s: 114, e: 146, dir: -f.facing, halfW: 210, halfH: 280, dmg: 86, launchY: -780 },
+        ];
+        for (const p of passes) {
+          if (f.moveFrame >= p.s && f.moveFrame < p.e) {
+            const pt = (f.moveFrame - p.s) / (p.e - p.s);
+            const fromX = p.dir > 0 ? leftEdge - 140 : rightEdge + 140;
+            const toX = p.dir > 0 ? rightEdge + 140 : leftEdge - 140;
+            f.x = p.idx === 0
+              ? f.avalancheStartX + (toX - f.avalancheStartX) * pt
+              : fromX + (toX - fromX) * pt;
+            f.y = this.stage.floorY;
+            f.facing = p.dir;
+            if (f.moveFrame === p.s) {
+              this.triggerShake(8 + p.idx * 3, 10 + p.idx * 2);
+              sound.play('avalancheRoll');
+              if (p.idx === 1) this.spawnCallout(f.x, this.stage.floorY - 220, 'PASS 2!', '#7dd3fc', 1.1);
+              if (p.idx === 2) {
+                sound.play('dogBark');
+                this.spawnCallout(this.cameraX, 230, 'WOOF! POOCHON!', '#fef08a', 1.25);
+              }
+              if (p.idx === 3) this.spawnCallout(this.cameraX, 210, 'AVALANCHE!!!', '#38bdf8', 1.45);
+            }
+            // Snow spray & bush debris trail!
+            if (f.moveFrame % 2 === 0) {
+              this.particles.push({
+                x: f.x - p.dir * (45 + p.idx * 20),
+                y: f.y - 25 - Math.random() * (85 + p.idx * 35),
+                vx: -p.dir * (180 + Math.random() * 200),
+                vy: -80 - Math.random() * 140,
+                r: 6 + p.idx * 2 + Math.random() * 5,
+                life: 18, maxLife: 18,
+                color: Math.random() < 0.18 && p.idx >= 1 ? '#15803d' : '#f0f9ff',
+              });
+            }
+            // Pinball hit check (hits once per pass, OTG supported!)
+            if (opp && !f.avalancheHits.has(p.idx)) {
+              const hurt = opp.getHurtbox(true, f.avalancheHits.size > 0);
+              const box = { x: f.x - p.halfW, y: f.y - p.halfH, w: p.halfW * 2, h: p.halfH };
+              if (hurt && rectsOverlap(box, hurt)) {
+                f.avalancheHits.add(p.idx);
+                f.hasHitCurrentMove = true;
+                const isFinal = p.idx === 3;
+                this.resolveHit(f, opp, {
+                  ...m,
+                  damage: p.dmg,
+                  knockback: isFinal ? m.finalKnockback : 140 * p.dir * f.facing,
+                  launchY: p.launchY,
+                  knockdown: isFinal,
+                  sound: isFinal ? 'snowBurst' : 'punchHeavy',
+                  hitstop: isFinal ? 13 : 6,
+                }, opp.x, opp.y - 120, 'heavy');
+                this.triggerShake(isFinal ? 18 : 10, isFinal ? 20 : 12);
+              }
+            }
+          }
+        }
+        // Return Janice center-stage for her hilarious dizzy explosion & Poochon wag close (super_4)!
+        if (f.moveFrame === 146) {
+          f.x = Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, f.avalancheStartX || this.cameraX));
+          f.facing = opp && opp.x >= f.x ? 1 : -1;
+          this.spawnDust(f.x, this.stage.floorY, 24);
+          sound.play('snowBurst');
+          this.triggerShake(15, 16);
+          for (let k = 0; k < 28; k++) {
+            this.particles.push({
+              x: f.x + (Math.random() - 0.5) * 140,
+              y: f.y - 80 - Math.random() * 140,
+              vx: (Math.random() - 0.5) * 520,
+              vy: -160 - Math.random() * 340,
+              r: 6 + Math.random() * 8,
+              life: 32, maxLife: 32,
+              color: Math.random() < 0.14 ? '#166534' : '#ffffff',
+            });
+          }
+        }
+        if (f.moveFrame === 168) {
+          sound.play('dogBark');
+        }
+      }
+      // ========= ANDREW: SET PHASERS TO BRICK! (LEGO Enterprise + Orbital Phaser Sweep + Poochon Beam-In!) =========
+      if (m.superKind === 'phasersToBrick') {
+        // Hold Andrew cleanly on his communicator raise -> brace -> proud smile!
+        f.anim = 'throw';
+        if (f.moveFrame < 24) f.animFrame = Math.min(5, Math.floor(f.moveFrame / 4));
+        else if (f.moveFrame < 104) f.animFrame = 4 + (Math.floor(f.moveFrame / 6) % 2);
+        else f.animFrame = Math.min(11, 8 + Math.floor((f.moveFrame - 104) / 14));
+
+        if (f.moveFrame === 14) {
+          this.superEffects.push({
+            kind: 'legoEnterprise',
+            owner: f,
+            x: f.x - f.facing * 95,
+            y: 112,
+            facing: f.facing,
+            life: 118,
+            maxLife: 118,
+          });
+          sound.play('beamTransporter');
+        }
+        if (f.moveFrame === 38) {
+          sound.play('phaserBlast');
+          this.triggerShake(16, 28);
+          this.spawnCallout(f.x + f.facing * 260, 220, 'PHASERS TO BRICK!', '#fbbf24', 1.35);
+        }
+        if (f.moveFrame >= 38 && f.moveFrame <= 96) {
+          // Spawn sweeping orbital phaser beam segments + exploding colorful LEGO bricks & studs!
+          const t = (f.moveFrame - 38) / 58;
+          const beamX = f.x + f.facing * (120 + t * 560);
+          if (f.moveFrame % 2 === 0) {
+            this.superEffects.push({
+              kind: 'orbitalPhaser',
+              x: f.x + f.facing * 20,
+              y: 170,
+              ex: beamX,
+              ey: this.stage.floorY,
+              life: 9,
+              maxLife: 9,
+            });
+            const brickCols = ['#ef4444', '#facc15', '#2563eb', '#22c55e', '#f97316', '#ffffff'];
+            for (let b = 0; b < 3; b++) {
+              this.particles.push({
+                kind: 'lego',
+                x: beamX + (Math.random() - 0.5) * 60,
+                y: this.stage.floorY - 12,
+                vx: (Math.random() - 0.5) * 440,
+                vy: -240 - Math.random() * 340,
+                r: 10 + Math.random() * 6,
+                life: 32, maxLife: 32,
+                color: brickCols[Math.floor(Math.random() * brickCols.length)],
+              });
+            }
+            this.spawnDust(beamX, this.stage.floorY, 2);
+          }
+        }
+        // Poochon dog beams in via Star Trek cyan/violet transporter pillar right beside Andrew!
+        if (f.moveFrame === 104) {
+          const dogX = Math.max(this.stageLeft + 40, Math.min(this.stageRight - 40, f.x + f.facing * 125));
+          sound.play('beamTransporter');
+          this.superEffects.push({
+            kind: 'transporterBeam', x: dogX, y: this.stage.floorY, life: 22, maxLife: 22, tall: false,
+          });
+          this.superEffects.push({
+            kind: 'poochonPopup', x: dogX, y: this.stage.floorY, facing: f.facing, life: 52, maxLife: 52,
+          });
+        }
+        if (f.moveFrame === 120) {
+          sound.play('dogBark');
+          this.spawnCallout(f.x + f.facing * 125, this.stage.floorY - 190, 'WOOF!', '#38bdf8', 1.1);
+        }
+      }
+      // ========= PAUL: PACKING LIGHT! (Kneels facing away, furious blurred arms flinging 16 Easter-egg items!) =========
+      if (m.superKind === 'packingLight') {
+        f.anim = 'super_unpack';
+        f.animFrame = Math.floor(f.moveFrame / 2.2) % 4;
+        // Speed-blur after-images during the frantic suitcase unpacking!
+        if (f.moveFrame >= 10 && f.moveFrame <= 108 && f.moveFrame % 3 === 0) {
+          if (!f.afterImages) f.afterImages = [];
+          f.afterImages.push({
+            x: f.x, y: f.y, facing: f.facing,
+            anim: f.anim, animFrame: f.animFrame,
+            life: 11, maxLife: 11,
+            color: f.moveFrame % 6 === 0 ? '#7f1d1d' : '#38bdf8',
+          });
+        }
+        if (f.moveFrame === 10) {
+          this.spawnCallout(f.x, f.y - 240, 'PACKING LIGHT!', '#fde047', 1.28);
+        }
+        // Fling 16 hilarious personal Easter eggs backwards over his shoulder!
+        const items = [
+          'villaShirt', 'golfClub', 'golfBall', 'racingBike',
+          'stickerBook', 'stickers', 'dogFood', 'medals',
+          'trophy', 'joggingShoes', 'ryanAdamsLP', 'guitar',
+          'pickleRacket', 'pickleBall', 'football', 'gigTickets',
+          'beerBarrel', // Heavy smashing finale!
+        ];
+        if (f.moveFrame >= 12 && f.moveFrame <= 108 && (f.moveFrame - 12) % 6 === 0) {
+          const idx = Math.floor((f.moveFrame - 12) / 6);
+          const itemKind = items[idx % items.length];
+          const isBarrel = itemKind === 'beerBarrel';
+          const arcVar = (idx % 3) * 140;
+          this.projectiles.push({
+            owner: f.slot,
+            def: {
+              name: isBarrel ? 'BEER BARREL!' : itemKind.toUpperCase(),
+              kind: 'paulEgg',
+              eggKind: itemKind,
+              height: isBarrel ? 'mid' : (idx % 3 === 0 ? 'low' : 'mid'),
+              gravity: isBarrel ? 1050 : 1220,
+              damage: isBarrel ? 62 : 24,
+              chip: 4,
+              hitstun: 28,
+              blockstun: 10,
+              hitstop: isBarrel ? 10 : 3,
+              knockback: isBarrel ? 660 : 95,
+              launchY: isBarrel ? -620 : -260,
+              knockdown: isBarrel,
+              guardDmg: isBarrel ? 26 : 6,
+              otg: true,
+            },
+            kind: 'paulEgg',
+            eggKind: itemKind,
+            x: f.x + f.facing * 26,
+            y: f.y - 175,
+            vx: f.facing * (isBarrel ? 680 : 620 + (idx % 4) * 135),
+            vy: -(isBarrel ? 460 : 280 + arcVar),
+            facing: f.facing,
+            radius: isBarrel ? 42 : 26,
+            life: 95,
+            maxLife: 95,
+            rot: 0,
+            hitsLeft: 1,
+            hitCooldown: 0,
+            returning: false,
+          });
+          sound.play(isBarrel ? 'toolboxSlam' : 'suitcaseFling');
+          if (isBarrel) {
+            this.spawnCallout(f.x + f.facing * 70, f.y - 260, 'LAST CALL!', '#fb923c', 1.25);
+          }
         }
       }
       // Steady menacing stride across the stage for Mat's Duel of the Fates (during flurry sheets 2 & 3)!
@@ -1391,6 +1664,37 @@ export class FightingEngine {
             });
           }
         }
+      } else if (td.kind === 'beamMeUp') {
+        // Matching Star Trek cyan/violet dissolve -> instant swap -> opponent rematerializes HIGH in the sky & drops!
+        if (td.frame <= td.swapFrame) {
+          const dt = td.frame / td.swapFrame;
+          f.x = td.defStartX;
+          f.y = this.stage.floorY;
+          f.beamAlpha = Math.max(0.08, 1 - dt * 0.92);
+          td.attacker.x = td.attStartX;
+          td.attacker.y = this.stage.floorY;
+          td.attacker.beamAlpha = Math.max(0.08, 1 - dt * 0.92);
+        } else {
+          if (!td.swapped) {
+            td.swapped = true;
+            // SWAP PLACES! Opponent appears high in the sky over Andrew's old spot!
+            td.attacker.x = td.defStartX;
+            td.attacker.y = this.stage.floorY;
+            td.attacker.facing = -td.oldFacing;
+            f.x = td.attStartX;
+            f.y = td.endY;
+            this.superEffects.push({
+              kind: 'transporterBeam', x: td.defStartX, y: this.stage.floorY, life: 16, maxLife: 16, tall: false,
+            });
+          }
+          const rt = Math.min(1, (td.frame - td.swapFrame) / Math.max(1, td.duration - td.swapFrame));
+          f.x = td.attStartX;
+          f.y = td.endY;
+          f.beamAlpha = Math.min(1, 0.1 + rt * 0.9);
+          td.attacker.x = td.defStartX;
+          td.attacker.y = this.stage.floorY;
+          td.attacker.beamAlpha = Math.min(1, 0.1 + rt * 0.9);
+        }
       } else {
         // Robin Monkey Flip quadratic overhead arc
         const t = Math.min(1, td.frame / td.duration);
@@ -1405,6 +1709,11 @@ export class FightingEngine {
           td.attacker.grounded = true;
           sound.play('jump');
           this.triggerShake(9, 10);
+        } else if (td.kind === 'beamMeUp') {
+          f.beamAlpha = 1;
+          td.attacker.beamAlpha = 1;
+          this.spawnCallout(f.x, f.y - 120, 'DROPPED!', '#38bdf8', 1.15);
+          this.triggerShake(10, 12);
         } else if (td.kind === 'fishingHook') {
           // Brutal ground SLAM right behind Dale (crater shockwave, massive dust, low bounce!)
           this.spawnDust(f.x, this.stage.floorY, 20);
@@ -1542,17 +1851,25 @@ export class FightingEngine {
     }
 
     // Stage walls (left gravestones / right roadblock on Dunham Croft!)
-    if (f.x < this.stageLeft) {
-      f.x = this.stageLeft;
-      if (f.vx < 0) f.vx = 0;
-    }
-    if (f.x > this.stageRight) {
-      f.x = this.stageRight;
-      if (f.vx > 0) f.vx = 0;
+    // Allow Janice to roll cleanly off-screen during her Avalanche Disaster pinball passes!
+    const inAvalancheRoll = f.state === 'attack' && f.currentMove?.superKind === 'avalancheDisaster' && f.moveFrame >= 32 && f.moveFrame < 146;
+    if (!inAvalancheRoll) {
+      if (f.x < this.stageLeft) {
+        f.x = this.stageLeft;
+        if (f.vx < 0) f.vx = 0;
+      }
+      if (f.x > this.stageRight) {
+        f.x = this.stageRight;
+        if (f.vx > 0) f.vx = 0;
+      }
     }
   }
 
   resolvePushboxes() {
+    if (
+      (this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 32 && this.p1.moveFrame < 146) ||
+      (this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 32 && this.p2.moveFrame < 146)
+    ) return;
     // Keep both fighters cleanly inside the viewport on wide scrolling stages
     const maxSep = 980;
     const dx = this.p2.x - this.p1.x;
@@ -2949,6 +3266,18 @@ export class FightingEngine {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (p.kind === 'lego') {
+        // Tumbling colorful studded LEGO brick debris!
+        ctx.translate(p.x, p.y);
+        ctx.rotate(this.frameCount * 0.25 + p.r);
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+        ctx.strokeRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+        // Classic twin LEGO studs on top!
+        ctx.fillRect(-p.r * 0.65, -p.r * 0.72, p.r * 0.45, p.r * 0.28);
+        ctx.fillRect(p.r * 0.20, -p.r * 0.72, p.r * 0.45, p.r * 0.28);
       } else if (p.kind === 'star') {
         ctx.fillStyle = p.color;
         ctx.translate(p.x, p.y);
@@ -3157,9 +3486,14 @@ export class FightingEngine {
       ctx.filter = `brightness(${br.toFixed(2)}) saturate(1.35)`;
     }
 
+    // Star Trek transporter beam dissolve/rematerialize shimmer (Andrew's Beam Me Up throw!)
+    if (f.beamAlpha !== undefined && f.beamAlpha < 0.99) {
+      ctx.globalAlpha = Math.max(0.06, f.beamAlpha);
+      ctx.filter = `brightness(1.45) saturate(1.4) drop-shadow(0 0 12px #38bdf8)`;
+    }
     // Invulnerability blink on wakeup (skip blinking on uninterruptible cinematic supers!)
     if (f.invulnTimer > 0 && f.state !== 'attack' && this.frameCount % 4 < 2) {
-      ctx.globalAlpha = 0.65;
+      ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.65);
     }
 
     ctx.imageSmoothingEnabled = false;
@@ -3414,6 +3748,96 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.roundRect(-10, -26, 20, 9, 4);
       ctx.stroke();
+    } else if (pr.kind === 'paulEgg') {
+      ctx.rotate(pr.rot * (pr.eggKind === 'beerBarrel' ? 0.55 : 0.95));
+      const ek = pr.eggKind;
+      if (ek === 'villaShirt') {
+        // Claret & blue Aston Villa jersey!
+        ctx.fillStyle = '#7f1d1d'; ctx.strokeStyle = '#1e1b4b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-14,-18); ctx.lineTo(-28,-8); ctx.lineTo(-22,4); ctx.lineTo(-14,0); ctx.lineTo(-14,22); ctx.lineTo(14,22); ctx.lineTo(14,0); ctx.lineTo(22,4); ctx.lineTo(28,-8); ctx.lineTo(14,-18); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-26,-8,11,10); ctx.fillRect(15,-8,11,10);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(-6,-6,12,12); // Gold lion crest!
+      } else if (ek === 'golfClub') {
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-26,-20); ctx.lineTo(14,16); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(10, 10, 20, 11, 3); ctx.fill(); ctx.stroke();
+      } else if (ek === 'golfBall') {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#cbd5e1'; [[-5,-4],[4,-5],[0,3],[-4,6],[6,4]].forEach(([dx,dy])=>{ctx.beginPath();ctx.arc(dx,dy,2,0,Math.PI*2);ctx.fill();});
+      } else if (ek === 'racingBike') {
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+        [-16,16].forEach(wx=>{ctx.beginPath();ctx.arc(wx,10,12,0,Math.PI*2);ctx.stroke();});
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-16,10); ctx.lineTo(-2,-8); ctx.lineTo(16,10); ctx.lineTo(-2,10); ctx.closePath(); ctx.stroke();
+        ctx.strokeStyle = '#1e293b'; ctx.beginPath(); ctx.moveTo(12,-14); ctx.lineTo(16,10); ctx.stroke();
+      } else if (ek === 'stickerBook') {
+        // Open Merlin football sticker album!
+        ctx.fillStyle = '#1d4ed8'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+        ctx.fillRect(-24,-16,48,32); ctx.strokeRect(-24,-16,48,32);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-20,-12,18,24); ctx.fillRect(2,-12,18,24);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(-16,-8,10,7); ctx.fillStyle = '#facc15'; ctx.fillRect(6,-8,10,7);
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(-16,2,10,7); ctx.fillStyle = '#38bdf8'; ctx.fillRect(6,2,10,7);
+      } else if (ek === 'stickers') {
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.5;
+        ctx.fillRect(-18,-14,22,26); ctx.strokeRect(-18,-14,22,26);
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(-2,-8,22,26); ctx.strokeRect(-2,-8,22,26);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(-13,-8,12,10); ctx.fillStyle = '#2563eb'; ctx.fillRect(3,-2,12,10);
+      } else if (ek === 'dogFood') {
+        ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.roundRect(-14,-18,28,36,5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(-14,-6,28,16);
+        ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.ellipse(0,2,8,4,0,0,Math.PI*2); ctx.fill();
+      } else if (ek === 'beerBarrel') {
+        // HUGE chunky wooden oak beer barrel finale!
+        ctx.fillStyle = '#92400e'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(0,0,34,40,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#334155'; ctx.fillRect(-33,-20,66,7); ctx.fillRect(-33,13,66,7);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ALE', 0, 5);
+      } else if (ek === 'trophy') {
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#713f12'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0,-6,16,0,Math.PI); ctx.lineTo(-16,-16); ctx.lineTo(16,-16); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillRect(-4,10,8,10); ctx.fillRect(-12,18,24,6); ctx.strokeRect(-12,18,24,6);
+      } else if (ek === 'medals') {
+        ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-14,-20); ctx.lineTo(-8,2); ctx.moveTo(14,-20); ctx.lineTo(8,2); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(-8,8,11,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(8,12,11,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      } else if (ek === 'joggingShoes') {
+        ctx.fillStyle = '#0ea5e9'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-22,12); ctx.lineTo(-18,-6); ctx.lineTo(0,-4); ctx.lineTo(16,6); ctx.lineTo(24,10); ctx.lineTo(22,16); ctx.lineTo(-22,16); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-22,12,44,5);
+      } else if (ek === 'ryanAdamsLP') {
+        // Retro vinyl album sleeve + black LP peeking out!
+        ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(10,0,18,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(10,0,6,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 3;
+        ctx.fillRect(-22,-18,32,36); ctx.strokeRect(-22,-18,32,36);
+        ctx.fillStyle = '#991b1b'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('R.A.', -6, -4); ctx.fillText('LP', -6, 8);
+      } else if (ek === 'guitar') {
+        ctx.fillStyle = '#d97706'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(-10,6,14,12,0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#451a03'; ctx.beginPath(); ctx.arc(-10,6,4.5,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-2,0); ctx.lineTo(24,-18); ctx.stroke();
+      } else if (ek === 'pickleRacket') {
+        ctx.fillStyle = '#22c55e'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.roundRect(-14,-20,28,30,8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(-4,10,8,16);
+      } else if (ek === 'pickleBall') {
+        ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#854d0e'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0,0,15,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#854d0e'; [[-5,-5],[5,-5],[0,4],[-6,5],[6,5]].forEach(([dx,dy])=>{ctx.beginPath();ctx.arc(dx,dy,2.3,0,Math.PI*2);ctx.fill();});
+      } else if (ek === 'football') {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0,0,6,0,Math.PI*2); ctx.fill();
+      } else {
+        // Pair of bright orange-and-gold gig tickets!
+        ctx.fillStyle = '#fb923c'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.5;
+        ctx.fillRect(-22,-10,36,18); ctx.strokeRect(-22,-10,36,18);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(-16,-4,24,6);
+      }
     } else if (pr.kind === 'anchor') {
       ctx.rotate(pr.rot * 1.3);
       const s = 1.25;
@@ -3807,6 +4231,87 @@ export class FightingEngine {
       ctx.fillStyle = '#0f172a';
       ctx.fillText('HOOKED!', 0, 2);
       ctx.restore();
+    } else if (fx.kind === 'transporterBeam') {
+      ctx.translate(fx.x, fx.y);
+      // Shimmering cyan/violet Star Trek crystalline vertical transporter beam matching Andrew's throw.webp!
+      const p = Math.max(0, fx.life / fx.maxLife);
+      const beamH = fx.tall ? 650 : 340;
+      const bw = 64 + Math.sin(this.frameCount * 0.65) * 14;
+      const grad = ctx.createLinearGradient(0, 0, 0, -beamH);
+      grad.addColorStop(0, `rgba(168, 85, 247, ${0.72 * p})`);
+      grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.88 * p})`);
+      grad.addColorStop(1, `rgba(196, 181, 253, 0)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(-bw, -beamH, bw * 2, beamH);
+      // Bright inner white-cyan core column
+      ctx.fillStyle = `rgba(224, 242, 254, ${0.65 * p})`;
+      ctx.fillRect(-bw * 0.32, -beamH * 0.9, bw * 0.64, beamH * 0.9);
+      // Vertical crystalline sparkle shards
+      ctx.fillStyle = '#ffffff';
+      for (let s = 0; s < 14; s++) {
+        const sx = Math.sin(s * 2.3 + this.frameCount * 0.35) * bw * 0.85;
+        const sy = -((s * 39 + this.frameCount * 16) % beamH);
+        ctx.fillRect(sx - 2, sy - 8, 4, 16);
+      }
+    } else if (fx.kind === 'legoEnterprise') {
+      ctx.translate(fx.x, fx.y);
+      const ship = assets.getSfxImage('legoEnterprise');
+      if (ship) {
+        const p = fx.life / fx.maxLife;
+        const alpha = p > 0.86 ? (1 - p) / 0.14 : (p < 0.16 ? p / 0.16 : 1);
+        const bob = Math.sin(this.frameCount * 0.16) * 8;
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.translate(0, bob);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = `drop-shadow(0 12px 26px rgba(56, 189, 248, 0.55))`;
+        ctx.drawImage(ship, -260, -100, 520, 205);
+      }
+    } else if (fx.kind === 'orbitalPhaser') {
+      ctx.translate(fx.x, fx.y);
+      const p = Math.max(0, fx.life / fx.maxLife);
+      const dx = fx.ex - fx.x;
+      const dy = fx.ey - fx.y;
+      ctx.lineCap = 'round';
+      // Wide blazing outer orange-gold phaser sheath
+      ctx.strokeStyle = `rgba(251, 146, 60, ${0.72 * p})`;
+      ctx.lineWidth = 42 * p + 12;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(dx, dy);
+      ctx.stroke();
+      // Electric cyan mid halo
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.78 * p})`;
+      ctx.lineWidth = 22 * p + 6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(dx, dy);
+      ctx.stroke();
+      // Blinding white-hot core beam
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * p})`;
+      ctx.lineWidth = 10 * p + 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(dx, dy);
+      ctx.stroke();
+      // Scorching floor flare burst
+      const fg = ctx.createRadialGradient(dx, dy - 6, 6, dx, dy - 6, 78);
+      fg.addColorStop(0, `rgba(255, 255, 255, ${0.9 * p})`);
+      fg.addColorStop(0.45, `rgba(251, 191, 36, ${0.65 * p})`);
+      fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(dx, dy - 6, 78, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (fx.kind === 'poochonPopup') {
+      ctx.translate(fx.x, fx.y);
+      const dog = assets.getSfxImage('poochonDog');
+      if (dog) {
+        const p = fx.life / fx.maxLife;
+        const hop = Math.abs(Math.sin(this.frameCount * 0.34)) * 16;
+        ctx.globalAlpha = p < 0.18 ? p / 0.18 : 1;
+        ctx.scale(fx.facing, 1);
+        ctx.drawImage(dog, -68, -162 - hop, 136, 160);
+      }
     }
     ctx.restore();
   }

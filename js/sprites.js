@@ -11,6 +11,11 @@ const HW_SFX_IMAGES = [
   ['hwMonster', 'assets/sfx/hw_monster_firetruck.png'],
 ];
 
+const ANDREW_SFX_IMAGES = [
+  ['legoEnterprise', 'assets/sfx/ultimates/lego_enterprise.webp'],
+  ['poochonDog', 'assets/sfx/ultimates/poochon_dog.webp'],
+];
+
 class AssetManager {
   constructor() {
     this.fighters = {};       // id -> { manifest, images: { animKey: HTMLImageElement }, portrait, fullLoaded }
@@ -26,6 +31,7 @@ class AssetManager {
     this._fighterPromises = new Map();
     this._stagePromises = new Map();
     this._hwLoaded = false;
+    this._andrewLoaded = false;
   }
 
   loadImage(src) {
@@ -210,11 +216,30 @@ class AssetManager {
     });
   }
 
+  loadAndrewProps(onStep) {
+    if (this._andrewLoaded) return Promise.resolve();
+    return Promise.all(
+      ANDREW_SFX_IMAGES.map(([key, src]) => {
+        if (this.sfxImages[key]) {
+          onStep?.();
+          return Promise.resolve();
+        }
+        return this.loadImage(src).then((img) => {
+          this.sfxImages[key] = img;
+          onStep?.();
+        });
+      })
+    ).then(() => {
+      this._andrewLoaded = true;
+    });
+  }
+
   // Load ONLY what the upcoming match needs (huge speedup over loading entire roster + stages!)
   async loadMatch(p1Id, p2Id, stageId, onProgress) {
     await this.loadBoot();
     const fIds = [...new Set([p1Id, p2Id])];
     const needHW = fIds.includes('robin');
+    const needAndrew = fIds.includes('andrew');
     const st = STAGES.find((s) => s.id === stageId);
 
     let total = 0;
@@ -231,6 +256,7 @@ class AssetManager {
       }
     }
     if (needHW && !this._hwLoaded) total += HW_SFX_IMAGES.length;
+    if (needAndrew && !this._andrewLoaded) total += ANDREW_SFX_IMAGES.length;
 
     if (total === 0) {
       onProgress?.(1);
@@ -246,6 +272,7 @@ class AssetManager {
     const jobs = fIds.map((id) => this.loadFighter(id, step));
     jobs.push(this.loadStage(stageId, step));
     if (needHW) jobs.push(this.loadHotWheelsProps(step));
+    if (needAndrew) jobs.push(this.loadAndrewProps(step));
     await Promise.all(jobs);
     onProgress?.(1);
   }
@@ -261,6 +288,7 @@ class AssetManager {
       ...FIGHTERS.map((f) => this.loadFighter(f.id)),
       ...STAGES.map((st) => this.loadStage(st.id)),
       this.loadHotWheelsProps(),
+      this.loadAndrewProps(),
     ];
     await Promise.all(jobs);
     this.loaded = true;
