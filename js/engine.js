@@ -585,8 +585,11 @@ export class FightingEngine {
     this.updateProjectiles();
     this.updateHotWheels();
     for (let i = this.superEffects.length - 1; i >= 0; i--) {
-      this.superEffects[i].life--;
-      if (this.superEffects[i].life <= 0) this.superEffects.splice(i, 1);
+      const fx = this.superEffects[i];
+      fx.life--;
+      if (fx.vx) fx.x += fx.vx * GAME_CONFIG.fixedDt;
+      if (fx.vy) fx.y += fx.vy * GAME_CONFIG.fixedDt;
+      if (fx.life <= 0) this.superEffects.splice(i, 1);
     }
     this.checkMeleeHits(this.p1, this.p2);
     this.checkMeleeHits(this.p2, this.p1);
@@ -1023,30 +1026,62 @@ export class FightingEngine {
           if (f.afterImages[ai].life <= 0) f.afterImages.splice(ai, 1);
         }
       }
-      // Spawn glittering Taylor Swift concert confetti & subtle shimmer during Britt's The Eras Encore!
-      if (m.superKind === 'erasEncore' && f.moveFrame >= m.startup - 6 && f.moveFrame < m.startup + m.active + 14) {
-        const cols = ['#fde047', '#f472b6', '#c084fc', '#7dd3fc', '#ffffff'];
-        for (let k = 0; k < 2; k++) {
+      // Spawn glittering Taylor Swift concert confetti, musical notes, diamond stars & pastel after-images!
+      if (m.superKind === 'erasEncore' && f.moveFrame >= m.startup - 10 && f.moveFrame < m.startup + m.active + 18) {
+        const cols = ['#fde047', '#f472b6', '#c084fc', '#7dd3fc', '#ffffff', '#fb7185'];
+        // Shimmering pastel aura after-images during guitar/mic flourishes!
+        if (f.moveFrame >= 24 && f.moveFrame <= 96 && f.moveFrame % 4 === 0) {
+          if (!f.afterImages) f.afterImages = [];
+          f.afterImages.push({
+            x: f.x, y: f.y, facing: f.facing,
+            anim: f.anim, animFrame: f.animFrame,
+            life: 16, maxLife: 16,
+            color: f.moveFrame < 50 ? '#fde047' : f.moveFrame < 72 ? '#f472b6' : '#c084fc',
+          });
+        }
+        // Rich cascading stadium confetti & foil ribbons
+        for (let k = 0; k < 4; k++) {
           this.particles.push({
-            x: this.cameraX + (Math.random() - 0.5) * GAME_CONFIG.width * 1.05,
-            y: -10 + Math.random() * 60,
-            vx: (Math.random() - 0.5) * 140,
-            vy: 90 + Math.random() * 160,
-            r: 5 + Math.random() * 4,
-            life: 62 + Math.floor(Math.random() * 34),
-            maxLife: 96,
+            x: this.cameraX + (Math.random() - 0.5) * GAME_CONFIG.width * 1.12,
+            y: -14 + Math.random() * 60,
+            vx: (Math.random() - 0.5) * 185,
+            vy: 85 + Math.random() * 190,
+            r: 5 + Math.random() * 5,
+            life: 68 + Math.floor(Math.random() * 38),
+            maxLife: 106,
+            kind: k === 0 ? 'star' : (k === 1 ? 'ribbon' : 'dot'),
             color: cols[Math.floor(Math.random() * cols.length)],
           });
         }
-        // Trigger dramatic Taylor Swift-shaped pink/gold lightning bolts synced to the 3 concert waves!
-        const sched = m.hitSchedule || [32, 54, 76];
+        // Rising golden-pink stage pyrotechnic sparks & floating music notes around Britt!
+        if (f.moveFrame % 3 === 0) {
+          this.superEffects.push({
+            kind: 'musicNote',
+            x: f.x + (Math.random() - 0.5) * 260,
+            y: f.y - 60 - Math.random() * 150,
+            vx: (Math.random() - 0.5) * 110 + f.facing * 55,
+            vy: -90 - Math.random() * 90,
+            glyph: Math.random() < 0.5 ? '♪' : (Math.random() < 0.7 ? '♫' : '✦'),
+            color: cols[Math.floor(Math.random() * cols.length)],
+            size: 28 + Math.floor(Math.random() * 18),
+            life: 32,
+            maxLife: 32,
+          });
+        }
+        // Trigger dramatic multi-branch Era lightning strikes synced to hitSchedule [30, 50, 70]!
+        const sched = m.hitSchedule || [30, 50, 70];
         sched.forEach((hf, idx) => {
-          if (f.moveFrame === hf - 1) {
+          if (f.moveFrame === hf - 2) {
             const tx = opp ? opp.x : (f.x + f.facing * 260);
             this.spawnTaylorLightning(tx, this.stage.floorY, idx);
+            if (idx === 1) {
+              this.spawnTaylorLightning(tx - f.facing * 160, this.stage.floorY, 0);
+            }
             if (idx === 2) {
-              this.spawnTaylorLightning(f.x + f.facing * 120, this.stage.floorY, 1);
+              this.spawnTaylorLightning(f.x + f.facing * 110, this.stage.floorY, 1);
               this.spawnTaylorLightning(tx + f.facing * 140, this.stage.floorY, 0);
+              this.spawnTaylorLightning(tx - f.facing * 140, this.stage.floorY, 2);
+              this.triggerShake(14, 18);
             }
           }
         });
@@ -1553,30 +1588,42 @@ export class FightingEngine {
   }
 
   spawnTaylorLightning(tx, floorY, idx = 0) {
-    // Stylized jagged pink/gold/lavender Eras Tour lightning bolt striking from stadium rafters!
+    // Stylized multi-branch prismatic Eras Tour lightning strike from stadium rafters!
     const palette = idx === 0
       ? ['#fde047', '#fef08a', '#ffffff']
       : idx === 1
         ? ['#f472b6', '#fbcfe8', '#ffffff']
         : ['#c084fc', '#f472b6', '#fde047'];
     const pts = [];
-    let cx = tx + (Math.random() - 0.5) * 40;
-    const topY = -20;
-    const steps = 9;
+    const branches = [];
+    let cx = tx + (Math.random() - 0.5) * 34;
+    const topY = -30;
+    const steps = 10;
     for (let s = 0; s <= steps; s++) {
-      const y = topY + ((floorY - 30 - topY) * s) / steps;
-      const jitter = s === 0 || s === steps ? 0 : (s % 2 === 0 ? 1 : -1) * (28 + Math.random() * 26);
-      pts.push({ x: cx + jitter, y });
+      const y = topY + ((floorY - 26 - topY) * s) / steps;
+      const jitter = s === 0 || s === steps ? 0 : (s % 2 === 0 ? 1 : -1) * (24 + Math.random() * 28);
+      const pt = { x: cx + jitter, y };
+      pts.push(pt);
+      // Spawn dramatic forked side-bolts mid-air!
+      if (s === 3 || s === 6) {
+        const bDir = s === 3 ? -1 : 1;
+        branches.push([
+          pt,
+          { x: pt.x + bDir * (45 + Math.random() * 35), y: pt.y + 42 },
+          { x: pt.x + bDir * (90 + Math.random() * 45), y: pt.y + 92 },
+        ]);
+      }
     }
     this.superEffects.push({
       kind: 'taylorBolt',
       x: tx,
-      y: floorY - 120,
+      y: floorY - 125,
       pts,
+      branches,
       colors: palette,
       big: idx === 2,
-      life: idx === 2 ? 22 : 16,
-      maxLife: idx === 2 ? 22 : 16,
+      life: idx === 2 ? 30 : 24,
+      maxLife: idx === 2 ? 30 : 24,
     });
   }
 
@@ -2270,46 +2317,159 @@ export class FightingEngine {
         ctx.fillStyle = rg;
         ctx.fillRect(ovX, -100, ovW, H + 200);
       } else if (sm?.superKind === 'erasEncore') {
-        // Taylor Swift Eras Tour stadium concert lighting!
-        ctx.fillStyle = 'rgba(16, 8, 30, 0.58)';
+        // === THE ERAS ENCORE: Full Stadium Concert Spectacle! ===
+        // Deep violet-midnight concert wash
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, 'rgba(30, 8, 56, 0.72)');
+        bgGrad.addColorStop(0.65, 'rgba(46, 12, 62, 0.56)');
+        bgGrad.addColorStop(1, 'rgba(131, 24, 67, 0.42)');
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
-        // Rotating pastel-gold concert spotlight cones fanning from the stadium rafters!
-        const beamCols = ['rgba(244,114,182,0.34)', 'rgba(253,224,71,0.32)', 'rgba(192,132,252,0.32)', 'rgba(125,211,252,0.28)'];
-        for (let b = 0; b < 4; b++) {
-          const anchorX = clampedCamX - W * 0.45 + b * (W * 0.30);
-          const sweep = Math.sin(sf * 0.14 + b * 1.4) * 210;
-          const targetX = activeSuperF.x + activeSuperF.facing * 90 + sweep;
-          ctx.fillStyle = beamCols[b];
+
+        // Twinkling stadium LED wristband / phone-light crowd sea across the mid-background!
+        const crowdCols = ['#fde047', '#f472b6', '#c084fc', '#7dd3fc', '#ffffff'];
+        for (let c = 0; c < 48; c++) {
+          const cx = ovX + ((c * 137 + Math.sin(c * 4.3) * 40) % ovW);
+          const cy = 220 + ((c * 71) % 340);
+          const tw = 0.28 + 0.72 * Math.max(0, Math.sin(sf * 0.22 + c * 1.9));
+          ctx.fillStyle = crowdCols[c % crowdCols.length];
+          ctx.globalAlpha = tw * 0.75;
           ctx.beginPath();
-          ctx.moveTo(anchorX - 18, -40);
-          ctx.lineTo(anchorX + 18, -40);
-          ctx.lineTo(targetX + 125, H + 40);
-          ctx.lineTo(targetX - 125, H + 40);
+          ctx.arc(cx, cy, 2.2 + (c % 3) * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Soft feathered volumetric stadium spotlight cones (additive blend for lush glow!)
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const beamRGB = [
+          [244, 114, 182], // Lover pink
+          [253, 224, 71],  // Fearless gold
+          [192, 132, 252], // Speak Now lavender
+          [125, 211, 252], // Midnights sky
+        ];
+        for (let b = 0; b < 4; b++) {
+          const anchorX = clampedCamX - W * 0.42 + b * (W * 0.28);
+          const sweep = Math.sin(sf * 0.12 + b * 1.55) * 230;
+          const targetX = activeSuperF.x + activeSuperF.facing * 75 + sweep;
+          const [rr, gg, bb] = beamRGB[b];
+          const coneGrad = ctx.createLinearGradient(anchorX, -20, targetX, H + 40);
+          coneGrad.addColorStop(0, `rgba(255,255,255,0.42)`);
+          coneGrad.addColorStop(0.25, `rgba(${rr},${gg},${bb},0.28)`);
+          coneGrad.addColorStop(0.85, `rgba(${rr},${gg},${bb},0.10)`);
+          coneGrad.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
+          ctx.fillStyle = coneGrad;
+          ctx.beginPath();
+          ctx.moveTo(anchorX - 10, -40);
+          ctx.lineTo(anchorX + 10, -40);
+          ctx.lineTo(targetX + 165, H + 40);
+          ctx.lineTo(targetX - 165, H + 40);
+          ctx.closePath();
+          ctx.fill();
+          // Bright truss light emitter halo at top
+          const rigGlow = ctx.createRadialGradient(anchorX, 24, 2, anchorX, 24, 48);
+          rigGlow.addColorStop(0, 'rgba(255,255,255,0.85)');
+          rigGlow.addColorStop(0.4, `rgba(${rr},${gg},${bb},0.45)`);
+          rigGlow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rigGlow;
+          ctx.beginPath();
+          ctx.arc(anchorX, 24, 48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Spinning Mirrorball Starburst flare high above the stage!
+        const mbX = activeSuperF.x + activeSuperF.facing * 120;
+        const mbY = 128;
+        ctx.save();
+        ctx.translate(mbX, mbY);
+        const mbPulse = 0.85 + 0.15 * Math.sin(sf * 0.25);
+        const mbGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 145 * mbPulse);
+        mbGrad.addColorStop(0, 'rgba(255,255,255,0.82)');
+        mbGrad.addColorStop(0.22, 'rgba(253,224,71,0.45)');
+        mbGrad.addColorStop(0.55, 'rgba(244,114,182,0.18)');
+        mbGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mbGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 145 * mbPulse, 0, Math.PI * 2);
+        ctx.fill();
+        // Rotating tapered diamond mirrorball star rays!
+        ctx.rotate(sf * 0.04);
+        for (let r = 0; r < 6; r++) {
+          ctx.rotate(Math.PI / 6);
+          const rLen = (r % 2 === 0 ? 132 : 92) * mbPulse;
+          ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(253,224,71,0.32)';
+          ctx.beginPath();
+          ctx.moveTo(0, -rLen);
+          ctx.lineTo(5, 0);
+          ctx.lineTo(0, rLen);
+          ctx.lineTo(-5, 0);
           ctx.closePath();
           ctx.fill();
         }
-        // 3 Escalating Era Shockwave Rings synced to hitSchedule [32, 54, 76]!
-        const sched = sm.hitSchedule || [32, 54, 76];
+        ctx.restore();
+
+        // Warm radiant spotlight pool straight behind Britt herself (full circle — zero seam!)
+        const heroGlow = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 165, 18, activeSuperF.x, activeSuperF.y - 165, 310);
+        heroGlow.addColorStop(0, 'rgba(254, 240, 138, 0.30)');
+        heroGlow.addColorStop(0.5, 'rgba(244, 114, 182, 0.16)');
+        heroGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = heroGlow;
+        ctx.beginPath();
+        ctx.arc(activeSuperF.x, activeSuperF.y - 165, 310, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Illuminated Eras Tour LED diamond catwalk stage floor!
+        const flY = this.stage.floorY - 6;
+        const floorGrad = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
+        floorGrad.addColorStop(0, 'rgba(125,211,252,0)');
+        floorGrad.addColorStop(0.25, 'rgba(244,114,182,0.52)');
+        floorGrad.addColorStop(0.5, 'rgba(253,224,71,0.65)');
+        floorGrad.addColorStop(0.75, 'rgba(192,132,252,0.52)');
+        floorGrad.addColorStop(1, 'rgba(125,211,252,0)');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(ovX, flY - 14, ovW, 38);
+        // Bright shimmering top edge rail of the LED stage
+        ctx.fillStyle = 'rgba(255,255,255,0.62)';
+        ctx.fillRect(ovX, flY - 2, ovW, 3);
+
+        // 3 Escalating Triple-Layered Glowing Era Shockwave Rings synced to hitSchedule [30, 50, 70]!
+        const sched = sm.hitSchedule || [30, 50, 70];
         sched.forEach((hf, idx) => {
-          if (sf >= hf - 3 && sf <= hf + 24) {
-            const p = (sf - (hf - 3)) / 27;
+          if (sf >= hf - 4 && sf <= hf + 28) {
+            const p = (sf - (hf - 4)) / 32;
             const alpha = Math.max(0, 1 - p);
-            const wx = activeSuperF.x + (idx === 1 ? activeSuperF.facing * (120 + p * 440) : idx === 2 ? activeSuperF.facing * (180 + p * 340) : 0);
+            const wx = activeSuperF.x + (idx === 1 ? activeSuperF.facing * (120 + p * 360) : idx === 2 ? activeSuperF.facing * (180 + p * 320) : activeSuperF.facing * 40);
             const wy = activeSuperF.y - 165;
-            const rad = idx === 0 ? 70 + p * 230 : idx === 1 ? 85 + p * 310 : 120 + p * 540;
-            const ringCol = idx === 0 ? `rgba(253,224,71,${alpha})` : idx === 1 ? `rgba(244,114,182,${alpha})` : `rgba(255,255,255,${alpha})`;
-            ctx.strokeStyle = ringCol;
-            ctx.lineWidth = idx === 2 ? 18 * alpha : 12 * alpha;
+            const rad = idx === 0 ? 75 + p * 280 : idx === 1 ? 95 + p * 370 : 120 + p * 560;
+            const outer = idx === 0 ? [253, 224, 71] : idx === 1 ? [244, 114, 182] : [192, 132, 252];
+            // Soft outer halo
+            ctx.strokeStyle = `rgba(${outer[0]},${outer[1]},${outer[2]},${alpha * 0.55})`;
+            ctx.lineWidth = (idx === 2 ? 42 : 28) * alpha;
             ctx.beginPath();
-            ctx.ellipse(wx, wy, rad, rad * 0.72, 0, 0, Math.PI * 2);
+            ctx.ellipse(wx, wy, rad, rad * 0.68, 0, 0, Math.PI * 2);
             ctx.stroke();
-            if (idx === 2 && p < 0.35) {
-              // Stadium camera-flash finale pop!
-              ctx.fillStyle = `rgba(255,250,240,${(0.35 - p) * 1.4})`;
+            // Bright mid core
+            ctx.strokeStyle = `rgba(${outer[0]},${outer[1]},${outer[2]},${alpha * 0.92})`;
+            ctx.lineWidth = (idx === 2 ? 16 : 11) * alpha;
+            ctx.beginPath();
+            ctx.ellipse(wx, wy, rad, rad * 0.68, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            // Crisp white shimmer ring
+            ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+            ctx.lineWidth = (idx === 2 ? 6 : 4) * alpha;
+            ctx.beginPath();
+            ctx.ellipse(wx, wy, rad * 0.96, rad * 0.64, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            // Finale ENCORE! stadium strobe flash!
+            if (idx === 2 && p < 0.34) {
+              const fa = (0.34 - p) * 1.45;
+              ctx.fillStyle = `rgba(255, 240, 248, ${fa * 0.72})`;
               ctx.fillRect(ovX, -100, ovW, H + 200);
             }
           }
         });
+        ctx.restore();
       } else if (sm?.superKind === 'hotWheelsStampede' || this.hwVehicles.length > 0) {
         // Dramatic dusk tint + glowing iconic ORANGE HOT WHEELS STUNT-TRACK lane across the floor!
         ctx.fillStyle = 'rgba(24, 10, 6, 0.42)';
@@ -2445,6 +2605,24 @@ export class FightingEngine {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (p.kind === 'star') {
+        ctx.fillStyle = p.color;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(this.frameCount * 0.1 + p.r);
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = (Math.PI * k) / 4;
+          const rad = k % 2 === 0 ? p.r * 1.45 : p.r * 0.42;
+          if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (p.kind === 'ribbon') {
+        ctx.fillStyle = p.color;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.sin(this.frameCount * 0.15 + p.x * 0.05) * 1.4);
+        ctx.fillRect(-p.r * 1.4, -2.5, p.r * 2.8, 5);
       } else if (p.streak) {
         ctx.strokeStyle = p.color;
         ctx.lineWidth = Math.max(2, p.r * alpha);
@@ -2943,45 +3121,73 @@ export class FightingEngine {
     const p = Math.max(0, fx.life / fx.maxLife);
     ctx.save();
     if (fx.kind === 'taylorBolt' && fx.pts && fx.pts.length > 1) {
-      // Glowing outer pink/lavender/gold lightning aura!
+      // Prismatic Eras Tour multi-branch lightning strike!
+      ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
+      const drawPath = (arr) => {
+        ctx.beginPath();
+        arr.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.stroke();
+      };
+      // Soft wide glowing outer aura (rich color, avoids whiteout when multiple bolts overlap)
       ctx.strokeStyle = fx.colors[0];
-      ctx.globalAlpha = p * 0.65;
-      ctx.lineWidth = fx.big ? 38 * p : 24 * p;
-      ctx.beginPath();
-      fx.pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-      ctx.stroke();
-
+      ctx.globalAlpha = p * 0.48;
+      ctx.lineWidth = fx.big ? 38 * p : 26 * p;
+      drawPath(fx.pts);
+      // Forked side branches (glow + core)
+      if (fx.branches) {
+        fx.branches.forEach((br) => {
+          ctx.strokeStyle = fx.colors[0];
+          ctx.globalAlpha = p * 0.42;
+          ctx.lineWidth = 11 * p;
+          drawPath(br);
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = p * 0.72;
+          ctx.lineWidth = 2.5 * p;
+          drawPath(br);
+        });
+      }
       // Vibrant mid core
       ctx.strokeStyle = fx.colors[1];
-      ctx.globalAlpha = p * 0.92;
+      ctx.globalAlpha = p * 0.85;
       ctx.lineWidth = fx.big ? 16 * p : 10 * p;
-      ctx.stroke();
-
-      // Blinding white inner bolt
+      drawPath(fx.pts);
+      // Crisp white inner bolt
       ctx.strokeStyle = '#ffffff';
-      ctx.globalAlpha = p;
+      ctx.globalAlpha = p * 0.92;
       ctx.lineWidth = fx.big ? 6 * p : 4 * p;
-      ctx.stroke();
+      drawPath(fx.pts);
 
-      // Tiny stylized Taylor Swift concert star-burst & heart sparkle flare at impact point!
+      // Blazing diamond concert starburst halo at impact point!
       const bx = fx.x;
       const by = fx.y;
+      const burstG = ctx.createRadialGradient(bx, by, 4, bx, by, (fx.big ? 140 : 105) * (1.2 - p * 0.25));
+      burstG.addColorStop(0, 'rgba(255,255,255,0.68)');
+      burstG.addColorStop(0.38, fx.colors[0]);
+      burstG.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = p * 0.56;
+      ctx.fillStyle = burstG;
+      ctx.beginPath();
+      ctx.arc(bx, by, (fx.big ? 140 : 105) * (1.2 - p * 0.25), 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.globalAlpha = p;
       ctx.fillStyle = fx.colors[0];
       for (let s = 0; s < 4; s++) {
-        const ang = (s * Math.PI) / 4 + (1 - p) * 0.5;
+        const ang = (s * Math.PI) / 4 + (1 - p) * 0.45;
         ctx.save();
         ctx.translate(bx, by);
         ctx.rotate(ang);
-        ctx.fillRect(-4, -95 * (1.2 - p * 0.4), 8, 190 * (1.2 - p * 0.4));
+        const len = (fx.big ? 240 : 185) * (1.15 - p * 0.28);
+        ctx.fillRect(-4, -len * 0.5, 8, len);
         ctx.restore();
       }
-      // Glowing concert heart pop at the bolt strike!
+      // Glowing neon Taylor Swift heart pop at bolt impact!
+      ctx.globalCompositeOperation = 'source-over';
       ctx.save();
       ctx.translate(bx, by - 40);
-      const hs = (fx.big ? 1.55 : 1.0) * (1.25 - p * 0.35);
+      const hs = (fx.big ? 1.85 : 1.25) * (1.25 - p * 0.3);
       ctx.scale(hs, hs);
       ctx.fillStyle = '#f472b6';
       ctx.beginPath();
@@ -2990,9 +3196,21 @@ export class FightingEngine {
       ctx.bezierCurveTo(24, -24, 24, -4, 0, 14);
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.restore();
+    } else if (fx.kind === 'musicNote') {
+      ctx.globalAlpha = Math.min(1, p * 1.4);
+      ctx.translate(fx.x, fx.y);
+      ctx.rotate(Math.sin((1 - p) * 8) * 0.22);
+      ctx.font = `900 ${fx.size || 32}px "Russo One", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(30, 8, 56, 0.85)';
+      ctx.strokeText(fx.glyph || '♪', 0, 0);
+      ctx.fillStyle = fx.color || '#fde047';
+      ctx.fillText(fx.glyph || '♪', 0, 0);
     } else if (fx.kind === 'laserSwoosh') {
       // Blazing Street Fighter crimson lightsaber diagonal slash swoosh!
       ctx.translate(fx.x, fx.y);

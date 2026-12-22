@@ -503,21 +503,21 @@ export const FIGHTERS = [
         startup: 24,
         active: 72,
         recovery: 28,
-        hitSchedule: [32, 54, 76],
+        hitSchedule: [30, 50, 70],
         hitboxes: [
-          { x: -260, y: -390, w: 600, h: 390 }, // Phase 1: High-note golden-pink concert shockwave
-          { x: -80,  y: -420, w: 740, h: 420 }, // Phase 2: Lightning palm / lavender spin ribbon blast
-          { x: -180, y: -460, w: 940, h: 460 }, // Phase 3: Starlight guitar smash & star-jump finale!
+          { x: -260, y: -390, w: 660, h: 390 }, // Phase 1: High-note golden-pink concert shockwave
+          { x: -80,  y: -520, w: 820, h: 520 }, // Phase 2: Lightning palm / lavender spin ribbon blast
+          { x: -180, y: -620, w: 980, h: 620 }, // Phase 3: Starlight guitar smash & sky-high lightning finale!
         ],
         damage: 92,          // 3 scaled waves ≈ 249 raw max!
         chip: 11,            // 33 total chip on block
-        hitstun: 34,
+        hitstun: 36,
         blockstun: 16,
         hitstop: 7,
         pushback: 24,
-        knockback: 130,
-        launchY: -500,       // Floats opponent cleanly across 22F gaps between concert waves
-        finalKnockback: 560,
+        knockback: 75,
+        launchY: -540,       // Floats opponent cleanly across 20F gaps between concert waves
+        finalKnockback: 580,
         finalLaunchY: -560,
         knockdown: true,
         meterGain: 0,
