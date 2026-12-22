@@ -268,6 +268,41 @@ class SoundEngine {
         });
         this.playTone(220, 520, 0.14, 'sawtooth', 0.22);
         break;
+      case 'forceDrone': {
+        // Deep menacing Star Wars-style low Force hold drone + phase-2 telekinetic pull swell (no saber!)
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        const fBus = ctx.createGain();
+        fBus.gain.setValueAtTime(0.001, now);
+        fBus.gain.linearRampToValueAtTime(0.85, now + 0.08);
+        fBus.gain.setValueAtTime(0.92, now + 0.42);
+        fBus.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(160, now);
+        lp.frequency.exponentialRampToValueAtTime(340, now + 0.34); // Eerie pull sweep as Mat flips target
+        lp.frequency.exponentialRampToValueAtTime(95, now + 1.0);
+        lp.Q.value = 3.2;
+        fBus.connect(lp);
+        lp.connect(this.sampleBus || this.master);
+        // Dual detuned sub-bass hum + warm resonant drone
+        [[56, 46, 'sine', 0.58], [58.5, 48, 'sine', 0.42], [112, 92, 'sawtooth', 0.28], [168, 138, 'triangle', 0.14]].forEach(([f0, f1, type, vol]) => {
+          const osc = ctx.createOscillator();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f0, now);
+          osc.frequency.exponentialRampToValueAtTime(f1, now + 0.98);
+          const og = ctx.createGain();
+          og.gain.value = vol;
+          osc.connect(og);
+          og.connect(fBus);
+          osc.start(now);
+          osc.stop(now + 1.08);
+        });
+        // Deep low-pass air pressure whoosh on the Force toss release
+        this.playNoise(0.36, 260, 0.34, 1.1, 0.26, 'lowpass', 72);
+        break;
+      }
       case 'roundBell':
         // Classic boxing/arcade brass gong bell
         this.playTone(660, 650, 0.6, 'triangle', 0.35);

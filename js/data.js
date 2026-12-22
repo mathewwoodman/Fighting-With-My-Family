@@ -528,6 +528,7 @@ export const FIGHTERS = [
         trailColor: '#f472b6',
         canCancelInto: [],
         uninterruptible: true,
+        otg: true,
         invulnFrames: 124,
       },
       crouchPunch: {
@@ -664,8 +665,8 @@ export const FIGHTERS = [
           recovery: 18,
           speed: 1080,
           vx: 1080,
-          vy: -320,
-          gravity: 1450,
+          vy: -135,
+          gravity: 1680,
           radius: 26,
           damage: 90,
           chip: 14,
@@ -675,9 +676,10 @@ export const FIGHTERS = [
           knockback: 380,
           guardDmg: 16,
           offsetX: 92,
-          offsetY: -120,
+          offsetY: -94,
           life: 140,
           maxHits: 1,
+          otg: true,
         },
         canCancelInto: ['super'],
       },
@@ -719,6 +721,7 @@ export const FIGHTERS = [
             guardDmg: 18,
             sound: 'hwTwinMillPass',
             hitSound: 'hwCrashLight',
+            otg: true,
           },
           {
             frame: 48,
@@ -748,6 +751,7 @@ export const FIGHTERS = [
             guardDmg: 20,
             sound: 'hwBoneShakerPass',
             hitSound: 'hwCrashLight',
+            otg: true,
           },
           {
             frame: 70,
@@ -775,6 +779,7 @@ export const FIGHTERS = [
             guardDmg: 36,
             sound: 'hwMonsterHorn',
             hitSound: 'hwCrashHeavy',
+            otg: true,
           },
         ],
         meterGain: 0,
@@ -782,6 +787,7 @@ export const FIGHTERS = [
         trailColor: '#fb923c',
         canCancelInto: [],
         uninterruptible: true,
+        otg: true,
         invulnFrames: 124,
       },
       throw: {
@@ -947,8 +953,8 @@ export const FIGHTERS = [
           recovery: 22,
           speed: 790,
           vx: 790,
-          vy: -480,       // High arching cast through the air!
-          gravity: 1120,  // Graceful parabolic fishing line arc
+          vy: -310,       // High arching cast that drops crisply into grounded & downed foes!
+          gravity: 1680,  // Taut parabolic fishing line arc
           radius: 32,
           damage: 115,
           chip: 14,
@@ -959,8 +965,9 @@ export const FIGHTERS = [
           guardDmg: 18,
           offsetX: 108,
           offsetY: -225,
-          life: 86,
+          life: 96,
           maxHits: 1,
+          otg: true,
         },
         canCancelInto: ['super'],
       },
@@ -985,15 +992,15 @@ export const FIGHTERS = [
         pushback: 34,
         knockback: 65,
         finalKnockback: 680,
-        launchY: -410,
+        launchY: -575,
         finalLaunchY: -560,
         guardDmg: 18,
-        hitSchedule: [32, 46, 66, 80],
+        hitSchedule: [32, 46, 75, 88],
         hitboxes: [
           { x: 10, y: -320, w: 340, h: 300 }, // Right haymaker plasma arc
           { x: 10, y: -380, w: 360, h: 360 }, // Rising uppercut flurry
-          { x: -160, y: -340, w: 560, h: 340 }, // Meteor double-fist ground slam!
-          { x: -200, y: -420, w: 740, h: 420 }, // Stadium-shaking roar shockwave!
+          { x: -180, y: -360, w: 600, h: 360 }, // Meteor double-fist ground slam!
+          { x: -220, y: -420, w: 760, h: 420 }, // Stadium-shaking roar shockwave!
         ],
         meterGain: 0,
         sound: 'daleSuper',
@@ -1001,6 +1008,7 @@ export const FIGHTERS = [
         trailColor: '#60a5fa',
         canCancelInto: [],
         uninterruptible: true,
+        otg: true,
         invulnFrames: 126,
       },
       throw: {

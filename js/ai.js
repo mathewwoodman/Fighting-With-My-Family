@@ -15,6 +15,8 @@ export class FighterAI {
     this.projCooldown = 0;
     this.footsieDir = 1; // alternates micro-walks during neutral dance
     this.comboStep = 0;
+    this.chargeTimer = 0;
+    this.chargeAction = null;
   }
 
   getParams() {
@@ -84,6 +86,8 @@ export class FighterAI {
     this.projCooldown = 0;
     this.footsieDir = 1;
     this.comboStep = 0;
+    this.chargeTimer = 0;
+    this.chargeAction = null;
   }
 
   // Returns the fighter's primary ranged projectile action ('s1' | 's2')
@@ -106,12 +110,13 @@ export class FighterAI {
     return me.facing === 1 ? (right - opp.x) : (opp.x - left);
   }
 
-  // Returns synthetic { dirs, action, dash } compatible with combat engine
+  // Returns synthetic { dirs, action, dash, holdHeavy } compatible with combat engine
   think(me, opp, projectiles, dummyMode = null) {
     const out = {
       dirs: { up: false, down: false, forward: false, back: false },
       action: null,
       dash: 0,
+      holdHeavy: false,
     };
 
     // Training Mode dummy behaviors
@@ -149,6 +154,48 @@ export class FighterAI {
     if (this.attackCooldown > 0) this.attackCooldown--;
     if (this.projCooldown > 0) this.projCooldown--;
     if (this.decisionTimer > 0) this.decisionTimer--;
+
+    // 0) Active Charged Heavy Attack maintenance!
+    // Hold hp/hk cleanly until chargeTimer completes, or release early on incoming danger/spacing shift!
+    if (this.chargeTimer > 0) {
+      const chargingHeavy =
+        me.state === 'attack' &&
+        (me.currentMoveKey === 'heavyPunch' || me.currentMoveKey === 'heavyKick') &&
+        me.grounded;
+      const incomingDangerProj = projectiles.some(
+        (pr) => pr.owner !== me.slot && Math.abs(pr.x - me.x) < 250 && ((pr.x - me.x) * pr.vx < 0)
+      );
+      const shouldAbortRelease =
+        (!opp.grounded && dist > 185) ||
+        incomingDangerProj ||
+        (dist < 90 && opp.isAttacking && opp.currentMove?.type === 'throw');
+
+      if (chargingHeavy && !shouldAbortRelease) {
+        out.holdHeavy = true;
+        this.chargeTimer--;
+        if (this.chargeTimer <= 0) {
+          this.chargeAction = null;
+        }
+        return out;
+      } else {
+        // Release now (or interrupted before startup)!
+        this.chargeTimer = 0;
+        this.chargeAction = null;
+      }
+    }
+
+    // Helper: punish guard break immediately with a devastating Charged Heavy!
+    if (opp.state === 'guardBreak' && me.grounded && dist < 245 && this.attackCooldown === 0) {
+      const move = dist < 175 ? 'hp' : 'hk';
+      out.action = move;
+      if (Math.random() < 0.78) {
+        out.holdHeavy = true;
+        this.chargeTimer = 34 + Math.floor(Math.random() * 20);
+        this.chargeAction = move;
+      }
+      this.attackCooldown = 48;
+      return out;
+    }
 
     // 1) Incoming projectile reaction (jump-in punish, clash, slide under, or block!)
     const dangerProj = projectiles.find(
@@ -249,7 +296,14 @@ export class FighterAI {
           else if (id === 'robin' && dist > 155) out.action = 's1'; // Slide punish!
           else if (id === 'mat' && dist > 155) out.action = 's1';   // Saber punish!
           else if (id === 'britt' && dist < 210) out.action = 's2'; // Flash punish!
-          else out.action = dist < 190 ? 'hp' : 'hk';
+          else {
+            out.action = dist < 190 ? 'hp' : 'hk';
+            if (Math.random() < 0.34) {
+              out.holdHeavy = true;
+              this.chargeTimer = 22 + Math.floor(Math.random() * 18);
+              this.chargeAction = out.action;
+            }
+          }
           this.attackCooldown = 22;
           return out;
         } else if (dist < 380 && id === 'robin' && Math.random() < 0.72) {
@@ -281,8 +335,35 @@ export class FighterAI {
       return out;
     }
 
-    // 7) Okizeme / knockdown awareness: create spacing or bait wakeup instead of mashing into invuln!
+    // 7) Okizeme / knockdown awareness: OTG low punish, charged meaty pressure, or safe spacing!
     if (opp.state === 'knockdown' || opp.state === 'thrown') {
+      if (opp.state === 'knockdown' && !opp.otgHitUsed && me.grounded && this.attackCooldown === 0) {
+        if (dist < 175 && Math.random() < p.aggro * 0.35) {
+          // Low sweep OTG pickup!
+          out.dirs.down = true;
+          out.action = 'hk';
+          this.attackCooldown = 28;
+          return out;
+        } else if (id === 'robin' && dist < 320 && Math.random() < 0.35) {
+          out.action = Math.random() < 0.5 ? 's1' : 's2'; // Slide tackle / low bouncing football OTG!
+          this.attackCooldown = 36;
+          return out;
+        } else if (id === 'dale' && dist > 230 && dist < 500 && Math.random() < 0.30) {
+          out.action = 's2'; // Fishing rod cast OTG!
+          this.attackCooldown = 42;
+          return out;
+        }
+      }
+      if (opp.state === 'knockdown' && dist >= 135 && dist <= 235 && opp.knockdownTimer > 16 && opp.knockdownTimer < 34 && me.grounded && this.attackCooldown === 0 && Math.random() < 0.28) {
+        // Meaty charged heavy attack timed to blow up wakeup!
+        const move = dist < 185 ? 'hp' : 'hk';
+        out.action = move;
+        out.holdHeavy = true;
+        this.chargeTimer = Math.min(34, opp.knockdownTimer + 4);
+        this.chargeAction = move;
+        this.attackCooldown = 42;
+        return out;
+      }
       if (dist < 140) {
         // Classic SF shimmy/backstep slightly after side-switch throw or knockdown!
         out.dirs.back = !iAmCornered;
@@ -410,7 +491,14 @@ export class FighterAI {
           if (id === 'robin' && dist > 220 && r < 0.55) out.action = 's1';
           else if (id === 'dale' && dist < 175 && r < 0.45) out.action = 's1';
           else if (r < 0.40) out.action = 'hk';
-          else if (r < 0.72) out.action = 'hp';
+          else if (r < 0.72) {
+            out.action = 'hp';
+            if (dist < 225 && Math.random() < 0.24) {
+              out.holdHeavy = true;
+              this.chargeTimer = 20 + Math.floor(Math.random() * 20);
+              this.chargeAction = 'hp';
+            }
+          }
           else {
             out.dirs.down = true;
             out.action = 'hk'; // Low sweep check!
@@ -488,8 +576,22 @@ export class FighterAI {
           if (me.meter >= 100 && r < 0.16 && dist < (id === 'dale' ? 460 : 260)) out.action = 'super';
           else if (id === 'robin' && dist > 215 && r < 0.62) out.action = 's1';
           else if (id === 'dale' && dist < 175 && r < 0.45) out.action = 's1';
-          else if (r < 0.36) out.action = 'hk';
-          else if (r < 0.56) out.action = 'hp';
+          else if (r < 0.36) {
+            out.action = 'hk';
+            if (dist < 230 && Math.random() < 0.22) {
+              out.holdHeavy = true;
+              this.chargeTimer = 24 + Math.floor(Math.random() * 20);
+              this.chargeAction = 'hk';
+            }
+          }
+          else if (r < 0.56) {
+            out.action = 'hp';
+            if (dist < 210 && Math.random() < 0.26) {
+              out.holdHeavy = true;
+              this.chargeTimer = 24 + Math.floor(Math.random() * 24);
+              this.chargeAction = 'hp';
+            }
+          }
           else if (r < 0.78) out.action = id === 'britt' && dist < 210 ? 's2' : id === 'dale' ? 'hp' : 's1';
           else {
             out.dirs.down = true;
@@ -517,6 +619,12 @@ export class FighterAI {
             out.action = 'hk';
           } else if (r < 0.88) {
             out.action = 'hp';
+            if (dist < 185 && Math.random() < 0.22) {
+              // Guard-crush threat charged heavy!
+              out.holdHeavy = true;
+              this.chargeTimer = 22 + Math.floor(Math.random() * 22);
+              this.chargeAction = 'hp';
+            }
           } else {
             out.action = id === 'britt' ? 's2' : 's1';
           }

@@ -59,6 +59,7 @@ class Fighter {
     this.holdHeavy = false;
     this.spiralTimer = 0;
     this.spiralAngle = 0;
+    this.otgHitUsed = false;
   }
 
   get isAttacking() {
@@ -104,10 +105,16 @@ class Fighter {
     return { x: this.x - w / 2, y: this.y - h, w, h };
   }
 
-  getHurtbox() {
-    if (this.state === 'knockdown' || this.state === 'thrown' || this.invulnTimer > 0) return null;
+  getHurtbox(allowOTG = false, ignoreOtgCap = false) {
+    if (this.state === 'thrown' || this.invulnTimer > 0) return null;
     if (this.state === 'attack' && this.currentMove?.uninterruptible) return null;
     const hw = this.def.hurtboxW || 104;
+    if (this.state === 'knockdown') {
+      if (allowOTG && (ignoreOtgCap || !this.otgHitUsed) && this.hp > 0) {
+        return { x: this.x - hw * 0.65, y: this.y - 82, w: hw * 1.3, h: 82 };
+      }
+      return null;
+    }
     const standH = this.def.hurtboxH || 318;
     const crouchH = this.def.hurtboxCrouchH || 210;
     if (this.crouching) {
@@ -373,6 +380,7 @@ export class FightingEngine {
       f.afterImages = [];
       f.superHitsDone = null;
       f.spawnedVehicles = null;
+      f.otgHitUsed = false;
     }
 
     this.projectiles = [];
@@ -855,7 +863,7 @@ export class FightingEngine {
       defender.x = defender.throwData.startX;
       defender.y = defender.throwData.startY;
       throwLabel = 'FORCE HOLD!';
-      sound.play('saber');
+      sound.play('forceDrone');
       this.spawnSpark(defender.x, this.stage.floorY - 130, 'block');
     } else if (attacker.def.id === 'britt') {
       // Britt Jumping Spinning Bear Hug: pull tight -> leap up spinning -> huge high-arching throw behind!
@@ -1148,6 +1156,75 @@ export class FightingEngine {
         });
       }
       if (m.superKind === 'millwallSuper') {
+        // Real vertical physics arc synced pixel-for-pixel to super_3.png!
+        // Frames 59..67: explosive launch straight into the sky
+        // Frames 67..75: somersault apex -> blazing diagonal meteor dive
+        // Frame 75: heavy crater slam touchdown!
+        if (f.moveFrame === 59) {
+          this.spawnDust(f.x, this.stage.floorY, 12);
+          this.spawnSpark(f.x, this.stage.floorY - 30, 'block');
+          this.particles.push({
+            kind: 'ring', x: f.x, y: this.stage.floorY - 12, r: 90,
+            vx: 0, vy: 0, life: 16, maxLife: 16, color: '#38bdf8',
+          });
+          sound.play('jump');
+        }
+        if (f.moveFrame >= 59 && f.moveFrame <= 67) {
+          const t = (f.moveFrame - 58) / 9;
+          f.y = this.stage.floorY - Math.sin(t * Math.PI * 0.5) * 265;
+          f.vy = 0;
+          f.grounded = false;
+          f.vx = f.facing * 240;
+          if (f.moveFrame % 2 === 0) {
+            this.particles.push({
+              x: f.x + (Math.random() - 0.5) * 70,
+              y: f.y - 20,
+              vx: (Math.random() - 0.5) * 110,
+              vy: 190 + Math.random() * 140,
+              r: 6 + Math.random() * 5,
+              life: 16, maxLife: 16,
+              color: Math.random() < 0.5 ? '#ffffff' : '#38bdf8',
+            });
+          }
+        } else if (f.moveFrame > 67 && f.moveFrame < 75) {
+          const t = (f.moveFrame - 67) / 8;
+          f.y = this.stage.floorY - 265 * (1 - t * t);
+          f.vy = 0;
+          f.grounded = false;
+          f.vx = f.facing * 320;
+          // Blazing meteor dive streaks!
+          this.particles.push({
+            x: f.x - f.facing * 24 + (Math.random() - 0.5) * 55,
+            y: f.y - 90 + (Math.random() - 0.5) * 55,
+            vx: -f.facing * 180,
+            vy: -240 - Math.random() * 120,
+            r: 7 + Math.random() * 5,
+            life: 14, maxLife: 14, streak: true,
+            color: Math.random() < 0.45 ? '#ffffff' : '#60a5fa',
+          });
+        } else if (f.moveFrame === 75) {
+          // Heavy crater touchdown slam!
+          f.y = this.stage.floorY;
+          f.vy = 0;
+          f.vx = 0;
+          f.grounded = true;
+          this.spawnDust(f.x, this.stage.floorY, 26);
+          this.spawnSpark(f.x + f.facing * 35, this.stage.floorY - 24, 'heavy');
+          this.particles.push({
+            kind: 'ring', x: f.x + f.facing * 18, y: this.stage.floorY - 12, r: 155,
+            vx: 0, vy: 0, life: 20, maxLife: 20, color: '#38bdf8',
+          });
+          this.particles.push({
+            kind: 'ring', x: f.x + f.facing * 18, y: this.stage.floorY - 12, r: 110,
+            vx: 0, vy: 0, life: 16, maxLife: 16, color: '#ffffff',
+          });
+          this.triggerShake(18, 20);
+          sound.play('knockdownSlam');
+        } else if (f.moveFrame > 75) {
+          f.y = this.stage.floorY;
+          f.grounded = true;
+          f.vx = 0;
+        }
         // Electric-blue ghost after-images during Dale's flurry & meteor slam (sheets 2 & 3)!
         if (f.moveFrame >= 26 && f.moveFrame <= 94 && f.moveFrame % 3 === 0) {
           if (!f.afterImages) f.afterImages = [];
@@ -1158,7 +1235,7 @@ export class FightingEngine {
             color: f.moveFrame < 58 ? '#38bdf8' : '#2563eb',
           });
         }
-        const sched = m.hitSchedule || [32, 46, 66, 80];
+        const sched = m.hitSchedule || [32, 46, 75, 88];
         const words = ['MILL!', 'WALL!', 'SLAM!', 'MILLWALL!!!'];
         sched.forEach((hf, idx) => {
           if (f.moveFrame === hf - 2) {
@@ -1176,11 +1253,7 @@ export class FightingEngine {
               big: true,
               radial: idx === 2,
             });
-            this.triggerShake(idx === 2 ? 16 : 10 + idx * 2, idx === 2 ? 16 : 12);
-            if (idx === 2) {
-              this.spawnDust(f.x, this.stage.floorY, 18);
-              this.spawnSpark(f.x + f.facing * 40, this.stage.floorY - 24, 'heavy');
-            }
+            this.triggerShake(idx === 2 ? 18 : 10 + idx * 2, idx === 2 ? 18 : 12);
           }
         });
         if (f.moveFrame >= 24 && f.moveFrame <= 92 && f.moveFrame % 2 === 0) {
@@ -1371,6 +1444,7 @@ export class FightingEngine {
         f.state = 'wakeup';
         f.stunTimer = 24;
         f.invulnTimer = 30;
+        f.otgHitUsed = false;
         f.setAnim('wakeup', true);
       }
       return;
@@ -1380,9 +1454,16 @@ export class FightingEngine {
       f.stunTimer--;
       if (f.stunTimer <= 0) {
         f.state = 'idle';
+        f.otgHitUsed = false;
         f.setAnim('idle');
       }
     }
+  }
+
+  canHitOTG(move, pr = null) {
+    if (move?.otg || move?.height === 'low') return true;
+    if (pr && (pr.kind === 'football' || pr.kind === 'fishingHook')) return true;
+    return false;
   }
 
   updateFighterPhysics(f) {
@@ -1390,12 +1471,19 @@ export class FightingEngine {
     const opp = f === this.p1 ? this.p2 : this.p1;
     if (opp && opp.state === 'thrown' && opp.throwData?.kind === 'bearHug' && opp.throwData.attacker === f) return;
     const dt = GAME_CONFIG.fixedDt;
+    const inDaleSkyDive =
+      f.state === 'attack' &&
+      f.currentMove?.superKind === 'millwallSuper' &&
+      f.moveFrame >= 59 &&
+      f.moveFrame < 75;
     f.x += f.vx * dt;
-    f.y += f.vy * dt;
+    if (!inDaleSkyDive) {
+      f.y += f.vy * dt;
 
-    // Gravity
-    if (!f.grounded || f.vy < 0) {
-      f.vy += GAME_CONFIG.gravity * dt;
+      // Gravity
+      if (!f.grounded || f.vy < 0) {
+        f.vy += GAME_CONFIG.gravity * dt;
+      }
     }
     // Spiraling American-football launch spin & wind-vortex trails!
     if (f.spiralTimer > 0 && !f.grounded) {
@@ -1412,8 +1500,8 @@ export class FightingEngine {
       f.spiralAngle = 0;
     }
 
-    // Stage floor landing
-    if (f.y >= this.stage.floorY) {
+    // Stage floor landing (skip while Dale is in his millwallSuper sky-launch/meteor-dive arc!)
+    if (!inDaleSkyDive && f.y >= this.stage.floorY) {
       const wasAir = !f.grounded;
       f.y = this.stage.floorY;
       f.vy = 0;
@@ -1584,14 +1672,20 @@ export class FightingEngine {
       // Check hit against defender with strict hitsLeft cap!
       const attacker = pr.owner === 1 ? this.p1 : this.p2;
       const defender = pr.owner === 1 ? this.p2 : this.p1;
-      const hurt = defender.getHurtbox();
+      const allowOTG = this.canHitOTG(pr.def, pr);
+      const hurt = defender.getHurtbox(allowOTG);
       if (hurt && pr.hitsLeft > 0 && pr.hitCooldown <= 0 && pr.life > 0) {
         const prBox = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 };
         if (rectsOverlap(prBox, hurt)) {
           const prevState = defender.state;
+          const wasOTG = prevState === 'knockdown';
           const wasBlocking = defender.isBlocking && defender.grounded && prevState !== 'attack' && prevState !== 'hit' && prevState !== 'guardBreak' && prevState !== 'knockdown';
           if (pr.kind === 'fishingHook' && !wasBlocking && defender.invulnTimer <= 0 && defender.state !== 'thrown') {
             // HOOKED! Lock defender, show stylized HOOKED! badge + reticle, switch Dale to slam part 2!
+            if (wasOTG) {
+              defender.otgHitUsed = true;
+              this.spawnCallout(defender.x, defender.y - 105, 'OTG!', '#38bdf8', 1.0);
+            }
             const oldFacing = attacker.facing;
             const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
             attacker.state = 'attack';
@@ -1768,7 +1862,7 @@ export class FightingEngine {
       // Collision vs opposing fighter (unavoidable monster truck fills full vertical space!)
       const attacker = v.owner === 1 ? this.p1 : this.p2;
       const defender = v.owner === 1 ? this.p2 : this.p1;
-      const hurt = defender.getHurtbox();
+      const hurt = defender.getHurtbox(this.canHitOTG(v.def));
       if (!v.hasHit && hurt) {
         const hitW = v.def.hitW || v.def.w * 0.85;
         const hitH = v.def.hitH || v.def.h * 0.45;
@@ -1803,7 +1897,8 @@ export class FightingEngine {
   checkMeleeHits(attacker, defender) {
     const m = attacker.currentMove;
     if (attacker.state === 'attack' && m && m.type === 'multiSuper' && Array.isArray(m.hitSchedule)) {
-      const hurt = defender.getHurtbox();
+      const continueSuper = !!(attacker.superHitsDone && attacker.superHitsDone.size > 0);
+      const hurt = defender.getHurtbox(this.canHitOTG(m), continueSuper);
       if (!hurt) return;
       if (!attacker.superHitsDone) attacker.superHitsDone = new Set();
       for (let i = 0; i < m.hitSchedule.length; i++) {
@@ -1844,7 +1939,7 @@ export class FightingEngine {
     }
     if (attacker.hasHitCurrentMove) return;
     const hit = attacker.getHitbox();
-    const hurt = defender.getHurtbox();
+    const hurt = defender.getHurtbox(this.canHitOTG(attacker.currentMove));
     if (!hit || !hurt) return;
     if (rectsOverlap(hit, hurt)) {
       attacker.hasHitCurrentMove = true;
@@ -1910,7 +2005,12 @@ export class FightingEngine {
       return;
     }
 
-    // Counter hit bonus if defender was mid-startup!
+    // OTG (Off-The-Ground) pickup & Counter hit bonus!
+    const isOTG = defender.state === 'knockdown';
+    if (isOTG) {
+      defender.otgHitUsed = true;
+      this.spawnCallout(impactX, impactY - 88, 'OTG!', '#38bdf8', 0.98);
+    }
     const isCounter = defender.state === 'attack';
     let dmg = (move.damage || 50) * (1 + charge * 0.75);
     if (isCounter) {
@@ -1957,7 +2057,7 @@ export class FightingEngine {
         kind: 'ring', x: impactX, y: impactY, r: 100,
         vx: 0, vy: 0, life: 16, maxLife: 16, color: '#f97316',
       });
-    } else if (move.launchY || !defender.grounded || move.knockdown) {
+    } else if (isOTG || move.launchY || !defender.grounded || move.knockdown) {
       defender.vy = move.launchY || -360;
       defender.grounded = false;
       defender.setAnim('hitAir', true);
