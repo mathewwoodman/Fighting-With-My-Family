@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223e';
+import { GAME_CONFIG } from './data.js?v=20261223f';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -422,7 +422,7 @@ export class FighterAI {
       return out;
     }
 
-    // 7) Okizeme / knockdown awareness: OTG low punish, traps (2S Oil / Luggage), charged meaty pressure!
+    // 7) Okizeme / knockdown awareness: OTG low punish, traps (2S LEGO Spill / Luggage), charged meaty pressure!
     if (opp.state === 'knockdown' || opp.state === 'thrown') {
       if (opp.state === 'knockdown' && !opp.otgHitUsed && me.grounded && this.attackCooldown === 0) {
         if (id === 'dale' && dist < 152 && Math.random() < 0.22) {
@@ -433,7 +433,7 @@ export class FighterAI {
           return out;
         } else if (id === 'andrew' && dist > 180 && dist < 380 && Math.random() < 0.20) {
           out.dirs.down = true;
-          out.action = 's1'; // 2S Oil Can Trap!
+          out.action = 's1'; // 2S LEGO Spill trap!
           this.attackCooldown = 56;
           return out;
         } else if (id === 'paul' && dist < 240 && Math.random() < 0.28) {

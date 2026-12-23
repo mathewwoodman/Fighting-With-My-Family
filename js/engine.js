@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223e';
-import { assets } from './sprites.js?v=20261223e';
-import { sound } from './audio.js?v=20261223e';
-import { FighterAI } from './ai.js?v=20261223e';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223f';
+import { assets } from './sprites.js?v=20261223f';
+import { sound } from './audio.js?v=20261223f';
+import { FighterAI } from './ai.js?v=20261223f';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1233,7 +1233,7 @@ export class FightingEngine {
         this.spawnProjectile(f, { ...m.projectile, offsetY: (m.projectile.offsetY || -180) - 24 });
         if (m.sound) sound.play(m.sound);
       }
-      // Spawn floor traps / hazards (Andrew Oil Can, Paul Luggage Drop)
+      // Spawn floor traps / hazards (Andrew LEGO Spill, Paul Luggage Drop)
       if (m.spawnHazard && !f.spawnedHazard && f.moveFrame >= (m.startup || 10)) {
         f.spawnedHazard = true;
         this.spawnHazard(f, m.spawnHazard, f.x + f.facing * (m.spawnHazard === 'luggage' ? 120 : 195), m.hazardDuration || 240, m.isEX);
@@ -2810,17 +2810,52 @@ export class FightingEngine {
 
   spawnHazard(owner, kind, x, duration = 240, isEX = false) {
     const cx = Math.max(this.stageLeft + 48, Math.min(this.stageRight - 48, x));
+    const w = kind === 'luggage' ? 86 : (isEX ? 210 : 158);
+    let bricks = null;
+    if (kind === 'lego') {
+      const palette = ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#f8fafc', '#f97316'];
+      const count = isEX ? 18 : 13;
+      bricks = [];
+      for (let k = 0; k < count; k++) {
+        const t = count > 1 ? (k / (count - 1)) - 0.5 : 0;
+        const studs = k % 3 === 0 ? 2 : 4;
+        bricks.push({
+          dx: t * (w - 22) + (Math.random() - 0.5) * 18,
+          dy: (Math.random() - 0.5) * 12,
+          bw: studs === 2 ? 14 : 22,
+          bh: 9 + Math.floor(Math.random() * 3),
+          studs: studs === 2 ? 2 : 3,
+          rot: (Math.random() - 0.5) * 0.65,
+          color: palette[(k + Math.floor(Math.random() * palette.length)) % palette.length],
+        });
+      }
+      // Scatter pop particles as bricks hit the floor
+      for (let p = 0; p < 10; p++) {
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * w * 0.7,
+          y: this.stage.floorY - 6,
+          vx: (Math.random() - 0.5) * 280,
+          vy: -120 - Math.random() * 200,
+          r: 5 + Math.random() * 3,
+          life: 18,
+          maxLife: 18,
+          color: palette[p % palette.length],
+          kind: 'lego',
+        });
+      }
+    }
     this.hazards.push({
       owner: owner.slot,
-      kind, // 'oil' | 'wine' | 'luggage'
+      kind, // 'lego' | 'oil' | 'wine' | 'luggage'
       x: cx,
       y: this.stage.floorY,
-      w: kind === 'luggage' ? 86 : (isEX ? 210 : 158),
+      w,
       life: duration,
       maxLife: duration,
       cooldown: 0,
       isEX: !!isEX,
       bounceT: 0,
+      bricks,
     });
     this.spawnDust(cx, this.stage.floorY, 8);
   }
@@ -2836,7 +2871,33 @@ export class FightingEngine {
       if (opp && opp.grounded && opp.invulnTimer <= 0 && opp.state !== 'knockdown' && opp.state !== 'thrown' && h.cooldown === 0) {
         if (Math.abs(opp.x - h.x) < h.w * 0.52) {
           h.cooldown = 36;
-          if (h.kind === 'oil' || h.kind === 'wine') {
+          if (h.kind === 'lego') {
+            // Dreaded stepping on a LEGO brick — straight upward agony hop!
+            const dmg = h.isEX ? 42 : 28;
+            this.applyDamage(atk, opp, dmg, 6, false, 'OW! LEGO!');
+            opp.state = 'hit';
+            opp.stunTimer = 30;
+            opp.vx = (opp.x >= h.x ? 1 : -1) * 125;
+            opp.vy = -560;
+            opp.grounded = false;
+            opp.setAnim('hitAir', true);
+            const palette = ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#f97316'];
+            for (let p = 0; p < 12; p++) {
+              this.particles.push({
+                x: opp.x + (Math.random() - 0.5) * 34,
+                y: this.stage.floorY - 6,
+                vx: (Math.random() - 0.5) * 340,
+                vy: -200 - Math.random() * 260,
+                r: 5 + Math.random() * 4,
+                life: 24,
+                maxLife: 24,
+                color: palette[p % palette.length],
+                kind: 'lego',
+              });
+            }
+            this.triggerShake(5, 6);
+            sound.play('punchLight');
+          } else if (h.kind === 'oil' || h.kind === 'wine') {
             // Slippery floor hazard trips rusher cleanly!
             const dmg = h.isEX ? 36 : 24;
             this.applyDamage(atk, opp, dmg, 4, false, 'SLIP!');
@@ -4045,12 +4106,64 @@ export class FightingEngine {
       }
     }
 
-    // Floor hazards (Andrew oil slick, Janice wine spill, Paul luggage trap)
+    // Floor hazards (Andrew LEGO Spill, Janice wine spill, Paul luggage trap)
     for (const h of this.hazards) {
       const a = Math.min(1, h.life / 30);
       ctx.save();
       ctx.globalAlpha = a;
-      if (h.kind === 'oil' || h.kind === 'wine') {
+      if (h.kind === 'lego') {
+        // Subtle shadow zone showing exact danger footprint
+        ctx.fillStyle = h.isEX ? 'rgba(250, 204, 21, 0.22)' : 'rgba(15, 23, 42, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 5, h.w * 0.54, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (h.isEX) {
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        const bricks = h.bricks || [];
+        for (const br of bricks) {
+          ctx.save();
+          ctx.translate(h.x + br.dx, h.y + br.dy - 2);
+          ctx.rotate(br.rot);
+          // Brick body with bold comic ink outline
+          ctx.fillStyle = br.color;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.fillRect(-br.bw / 2, -br.bh, br.bw, br.bh);
+          ctx.strokeRect(-br.bw / 2, -br.bh, br.bw, br.bh);
+          // Glossy top bevel highlight
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.fillRect(-br.bw / 2 + 1, -br.bh + 1, br.bw - 2, 2.5);
+          // Iconic raised LEGO studs!
+          const studW = 4.5;
+          const studH = 3.2;
+          const step = br.bw / (br.studs + 0.6);
+          const startX = -((br.studs - 1) * step) / 2;
+          for (let s = 0; s < br.studs; s++) {
+            const sx = startX + s * step - studW / 2;
+            ctx.fillStyle = br.color;
+            ctx.fillRect(sx, -br.bh - studH, studW, studH);
+            ctx.strokeRect(sx, -br.bh - studH, studW, studH);
+          }
+          ctx.restore();
+        }
+        // Subtle danger twinkle gliding over bricks so players spot them instantly!
+        const glintX = h.x + Math.sin(h.bounceT * 0.09) * (h.w * 0.34);
+        const glint = Math.max(0, Math.sin(h.bounceT * 0.22));
+        if (glint > 0.55) {
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          const gs = 5 + glint * 3;
+          ctx.beginPath();
+          ctx.moveTo(glintX - gs, h.y - 12);
+          ctx.lineTo(glintX + gs, h.y - 12);
+          ctx.moveTo(glintX, h.y - 12 - gs);
+          ctx.lineTo(glintX, h.y - 12 + gs);
+          ctx.stroke();
+        }
+      } else if (h.kind === 'oil' || h.kind === 'wine') {
         const isWine = h.kind === 'wine';
         ctx.fillStyle = isWine ? 'rgba(159, 18, 57, 0.78)' : 'rgba(15, 23, 42, 0.86)';
         ctx.beginPath();
