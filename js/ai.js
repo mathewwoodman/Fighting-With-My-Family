@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223d';
+import { GAME_CONFIG } from './data.js?v=20261223e';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -111,14 +111,33 @@ export class FighterAI {
     return me.facing === 1 ? (right - opp.x) : (opp.x - left);
   }
 
-  // Returns synthetic { dirs, action, dash, holdHeavy } compatible with combat engine
+  // Returns synthetic { dirs, action, dash, holdHeavy, ex, upTap } compatible with combat engine
   think(me, opp, projectiles, dummyMode = null) {
+    const out = this._think(me, opp, projectiles, dummyMode);
+    if (!dummyMode && (out.action === 's1' || out.action === 's2')) {
+      if (!out.dirs.up && !out.dirs.down) {
+        const wantKey = out.action === 's1' ? 'special1' : 'special2';
+        if (wantKey === me.def.sideSpecial) {
+          out.dirs.forward = true;
+          out.dirs.back = false;
+        } else {
+          out.dirs.forward = false;
+          out.dirs.back = false;
+        }
+      }
+      out.action = 's1';
+    }
+    return out;
+  }
+
+  _think(me, opp, projectiles, dummyMode = null) {
     const out = {
       dirs: { up: false, down: false, forward: false, back: false },
       action: null,
       dash: 0,
       holdHeavy: false,
       ex: false,
+      upTap: false,
     };
 
     // Training Mode dummy behaviors
@@ -225,6 +244,13 @@ export class FighterAI {
         this.attackCooldown = 0;
         return out;
       }
+      if (id === 'mat' && pDist < 190 && me.grounded && this.attackCooldown === 0 && Math.random() < 0.24) {
+        // Reflect enemy projectiles right back with 2S Force Reflect!
+        out.dirs.down = true;
+        out.action = 's1';
+        this.attackCooldown = 36;
+        return out;
+      }
       if (id === 'mat' && me.meter >= 100 && pDist < 240 && Math.random() < 0.14) {
         out.action = 'super';
         return out;
@@ -251,7 +277,7 @@ export class FighterAI {
           return out;
         }
         if (me.currentMoveKey === 'lightKick') {
-          out.action = Math.random() < 0.48 ? 'hk' : (dist < 175 ? 's1' : 'hp');
+          out.action = Math.random() < 0.48 ? 'hk' : (dist < 175 ? (id === 'britt' ? 's2' : 's1') : 'hp');
           return out;
         }
         if (me.currentMoveKey === 'crouchPunch') {
@@ -358,52 +384,82 @@ export class FighterAI {
       }
     }
 
-    // 5) Anti-air reaction against jumping opponent!
-    if (!opp.grounded && opp.state !== 'thrown' && dist < 235 && me.grounded && this.attackCooldown === 0 && Math.random() < p.antiAirChance * 0.45) {
-      if (id === 'mat' && dist > 110) out.action = 's1';
-      else if (id === 'dale') out.action = Math.random() < 0.60 ? 's1' : 'hp';
-      else if (id === 'andrew') out.action = Math.random() < 0.65 ? 's1' : 'hp'; // Tall anti-air Toolbox Slam!
-      else if (id === 'paul' && dist < 200) out.action = Math.random() < 0.50 ? 's1' : 'hp';
-      else if (id === 'britt' && dist < 190) out.action = Math.random() < 0.55 ? 's2' : 'hp';
-      else out.action = 'hp';
-      this.attackCooldown = 24;
+    // 5) Anti-air reaction against jumping opponent (8S rising specials across the cast!)
+    if (!opp.grounded && opp.state !== 'thrown' && dist < 235 && me.grounded && this.attackCooldown === 0 && Math.random() < p.antiAirChance * 0.58) {
+      if (Math.random() < 0.68) {
+        out.dirs.up = true;
+        out.action = 's1'; // 8S Rising Saber / Chip Shot / Wrench Upper / Ribbon Spin / Bicycle Kick / Cork / Pint Upper!
+      } else {
+        out.action = 'hp';
+      }
+      this.attackCooldown = 26;
       return out;
     }
 
-    // 6) Mid-air attack while jumping (well-timed overhead from peak to landing!)
+    // 5b) Britt 2S Shutter Counter against close incoming attacks!
+    if (id === 'britt' && opp.isAttacking && dist < 195 && me.grounded && this.attackCooldown === 0 && Math.random() < p.reactChance * 0.22) {
+      out.dirs.down = true;
+      out.action = 's1';
+      this.attackCooldown = 36;
+      return out;
+    }
+
+    // 6) Exclusive Air Mobility (Robin Double Jump / Janice Air Dash) & Mid-air attack!
+    if (!me.grounded && me.state !== 'hit' && me.state !== 'thrown' && me.state !== 'knockdown') {
+      if (id === 'robin' && me.airJumpsLeft > 0 && me.vy > 40 && Math.random() < 0.16) {
+        out.upTap = true;
+        out.dirs.forward = dist > 160;
+        return out;
+      }
+      if (id === 'janice' && me.airDashLeft > 0 && dist > 190 && me.vy > -180 && Math.random() < 0.14) {
+        out.dash = 1;
+        return out;
+      }
+    }
     if (!me.grounded && dist < 305 && me.vy > -520 && this.attackCooldown === 0 && Math.random() < 0.80) {
       out.action = Math.random() < 0.55 ? 'hk' : 'hp';
       this.attackCooldown = 18;
       return out;
     }
 
-    // 7) Okizeme / knockdown awareness: OTG low punish, charged meaty pressure, or safe spacing!
+    // 7) Okizeme / knockdown awareness: OTG low punish, traps (2S Oil / Luggage), charged meaty pressure!
     if (opp.state === 'knockdown' || opp.state === 'thrown') {
       if (opp.state === 'knockdown' && !opp.otgHitUsed && me.grounded && this.attackCooldown === 0) {
-        if (dist < 175 && Math.random() < p.aggro * 0.35) {
+        if (id === 'dale' && dist < 152 && Math.random() < 0.22) {
+          // Threaten unblockable 2S Landing Net Command Grab on wakeup!
+          out.dirs.down = true;
+          out.action = 's1';
+          this.attackCooldown = 46;
+          return out;
+        } else if (id === 'andrew' && dist > 180 && dist < 380 && Math.random() < 0.20) {
+          out.dirs.down = true;
+          out.action = 's1'; // 2S Oil Can Trap!
+          this.attackCooldown = 56;
+          return out;
+        } else if (id === 'paul' && dist < 240 && Math.random() < 0.28) {
+          out.dirs.down = true;
+          out.action = 's1'; // 2S Luggage Drop trap!
+          this.attackCooldown = 42;
+          return out;
+        } else if (dist < 175 && Math.random() < p.aggro * 0.35) {
           // Low sweep OTG pickup!
           out.dirs.down = true;
           out.action = 'hk';
           this.attackCooldown = 28;
           return out;
         } else if (id === 'robin' && dist < 320 && Math.random() < 0.35) {
-          out.action = Math.random() < 0.5 ? 's1' : 's2'; // Slide tackle / low bouncing football OTG!
+          out.dirs.forward = Math.random() < 0.55;
+          out.action = 's1'; // 6S Slide tackle / 5S football OTG!
           this.attackCooldown = 36;
           return out;
-        } else if (id === 'paul' && dist < 225 && Math.random() < 0.42) {
-          out.action = 's1'; // Signature Nine-Iron Crater OTG!
-          this.attackCooldown = 34;
-          return out;
-        } else if (id === 'andrew' && dist < 205 && Math.random() < 0.36) {
-          out.action = 's1'; // Toolbox Slam OTG!
-          this.attackCooldown = 36;
-          return out;
-        } else if (id === 'janice' && dist < 330 && Math.random() < 0.42) {
-          out.action = 's2'; // Ski Slalom OTG!
+        } else if (id === 'janice' && dist < 330 && Math.random() < 0.36) {
+          if (dist < 165) { out.dirs.down = true; out.action = 's1'; } // 2S Mop Spin Sweep!
+          else { out.dirs.forward = true; out.action = 's1'; } // 6S Ski Slalom!
           this.attackCooldown = 34;
           return out;
         } else if (id === 'dale' && dist > 230 && dist < 500 && Math.random() < 0.34) {
-          out.action = 's2'; // Fishing rod cast OTG!
+          out.dirs.forward = true;
+          out.action = 's1'; // 6S Fishing rod cast OTG!
           this.attackCooldown = 40;
           return out;
         }
@@ -434,7 +490,7 @@ export class FighterAI {
 
     // 8) Tactical Intent Selector (Pro spacing & archetype-specific gameplan!)
     const myZoneBias = id === 'andrew'
-      ? Math.min(0.86, p.zoneBias + 0.18)
+      ? Math.min(0.80, p.zoneBias + 0.12)
       : id === 'paul'
         ? Math.min(0.75, p.zoneBias + 0.08)
         : id === 'janice'
@@ -512,8 +568,8 @@ export class FighterAI {
         if (dist >= 345 && !myProjActive && this.projCooldown === 0 && this.attackCooldown === 0) {
           out.dirs.back = false;
           out.action = projAction;
-          this.projCooldown = id === 'andrew' ? 46 + Math.floor(Math.random() * 20) : 56 + Math.floor(Math.random() * 24);
-          this.attackCooldown = id === 'andrew' ? 34 : 40;
+          this.projCooldown = id === 'andrew' ? 54 + Math.floor(Math.random() * 22) : 56 + Math.floor(Math.random() * 24);
+          this.attackCooldown = id === 'andrew' ? 38 : 40;
           this.intent = 'footsie';
           this.decisionTimer = 26;
         }
@@ -540,8 +596,8 @@ export class FighterAI {
           } else {
             out.action = id === 'dale' ? 'hp' : projAction;
           }
-          this.projCooldown = id === 'andrew' ? 50 + Math.floor(Math.random() * 24) : id === 'dale' ? 72 + Math.floor(Math.random() * 32) : 54 + Math.floor(Math.random() * 28);
-          this.attackCooldown = id === 'andrew' ? 36 : 38;
+          this.projCooldown = id === 'andrew' ? 58 + Math.floor(Math.random() * 24) : id === 'dale' ? 72 + Math.floor(Math.random() * 32) : 54 + Math.floor(Math.random() * 28);
+          this.attackCooldown = id === 'andrew' ? 40 : 38;
         } else {
           // Hold neutral distance patiently while projectile travels!
           out.dirs.back = dist < 380 && !iAmCornered;
@@ -560,7 +616,8 @@ export class FighterAI {
           if (id === 'robin' && dist > 220 && r < 0.50) out.action = 's1';
           else if (id === 'janice' && dist > 235 && r < 0.46) out.action = 's2'; // Overhead ski rush!
           else if (id === 'janice' && dist < 215 && r < 0.34) out.action = 's1'; // Low suction vacuum!
-          else if (id === 'dale' && dist < 220 && r < 0.42) out.action = 's1';
+          else if (id === 'britt' && dist < 220 && r < 0.44) out.action = 's2'; // Close Camera Flash!
+          else if (id === 'dale' && dist < 220 && r < 0.36) out.action = 's1';
           else if (id === 'paul' && dist < 220 && r < 0.44) out.action = 's1'; // Overhead Nine-Iron check!
           else if (id === 'andrew' && dist < 205 && r < 0.34) out.action = 's1'; // Guard-crush Toolbox check!
           else if (r < 0.40) out.action = 'hk';
@@ -653,7 +710,8 @@ export class FighterAI {
           else if (id === 'robin' && dist > 215 && r < 0.56) out.action = 's1';
           else if (id === 'janice' && dist > 230 && r < 0.52) out.action = 's2';
           else if (id === 'janice' && dist <= 220 && r < 0.34) out.action = 's1';
-          else if (id === 'dale' && dist < 220 && r < 0.40) out.action = 's1';
+          else if (id === 'britt' && dist < 215 && r < 0.42) out.action = 's2';
+          else if (id === 'dale' && dist < 220 && r < 0.34) out.action = 's1';
           else if (id === 'paul' && dist < 225 && r < 0.44) out.action = 's1';
           else if (id === 'andrew' && dist < 205 && r < 0.34) out.action = 's1';
           else if (r < 0.36) {

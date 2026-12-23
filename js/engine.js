@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData } from './data.js?v=20261223d';
-import { assets } from './sprites.js?v=20261223d';
-import { sound } from './audio.js?v=20261223d';
-import { FighterAI } from './ai.js?v=20261223d';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223e';
+import { assets } from './sprites.js?v=20261223e';
+import { sound } from './audio.js?v=20261223e';
+import { FighterAI } from './ai.js?v=20261223e';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -148,8 +148,9 @@ class Fighter {
     return { x, y: this.y + hb.y, w: hb.w, h: hb.h };
   }
 
-  startMove(moveKey, isEX = false) {
-    const canEX = isEX && (moveKey === 'special1' || moveKey === 'special2') && this.meter >= GAME_CONFIG.exCost;
+  startMove(moveKey, isEX = false, chargeDir = 'fwd') {
+    const isSpecialKey = ['special1', 'special2', 'specialUp', 'specialDown'].includes(moveKey);
+    const canEX = isEX && isSpecialKey && this.meter >= GAME_CONFIG.exCost;
     const move = canEX ? getExMoveData(this.def, moveKey) : getMoveData(this.def, moveKey);
     if (!move) return false;
     if (moveKey === 'super' && this.meter < GAME_CONFIG.maxSuper) return false;
@@ -169,10 +170,13 @@ class Fighter {
     this.moveFrame = 0;
     this.hasHitCurrentMove = false;
     this.armorHitsUsed = 0;
+    this.counterTriggered = false;
     this.spawnedProjectile = false;
     this.spawnedProjectile2 = false;
+    this.spawnedHazard = false;
     this.chargeFrames = 0;
     this.chargeLevel = 0;
+    this.chargeDir = chargeDir || 'fwd';
     this.isCharging = false;
     this.superHitsDone = new Set();
     this.spawnedVehicles = new Set();
@@ -186,22 +190,32 @@ class Fighter {
       this.invulnTimer = Math.max(this.invulnTimer, move.invulnFrames);
     }
 
+    // Use custom specialUp/specialDown sprites automatically once uploaded; fall back cleanly until then!
     let animKey = move.anim;
+    const fAssets = assets.getFighterAssets(this.def.id);
+    if (move.fallbackAnim && !fAssets?.manifest?.animations?.[animKey]) {
+      animKey = move.fallbackAnim;
+    }
     if (moveKey === 'airAttack') {
       animKey = this.jumpType === 'back' ? 'airKickBack' : 'airKickForward';
     }
     this.setAnim(animKey, true);
 
+    if (move.riseVelY) {
+      this.vy = move.riseVelY;
+      this.grounded = false;
+      this.crouching = false;
+    }
     if (move.lungeX) {
       this.vx = this.facing * move.lungeX;
     } else if (this.grounded) {
       this.vx = 0;
     }
 
-    if (move.type === 'attack' && moveKey !== 'special2') {
+    if (move.type === 'attack' && moveKey !== 'special2' && !move.riseVelY) {
       sound.play(moveKey === 'heavyPunch' || moveKey === 'heavyKick' || moveKey === 'crouchKick' ? 'whiffHeavy' : 'whiff');
     }
-    if ((moveKey === 'special1' && move.id !== 'millRoar') || (moveKey === 'special2' && move.type === 'attack') || moveKey === 'super') {
+    if (isSpecialKey || moveKey === 'super') {
       sound.play(move.sound || 'whiffHeavy');
     }
     return true;
@@ -270,6 +284,7 @@ export class FightingEngine {
     this.ai2 = new FighterAI('normal');
 
     this.projectiles = [];
+    this.hazards = [];
     this.hwVehicles = [];
     this.superEffects = [];
     this.particles = [];
@@ -394,6 +409,9 @@ export class FightingEngine {
       f.prevBackHeld = false;
       f.pendingWallBounce = false;
       f.wallBounceUsed = false;
+      f.airJumpsLeft = f.def.doubleJump ? 1 : 0;
+      f.airDashLeft = f.def.airDash ? 1 : 0;
+      f.upGraceTimer = 0;
       f.throwData = null;
       f.saberTrail = [];
       f.afterImages = [];
@@ -406,6 +424,7 @@ export class FightingEngine {
     }
 
     this.projectiles = [];
+    this.hazards = [];
     this.hwVehicles = [];
     this.superEffects = [];
     this.particles = [];
@@ -624,6 +643,7 @@ export class FightingEngine {
 
     // Update projectiles, Hot Wheels stampede vehicles & collisions
     this.updateProjectiles();
+    this.updateHazards();
     this.updateHotWheels();
     for (let i = this.superEffects.length - 1; i >= 0; i--) {
       const fx = this.superEffects[i];
@@ -672,8 +692,8 @@ export class FightingEngine {
     const dash = inp.consumeDash();
     let action = null;
 
-    // Priority order for buffered actions
-    const tryList = ['super', 's1', 's2', 'throw', 'hp', 'hk', 'lp', 'lk'];
+    // Priority order for buffered actions (single unified Special button s1!)
+    const tryList = ['super', 's1', 'throw', 'hp', 'hk', 'lp', 'lk'];
     for (const a of tryList) {
       if (inp.peek(a)) {
         // Don't prematurely consume if we're strictly unable to act/cancel
@@ -690,6 +710,7 @@ export class FightingEngine {
       dash,
       holdHeavy: !!(inp.pressed.hp || inp.pressed.hk),
       ex: !!(inp.exHeld || inp.pressed.lp || inp.pressed.hp),
+      upTap: !!inp.upJustPressed,
     };
   }
 
@@ -702,8 +723,8 @@ export class FightingEngine {
   resolveActionKey(f, action, dirs) {
     if (!action) return null;
     if (action === 'super') return 'super';
-    if (action === 's1') return 'special1';
-    if (action === 's2') return 'special2';
+    if (action === 's1') return getDirectionalSpecialKey(f.def, dirs);
+    if (action === 's2') return 'special2'; // Internal AI fallback alias if ever passed
     if (action === 'throw') return 'throw';
     if (!f.grounded) return 'airAttack';
     if (dirs.down) {
@@ -720,13 +741,16 @@ export class FightingEngine {
   applyControl(f, opp, ctrl) {
     const { dirs, action, dash } = ctrl;
     const wantEX = !!ctrl.ex;
+    const chargeDir = dirs.up ? 'up' : dirs.down ? 'down' : 'fwd';
     f.holdHeavy = !!ctrl.holdHeavy;
     f.isBlocking = false;
     f.blockLow = false;
 
-    // Street Fighter III / 6 Just-Parry window: fresh Back tap gives 6 frames (~0.1s) of Perfect Block!
-    if (dirs.back && !f.prevBackHeld) {
-      f.justBlockTimer = 6;
+    // Street Fighter III / 6 Just-Parry window: crisp 4-frame Perfect Block on fresh Back tap (anti-mash cooldown)
+    if (f.parryCooldown > 0) f.parryCooldown--;
+    if (dirs.back && !f.prevBackHeld && !f.parryCooldown) {
+      f.justBlockTimer = 4;
+      f.parryCooldown = 14;
     } else if (f.justBlockTimer > 0) {
       f.justBlockTimer--;
     }
@@ -736,12 +760,43 @@ export class FightingEngine {
     if (f.state === 'attack' && f.hasHitCurrentMove && action) {
       const moveKey = this.resolveActionKey(f, action, dirs);
       const canCancel = f.currentMove?.canCancelInto || [];
-      if (moveKey && canCancel.includes(moveKey)) {
-        if (f.startMove(moveKey, wantEX)) {
+      const isDirSpecial = moveKey === 'specialUp' || moveKey === 'specialDown';
+      const allowCancel = canCancel.includes(moveKey) || (isDirSpecial && (canCancel.includes('special1') || canCancel.includes('special2')));
+      if (moveKey && allowCancel) {
+        if (f.startMove(moveKey, wantEX, chargeDir)) {
           if (moveKey === 'super') this.triggerSuperFlash(f);
           else if (f.currentMove?.isEX) this.triggerExBurst(f);
           return;
         }
+      }
+    }
+
+    // Exclusive Air Mobility: Robin Double Jump & Janice Air Dash!
+    if (!f.grounded && f.state !== 'hit' && f.state !== 'thrown' && f.state !== 'knockdown' && f.state !== 'attack') {
+      if (f.def.doubleJump && f.airJumpsLeft > 0 && ctrl.upTap) {
+        f.airJumpsLeft--;
+        f.vy = -850;
+        if (dirs.forward) { f.vx = f.facing * f.def.jumpSpeedX * 0.96; f.jumpType = 'forward'; f.setAnim('flipForward', true); }
+        else if (dirs.back) { f.vx = -f.facing * f.def.jumpSpeedX * 0.85; f.jumpType = 'back'; f.setAnim('flipBack', true); }
+        else { f.jumpType = 'neutral'; f.setAnim('jump', true); }
+        f.state = 'jump';
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 20, r: 34, vr: 10, life: 12, maxLife: 12, color: '#7dd3fc' });
+        this.spawnCallout(f.x, f.y - 220, '2× JUMP!', '#7dd3fc', 0.88);
+        sound.play('jump');
+        return;
+      }
+      if (f.def.airDash && f.airDashLeft > 0 && dash !== 0) {
+        f.airDashLeft--;
+        f.state = dash > 0 ? 'dashForward' : 'dashBack';
+        f.dashTimer = 11;
+        f.vx = f.facing * dash * 820;
+        f.vy = Math.min(f.vy, -85);
+        f.setAnim(dash > 0 ? 'dashForward' : 'dashBack', true);
+        if (dash < 0) f.invulnTimer = Math.max(f.invulnTimer, 6);
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 120, r: 38, vr: 11, life: 13, maxLife: 13, color: '#f43f5e' });
+        this.spawnCallout(f.x, f.y - 245, 'AIR DASH!', '#f43f5e', 0.88);
+        sound.play('dash');
+        return;
       }
     }
 
@@ -762,10 +817,12 @@ export class FightingEngine {
       return;
     }
 
-    // Reset combo-once wall bounce once fighter recovers to neutral
+    // Reset combo-once wall bounce & air mobility when grounded and neutral
     if (f.grounded && f.state !== 'hit' && f.state !== 'knockdown') {
       f.pendingWallBounce = false;
       f.wallBounceUsed = false;
+      f.airJumpsLeft = f.def.doubleJump ? 1 : 0;
+      f.airDashLeft = f.def.airDash ? 1 : 0;
     }
 
     // Blocking readiness when holding back
@@ -776,6 +833,7 @@ export class FightingEngine {
 
     // Double-tap Dash / Backdash!
     if (dash !== 0 && f.grounded) {
+      f.upGraceTimer = 0;
       f.state = dash > 0 ? 'dashForward' : 'dashBack';
       f.dashTimer = 14;
       f.vx = f.facing * dash * 690;
@@ -786,8 +844,9 @@ export class FightingEngine {
       return;
     }
 
-    // Attack inputs
+    // Attack inputs (checked BEFORE Jump so Up+HP/HK or Up+S never accidentally jumps!)
     if (action) {
+      f.upGraceTimer = 0;
       const moveKey = this.resolveActionKey(f, action, dirs);
       if (moveKey === 'throw') {
         const dist = Math.abs(opp.x - f.x);
@@ -795,12 +854,11 @@ export class FightingEngine {
           this.executeThrow(f, opp);
           return;
         } else {
-          // Whiff light punch / throw attempt
           f.startMove('lightPunch');
           return;
         }
       }
-      if (moveKey && f.startMove(moveKey, wantEX)) {
+      if (moveKey && f.startMove(moveKey, wantEX, chargeDir)) {
         if (moveKey === 'super') {
           this.triggerSuperFlash(f);
         } else if (f.currentMove?.isEX) {
@@ -810,8 +868,13 @@ export class FightingEngine {
       }
     }
 
-    // Jump
+    // Jump with crisp 4F grace buffer so slightly-early Up before HP/HK/S triggers Up-Charge / Up-Special!
     if (dirs.up && f.grounded) {
+      f.upGraceTimer = (f.upGraceTimer || 0) + 1;
+      if (f.upGraceTimer < 4 && !ctrl.skipUpGrace) {
+        return;
+      }
+      f.upGraceTimer = 0;
       f.grounded = false;
       f.crouching = false;
       f.vy = f.def.jumpVel;
@@ -832,6 +895,8 @@ export class FightingEngine {
       this.spawnDust(f.x, f.y, 6);
       sound.play('jump');
       return;
+    } else {
+      f.upGraceTimer = 0;
     }
 
     // Crouch
@@ -1167,6 +1232,11 @@ export class FightingEngine {
         f.spawnedProjectile2 = true;
         this.spawnProjectile(f, { ...m.projectile, offsetY: (m.projectile.offsetY || -180) - 24 });
         if (m.sound) sound.play(m.sound);
+      }
+      // Spawn floor traps / hazards (Andrew Oil Can, Paul Luggage Drop)
+      if (m.spawnHazard && !f.spawnedHazard && f.moveFrame >= (m.startup || 10)) {
+        f.spawnedHazard = true;
+        this.spawnHazard(f, m.spawnHazard, f.x + f.facing * (m.spawnHazard === 'luggage' ? 120 : 195), m.hazardDuration || 240, m.isEX);
       }
       // Golden Overdrive ghost after-image echoes during EX specials!
       if (m.isEX && f.moveFrame % 3 === 0) {
@@ -2473,6 +2543,31 @@ export class FightingEngine {
         defender.moveFrame >= defMove.projInvulnFrames[0] &&
         defender.moveFrame <= defMove.projInvulnFrames[1];
       const hurt = defProjLowProfile ? null : defender.getHurtbox(allowOTG, isPaulSuperProp);
+      // Force Reflect / Jedi Pulse: reflects non-super enemy projectiles right back at the sender!
+      const defCanReflect =
+        pr.kind !== 'fishingHook' &&
+        pr.kind !== 'superStar' &&
+        !isPaulSuperProp &&
+        !pr.def.isSuperProp &&
+        !pr.def.unavoidable &&
+        defender.state === 'attack' &&
+        ((defMove?.reflectFrames && defender.moveFrame >= defMove.reflectFrames[0] && defender.moveFrame <= defMove.reflectFrames[1]) ||
+         (defender.isCharging && defender.chargeDir === 'down' && defender.def.id === 'mat'));
+      if (defCanReflect && !pr.reflected && Math.abs(pr.x - defender.x) < 150 && pr.y > defender.y - 300) {
+        pr.owner = defender.slot;
+        pr.facing = defender.facing;
+        pr.vx = Math.abs(pr.vx) * 1.18 * defender.facing;
+        pr.reflected = true;
+        pr.returning = true;
+        pr.def = { ...pr.def, boomerang: false, damage: Math.round((pr.def.damage || 80) * 0.75) };
+        pr.life = Math.min(pr.life, 78);
+        this.spawnSpark(pr.x, pr.y, 'flash');
+        this.spawnCallout(defender.x, defender.y - 295, 'REFLECT!', '#67e8f9', 1.2);
+        this.particles.push({ kind: 'ring', x: pr.x, y: pr.y, r: 42, vr: 12, life: 14, maxLife: 14, color: '#67e8f9' });
+        this.triggerShake(7, 8);
+        sound.play('parry');
+        continue;
+      }
       if (hurt && pr.hitsLeft > 0 && pr.hitCooldown <= 0 && pr.life > 0) {
         const prBox = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 };
         if (rectsOverlap(prBox, hurt)) {
@@ -2713,8 +2808,83 @@ export class FightingEngine {
     }
   }
 
+  spawnHazard(owner, kind, x, duration = 240, isEX = false) {
+    const cx = Math.max(this.stageLeft + 48, Math.min(this.stageRight - 48, x));
+    this.hazards.push({
+      owner: owner.slot,
+      kind, // 'oil' | 'wine' | 'luggage'
+      x: cx,
+      y: this.stage.floorY,
+      w: kind === 'luggage' ? 86 : (isEX ? 210 : 158),
+      life: duration,
+      maxLife: duration,
+      cooldown: 0,
+      isEX: !!isEX,
+      bounceT: 0,
+    });
+    this.spawnDust(cx, this.stage.floorY, 8);
+  }
+
+  updateHazards() {
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const h = this.hazards[i];
+      h.life--;
+      h.bounceT++;
+      if (h.cooldown > 0) h.cooldown--;
+      const opp = h.owner === 1 ? this.p2 : this.p1;
+      const atk = h.owner === 1 ? this.p1 : this.p2;
+      if (opp && opp.grounded && opp.invulnTimer <= 0 && opp.state !== 'knockdown' && opp.state !== 'thrown' && h.cooldown === 0) {
+        if (Math.abs(opp.x - h.x) < h.w * 0.52) {
+          h.cooldown = 36;
+          if (h.kind === 'oil' || h.kind === 'wine') {
+            // Slippery floor hazard trips rusher cleanly!
+            const dmg = h.isEX ? 36 : 24;
+            this.applyDamage(atk, opp, dmg, 4, false, 'SLIP!');
+            opp.state = 'hit';
+            opp.stunTimer = 28;
+            opp.vx = (opp.x >= h.x ? 1 : -1) * 180;
+            opp.vy = -420;
+            opp.grounded = false;
+            opp.setAnim('hitAir', true);
+            this.spawnDust(opp.x, this.stage.floorY, 7);
+            sound.play('sweep');
+          } else if (h.kind === 'luggage') {
+            const dmg = h.isEX ? 72 : 52;
+            this.applyDamage(atk, opp, dmg, 6, false, 'BUMP!');
+            opp.state = 'hit';
+            opp.stunTimer = 26;
+            opp.vx = atk.facing * 260;
+            opp.vy = -480;
+            opp.grounded = false;
+            opp.setAnim('hitAir', true);
+            h.life = Math.min(h.life, 6);
+            this.triggerShake(8, 9);
+            sound.play('briefcaseThud');
+          }
+        }
+      }
+      if (h.life <= 0) this.hazards.splice(i, 1);
+    }
+  }
+
   checkMeleeHits(attacker, defender) {
     const m = attacker.currentMove;
+    // Dale 2S Unblockable Landing Net Command Grab! (Beats blocking outright!)
+    if (attacker.state === 'attack' && m?.type === 'commandGrab' && !attacker.hasHitCurrentMove) {
+      if (attacker.moveFrame >= m.startup && attacker.moveFrame < m.startup + m.active) {
+        const dist = Math.abs(defender.x - attacker.x);
+        if (dist <= (m.range || 162) && defender.grounded && defender.state !== 'knockdown' && defender.state !== 'thrown' && defender.invulnTimer <= 0) {
+          attacker.hasHitCurrentMove = true;
+          this.executeThrow(attacker, defender);
+          // Bonus command-grab power & callout!
+          const bonus = Math.max(0, (m.damage || 168) - (getMoveData(attacker.def, 'throw').damage || 135));
+          if (bonus > 0) this.applyDamage(attacker, defender, bonus, 0, true, 'NET GRAB!');
+          this.spawnCallout(defender.x, defender.y - 315, 'UNBLOCKABLE!', '#38bdf8', 1.0);
+          return;
+        }
+      }
+      return;
+    }
     if (attacker.state === 'attack' && m && m.type === 'multiSuper' && Array.isArray(m.hitSchedule)) {
       const continueSuper = !!(attacker.superHitsDone && attacker.superHitsDone.size > 0);
       const hurt = defender.getHurtbox(this.canHitOTG(m), continueSuper);
@@ -2870,16 +3040,50 @@ export class FightingEngine {
       return;
     }
 
-    // 1-hit super armor check (e.g. Dale's 'MILL!!!' Roar powers through jabs & projectiles!)
+    // Britt 2S Shutter Counter: blinds & stuns attacker when struck during counter window!
     const defMove = defender.currentMove;
-    const defArmor =
-      defMove?.armorFrames &&
+    const defCounter =
+      defMove?.counterFrames &&
       defender.state === 'attack' &&
-      defender.moveFrame >= defMove.armorFrames[0] &&
-      defender.moveFrame <= defMove.armorFrames[1] &&
+      !defender.counterTriggered &&
+      defender.moveFrame >= defMove.counterFrames[0] &&
+      defender.moveFrame <= defMove.counterFrames[1] &&
+      !isSuperMove &&
+      move.type !== 'throw' &&
+      move.type !== 'commandGrab';
+    if (defCounter) {
+      defender.counterTriggered = true;
+      defender.hasHitCurrentMove = true;
+      defender.flashTimer = 10;
+      defender.flashColor = '#fde047';
+      defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 12);
+      const cDmg = defMove.damage || 105;
+      this.applyDamage(defender, attacker, cDmg, 10, false, 'COUNTER FLASH!');
+      attacker.state = 'hit';
+      attacker.stunTimer = defMove.hitstun || 36;
+      attacker.vx = -attacker.facing * 260;
+      attacker.vy = -260;
+      attacker.grounded = false;
+      attacker.setAnim('hitAir', true);
+      this.spawnSpark(impactX, impactY, 'flash');
+      this.particles.push({ kind: 'ring', x: defender.x + defender.facing * 45, y: defender.y - 190, r: 68, vr: 18, life: 16, maxLife: 16, color: '#fde047' });
+      this.triggerShake(11, 12);
+      sound.play('cameraFlash');
+      return;
+    }
+
+    // 1-hit super armor check (Dale 'MILL!!!', Pint Uppercut, EX armor moves & ALL 3 Dale charged attacks!)
+    const defChargeFlavor = defender.isCharging ? getChargeFlavor(defender.def, defender.chargeDir || 'fwd') : null;
+    const defHasChargeArmor = !!(defChargeFlavor && defChargeFlavor.armor && defender.isCharging);
+    const defArmor =
+      ((defMove?.armorFrames &&
+        defender.state === 'attack' &&
+        defender.moveFrame >= defMove.armorFrames[0] &&
+        defender.moveFrame <= defMove.armorFrames[1]) || defHasChargeArmor) &&
       !defender.armorHitsUsed &&
       !isSuperMove &&
-      move.type !== 'throw';
+      move.type !== 'throw' &&
+      move.type !== 'commandGrab';
     if (defArmor) {
       defender.armorHitsUsed = 1;
       const armorDmg = Math.max(1, Math.round((move.damage || 50) * (1 + charge * 0.75) * 0.45));
@@ -2921,13 +3125,39 @@ export class FightingEngine {
 
     this.applyDamage(attacker, defender, finalDmg, move.hitstop || 6, false);
 
-    // Hit reaction & knockback (Charged Heavy Attacks trigger dramatic spiraling American-football launch!)
+    // Hit reaction & knockback + ALL 21 unique directional charged attack flavors!
     const atWall = defender.x <= this.stageLeft + 18 || defender.x >= this.stageRight - 18;
     const isSpiral = charge >= 0.35;
-    if ((isSpiral || move.wallBounce) && !defender.wallBounceUsed) {
+    const cFlavor = isSpiral ? getChargeFlavor(attacker.def, attacker.chargeDir || 'fwd') : null;
+    if ((isSpiral || move.wallBounce || cFlavor?.wallBounce) && !defender.wallBounceUsed && cFlavor?.suctionKb === undefined) {
       defender.pendingWallBounce = true;
     }
-    const kb = isSpiral ? Math.round(780 + charge * 320) : (move.knockback ?? 260);
+    let kb = isSpiral ? Math.round(780 + charge * 320) : (move.knockback ?? 260);
+    if (cFlavor) {
+      if (cFlavor.suctionKb !== undefined) kb = cFlavor.suctionKb;
+      else if (cFlavor.extraKb) kb += cFlavor.extraKb;
+      if (cFlavor.extraGuardDmg) defender.guard = Math.max(0, defender.guard - cFlavor.extraGuardDmg);
+      if (cFlavor.burstLunge && attacker.grounded) attacker.vx = attacker.facing * cFlavor.burstLunge;
+      if (cFlavor.selfRise && attacker.grounded) { attacker.vy = cFlavor.selfRise; attacker.grounded = false; }
+      if (cFlavor.backHop) { attacker.vx = -attacker.facing * 260; attacker.vy = -440; attacker.grounded = false; }
+      if (cFlavor.spawnHazard) {
+        this.spawnHazard(attacker, cFlavor.spawnHazard, defender.x, 220, false);
+      }
+      if (cFlavor.spawnGolfBall) {
+        this.spawnProjectile(attacker, {
+          name: 'LOB WEDGE', kind: 'cricketBall', height: 'high', vx: 380, vy: -580,
+          gravity: 1200, radius: 16, damage: 55, chip: 8, hitstun: 22, blockstun: 10,
+          hitstop: 5, knockback: 220, guardDmg: 10, offsetX: 80, offsetY: -180, life: 95, maxHits: 1,
+        });
+      }
+      if (cFlavor.quake) {
+        this.spawnDust(defender.x, this.stage.floorY, 16);
+        this.particles.push({ kind: 'ring', x: defender.x, y: this.stage.floorY - 12, r: 82, vr: 14, life: 16, maxLife: 16, color: cFlavor.color });
+      }
+      if (cFlavor.flashSpark) this.spawnSpark(impactX, impactY, 'flash');
+      this.spawnCallout(impactX, impactY - 138, cFlavor.name + '!', cFlavor.color || '#f97316', 1.0);
+    }
+
     if (atWall && attacker.grounded && kb > 0 && !defender.pendingWallBounce) {
       attacker.vx = -attacker.facing * kb * 0.45;
     } else {
@@ -2935,18 +3165,22 @@ export class FightingEngine {
     }
 
     defender.state = 'hit';
-    defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0) + (isSpiral ? 26 : 0);
+    defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0) + (isSpiral ? 26 : 0) + (cFlavor?.extraHitstun || 0);
 
     if (isSpiral) {
-      defender.vy = -530 - charge * 130;
+      defender.vy = cFlavor?.extraLaunchY || (-530 - charge * 130);
       defender.grounded = false;
-      defender.spiralTimer = 46 + Math.round(charge * 22);
-      defender.spiralAngle = 0;
+      if (!cFlavor?.extraLaunchY && cFlavor?.suctionKb === undefined) {
+        defender.spiralTimer = 46 + Math.round(charge * 22);
+        defender.spiralAngle = 0;
+      }
       defender.setAnim('hitAir', true);
-      this.spawnCallout(impactX, impactY - 110, charge >= 0.85 ? 'SPIRAL BLAST!' : 'LAUNCH!', '#f97316', 1.25);
+      if (!cFlavor) {
+        this.spawnCallout(impactX, impactY - 110, charge >= 0.85 ? 'SPIRAL BLAST!' : 'LAUNCH!', '#f97316', 1.25);
+      }
       this.particles.push({
         kind: 'ring', x: impactX, y: impactY, r: 52,
-        vr: 12, life: 16, maxLife: 16, color: '#f97316',
+        vr: 12, life: 16, maxLife: 16, color: cFlavor?.color || '#f97316',
       });
     } else if (isOTG || move.launchY || !defender.grounded || move.knockdown) {
       defender.vy = move.launchY || -360;
@@ -3811,6 +4045,74 @@ export class FightingEngine {
       }
     }
 
+    // Floor hazards (Andrew oil slick, Janice wine spill, Paul luggage trap)
+    for (const h of this.hazards) {
+      const a = Math.min(1, h.life / 30);
+      ctx.save();
+      ctx.globalAlpha = a;
+      if (h.kind === 'oil' || h.kind === 'wine') {
+        const isWine = h.kind === 'wine';
+        ctx.fillStyle = isWine ? 'rgba(159, 18, 57, 0.78)' : 'rgba(15, 23, 42, 0.86)';
+        ctx.beginPath();
+        ctx.ellipse(h.x, h.y + 4, h.w * 0.52, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isWine ? '#fda4af' : '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        // Glossy sheen highlight
+        ctx.fillStyle = isWine ? 'rgba(255, 228, 230, 0.45)' : 'rgba(148, 163, 184, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(h.x - h.w * 0.14, h.y + 1, h.w * 0.22, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (h.kind === 'luggage') {
+        const hop = Math.abs(Math.sin(h.bounceT * 0.14)) * 6;
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = h.isEX ? '#fde047' : '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.fillRect(h.x - 36, h.y - 52 - hop, 72, 50);
+        ctx.strokeRect(h.x - 36, h.y - 52 - hop, 72, 50);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(h.x - 16, h.y - 62 - hop, 32, 10);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(h.x - 22, h.y - 38 - hop, 16, 12);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(h.x + 8, h.y - 26 - hop, 14, 10);
+      }
+      ctx.restore();
+    }
+
+    // Active Force Reflect cyan barrier & Shutter Counter golden lens glint!
+    for (const f of [this.p1, this.p2]) {
+      if (!f) continue;
+      const mv = f.currentMove;
+      const showReflect = f.state === 'attack' &&
+        ((mv?.reflectFrames && f.moveFrame >= mv.reflectFrames[0] && f.moveFrame <= mv.reflectFrames[1]) ||
+         (f.isCharging && f.chargeDir === 'down' && f.def.id === 'mat'));
+      if (showReflect) {
+        const sx = f.x + f.facing * 92;
+        ctx.save();
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 7;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(sx, f.y - 165, 28, 128, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (f.state === 'attack' && mv?.counterFrames && f.moveFrame >= mv.counterFrames[0] && f.moveFrame <= mv.counterFrames[1]) {
+        const gx = f.x + f.facing * 52;
+        const gy = f.y - 205;
+        ctx.save();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 34 + Math.sin(this.frameCount * 0.6) * 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Projectiles
     for (const pr of this.projectiles) {
       this.drawProjectile(pr);
@@ -4503,6 +4805,21 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.arc(-r * 0.32, -r * 0.25, r * 0.24, 0, Math.PI * 2);
       ctx.fill();
+    } else if (pr.kind === 'cork') {
+      ctx.rotate(pr.rot * 1.4);
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';
+      ctx.beginPath();
+      ctx.arc(0, 0, pr.radius * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(-14, -10, 28, 20, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-10, -6, 20, 4);
     } else if (pr.kind === 'cricketBall') {
       const r = pr.radius;
       ctx.fillStyle = 'rgba(239, 68, 68, 0.40)';

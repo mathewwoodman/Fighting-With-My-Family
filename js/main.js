@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261223d';
-import { assets } from './sprites.js?v=20261223d';
-import { sound } from './audio.js?v=20261223d';
-import { InputManager } from './input.js?v=20261223d';
-import { FightingEngine } from './engine.js?v=20261223d';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261223e';
+import { assets } from './sprites.js?v=20261223e';
+import { sound } from './audio.js?v=20261223e';
+import { InputManager } from './input.js?v=20261223e';
+import { FightingEngine } from './engine.js?v=20261223e';
 
 const $ = (id) => document.getElementById(id);
 
@@ -281,13 +281,15 @@ function renderSelectUI() {
   assets.loadFighterPreview(p2.id);
 
   $('name-p1').textContent = p1.name;
-  $('epithet-p1').textContent = p1.epithet;
+  $('epithet-p1').textContent = p1.archetype ? `${p1.archetype} • ${p1.epithet}` : p1.epithet;
+  $('epithet-p1').style.color = p1.archetypeColor || '';
   renderStats($('stats-p1'), p1);
   $('status-p1').textContent = state.p1Locked ? 'READY!' : 'SELECTING…';
   $('preview-p1').classList.toggle('locked', state.p1Locked);
 
   $('name-p2').textContent = p2.name;
-  $('epithet-p2').textContent = p2.epithet;
+  $('epithet-p2').textContent = p2.archetype ? `${p2.archetype} • ${p2.epithet}` : p2.epithet;
+  $('epithet-p2').style.color = p2.archetypeColor || '';
   renderStats($('stats-p2'), p2);
   const bothPick = state.mode === 'versus' || state.mode === 'demo';
   $('status-p2').textContent = state.p2Locked ? 'READY!' : bothPick ? 'SELECTING…' : 'CPU';

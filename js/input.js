@@ -10,7 +10,6 @@ export const P1_KEYS = {
   lk: ['KeyR'],
   hk: ['KeyT'],
   s1: ['KeyH'],
-  s2: ['KeyY'],
   super: ['KeyV', 'KeyQ'],
   throw: ['KeyE'],
   ex: ['ShiftLeft', 'KeyX'],
@@ -26,7 +25,6 @@ export const P2_KEYS = {
   lk: ['KeyU', 'Numpad4'],
   hk: ['KeyI', 'Numpad5'],
   s1: ['KeyL', 'Numpad3'],
-  s2: ['KeyO', 'Numpad6'],
   super: ['KeyP', 'Numpad0', 'Slash'],
   throw: ['KeyN', 'NumpadDecimal', 'Semicolon'],
   ex: ['ShiftRight', 'KeyM', 'NumpadAdd'],
@@ -43,19 +41,20 @@ export const SOLO_P1_KEYS = {
   lk: [...P1_KEYS.lk, ...P2_KEYS.lk],
   hk: [...P1_KEYS.hk, ...P2_KEYS.hk],
   s1: [...P1_KEYS.s1, ...P2_KEYS.s1],
-  s2: [...P1_KEYS.s2, ...P2_KEYS.s2],
   super: [...P1_KEYS.super, ...P2_KEYS.super],
   throw: [...P1_KEYS.throw, ...P2_KEYS.throw],
   ex: [...P1_KEYS.ex, ...P2_KEYS.ex],
 };
 
-const ACTIONS = ['lp', 'hp', 'lk', 'hk', 's1', 's2', 'super', 'throw'];
+const ACTIONS = ['lp', 'hp', 'lk', 'hk', 's1', 'super', 'throw'];
 
 export class PlayerInput {
   constructor() {
     this.held = { up: false, down: false, left: false, right: false };
     this.prevHeld = { up: false, down: false, left: false, right: false };
     this.pressed = {};
+    this.exHeld = false;
+    this.upJustPressed = false;
     this.buffer = []; // [{ action, ttl }]
     this.dirHistory = []; // [{ dir: 1-9 numpad notation relative to facing, frame }]
     this.tapTimes = { left: [], right: [] };
@@ -74,6 +73,7 @@ export class PlayerInput {
       right: mapping.right.some((c) => downSet.has(c)),
     };
     this.held = next;
+    this.upJustPressed = next.up && !this.prevHeld.up;
     this.exHeld = !!(mapping.ex && mapping.ex.some((c) => downSet.has(c)));
 
     // Double-tap dash detection
@@ -122,10 +122,8 @@ export class PlayerInput {
       const wasDown = !!this.pressed[act];
       this.pressed[act] = isDown;
       if ((isDown && !wasDown) || wasTapped) {
-        // Motion shortcut check: QCF (2 -> 3 -> 6) or QCB (2 -> 1 -> 4)
-        if ((act === 'lp' || act === 'hp' || act === 'lk' || act === 'hk') && this.hasMotion([2, 3, 6], 20)) {
-          this.buffer.push({ action: 's2', ttl: 12 });
-        } else if ((act === 'lp' || act === 'hp' || act === 'lk' || act === 'hk') && this.hasMotion([2, 1, 4], 20)) {
+        // Motion shortcut check: QCF/QCB still map cleanly to the unified Special button (S1)
+        if ((act === 'lp' || act === 'hp' || act === 'lk' || act === 'hk') && (this.hasMotion([2, 3, 6], 20) || this.hasMotion([2, 1, 4], 20))) {
           this.buffer.push({ action: 's1', ttl: 12 });
         } else {
           this.buffer.push({ action: act, ttl: 12 });
@@ -184,6 +182,7 @@ export class PlayerInput {
     this.prevHeld = { ...this.held };
     this.pressed = {};
     this.exHeld = false;
+    this.upJustPressed = false;
     this.buffer = [];
     this.dashBuffer = 0;
     this.dashTTL = 0;
