@@ -59,7 +59,7 @@ class AssetManager {
         this._inFlight.delete(src);
         reject(new Error(`Failed to load ${src}`));
       };
-      img.src = src;
+      img.src = src.includes('?') ? src : `${src}?v=20261223a`;
     });
     this._inFlight.set(src, p);
     return p;
@@ -77,7 +77,7 @@ class AssetManager {
     onProgress?.(0);
     const manifests = await Promise.all(
       FIGHTERS.map(async (f) => {
-        const res = await fetch(f.manifestSrc);
+        const res = await fetch(`${f.manifestSrc}?v=20261223a`, { cache: 'no-store' });
         const manifest = await res.json();
         done++;
         onProgress?.(Math.min(1, done / estTotal));
