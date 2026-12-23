@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223k';
-import { assets } from './sprites.js?v=20261223k';
-import { sound } from './audio.js?v=20261223k';
-import { FighterAI } from './ai.js?v=20261223k';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223l';
+import { assets } from './sprites.js?v=20261223l';
+import { sound } from './audio.js?v=20261223l';
+import { FighterAI } from './ai.js?v=20261223l';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -177,6 +177,7 @@ class Fighter {
     this.gear2Triggered = false;
     this.cannonballPhase2 = false;
     this.cannonballSplashed = false;
+    this.bigBootTriggered = false;
     this.chargeFrames = 0;
     this.chargeLevel = 0;
     this.chargeDir = chargeDir || 'fwd';
@@ -418,6 +419,8 @@ export class FightingEngine {
       f.gear2Timer = 0;
       f.gear2Max = 360;
       f.gear2Triggered = false;
+      f.bigBootTriggered = false;
+      f.paniniQueue = null;
       f.throwData = null;
       f.saberTrail = [];
       f.afterImages = [];
@@ -1137,6 +1140,55 @@ export class FightingEngine {
         });
       }
     }
+    // Paul Up Charge: staggered 4-sticker Panini Swap Fling ("GOT!, GOT!, NEED!, SWAP!")
+    if (f.paniniQueue && f.paniniQueue.length > 0) {
+      for (let i = f.paniniQueue.length - 1; i >= 0; i--) {
+        const entry = f.paniniQueue[i];
+        entry.delay--;
+        if (entry.delay <= 0) {
+          f.paniniQueue.splice(i, 1);
+          const lblColor = entry.label === 'NEED!' ? '#38bdf8' : entry.label === 'SWAP!' ? '#f472b6' : '#facc15';
+          this.spawnProjectile(f, {
+            name: entry.label,
+            kind: 'paniniSticker',
+            stickerLabel: entry.label,
+            stickerColor: entry.cardColor,
+            height: 'high',
+            vx: entry.vx,
+            vy: entry.vy,
+            gravity: 1380,
+            radius: 15,
+            damage: 20,
+            chip: 4,
+            hitstun: 16,
+            blockstun: 8,
+            hitstop: 3,
+            knockback: 140,
+            guardDmg: 6,
+            offsetX: -12,
+            offsetY: -225,
+            life: 92,
+            maxHits: 1,
+            otg: false,
+          });
+          if (this.mode !== 'demo') {
+            sound.play('dash');
+          }
+          for (let s = 0; s < 4; s++) {
+            this.particles.push({
+              x: f.x - f.facing * 12,
+              y: f.y - 220,
+              vx: f.facing * (80 + Math.random() * 140),
+              vy: -200 - Math.random() * 140,
+              r: 3 + Math.random() * 3,
+              life: 16,
+              maxLife: 16,
+              color: s % 2 === 0 ? '#fde047' : lblColor,
+            });
+          }
+        }
+      }
+    }
     if (f.state === 'dashForward' || f.state === 'dashBack') {
       f.dashTimer--;
       f.vx *= 0.92;
@@ -1237,7 +1289,19 @@ export class FightingEngine {
           }
           if (this.mode !== 'demo') {
             sound.play('chargeRelease');
-            this.spawnCallout(f.x, f.y - 290, isMax ? 'MAX POWER!' : 'POWER!', relCol, isMax ? 1.24 : 1.12);
+            if (f.def.id === 'paul' && f.chargeDir === 'up') {
+              this.spawnCallout(f.x, f.y - 340, 'PANINI SWAP!', '#facc15', 1.12);
+            } else {
+              this.spawnCallout(f.x, f.y - 290, isMax ? 'MAX POWER!' : 'POWER!', relCol, isMax ? 1.24 : 1.12);
+            }
+          }
+          if (f.def.id === 'paul' && f.chargeDir === 'up') {
+            f.paniniQueue = [
+              { delay: 1,  label: 'GOT!',  cardColor: '#ef4444', vx: 185, vy: -610 },
+              { delay: 8,  label: 'GOT!',  cardColor: '#2563eb', vx: 315, vy: -650 },
+              { delay: 15, label: 'NEED!', cardColor: '#16a34a', vx: 445, vy: -555 },
+              { delay: 22, label: 'SWAP!', cardColor: '#7c3aed', vx: 565, vy: -495 },
+            ];
           }
         }
       }
@@ -1336,6 +1400,29 @@ export class FightingEngine {
           }
         }
         if (m.sound) sound.play(m.sound);
+      }
+      // Paul 6S/4S Hulkamania Big Boot! Bandana + shades flare & wrestling crowd pop!
+      if (m.id === 'hulkamaniaBigBoot' && !f.bigBootTriggered && f.moveFrame >= 2) {
+        f.bigBootTriggered = true;
+        f.flashTimer = 7;
+        f.flashColor = '#fde047';
+        if (this.mode !== 'demo') {
+          this.spawnCallout(f.x, f.y - 310, m.isEX ? 'WHATCHA GONNA DO?!' : 'BIG BOOT!', m.isEX ? '#facc15' : '#ef4444', m.isEX ? 1.18 : 1.05);
+        }
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 210, r: 30, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
+        for (let b = 0; b < 12; b++) {
+          const ang = (Math.PI * 2 * b) / 12;
+          this.particles.push({
+            x: f.x,
+            y: f.y - 205,
+            vx: Math.cos(ang) * (160 + Math.random() * 140),
+            vy: Math.sin(ang) * (140 + Math.random() * 120),
+            r: 4 + Math.random() * 4,
+            life: 16,
+            maxLife: 16,
+            color: b % 2 === 0 ? '#fde047' : '#dc2626',
+          });
+        }
       }
       // Dale 2S Cannonball Dive! 2-hit leap up -> pool cannonball crash down! (Landing splash triggers in updateFighterPhysics!)
       if (m.id === 'cannonballDive') {
@@ -2626,6 +2713,7 @@ export class FightingEngine {
           pr.kind === 'snowball' ? '#e0f2fe' :
           pr.kind === 'cricketBall' ? '#ef4444' :
           pr.kind === 'briefcase' ? '#d97706' :
+          pr.kind === 'paniniSticker' ? '#facc15' :
           pr.kind === 'anchor' ? '#94a3b8' :
           pr.kind === 'fishingHook' ? '#38bdf8' :
           '#fde047';
@@ -3355,13 +3443,6 @@ export class FightingEngine {
       if (cFlavor.backHop) { attacker.vx = -attacker.facing * 260; attacker.vy = -440; attacker.grounded = false; }
       if (cFlavor.spawnHazard) {
         this.spawnHazard(attacker, cFlavor.spawnHazard, defender.x, 220, false);
-      }
-      if (cFlavor.spawnGolfBall) {
-        this.spawnProjectile(attacker, {
-          name: 'LOB WEDGE', kind: 'cricketBall', height: 'high', vx: 380, vy: -580,
-          gravity: 1200, radius: 16, damage: 55, chip: 8, hitstun: 22, blockstun: 10,
-          hitstop: 5, knockback: 220, guardDmg: 10, offsetX: 80, offsetY: -180, life: 95, maxHits: 1,
-        });
       }
       if (cFlavor.quake) {
         this.spawnDust(defender.x, this.stage.floorY, 16);
@@ -4413,6 +4494,73 @@ export class FightingEngine {
         ctx.fillRect(bx + 1, by + 1, (bw - 2) * ratio, 4);
         ctx.restore();
       }
+      // Paul 6S/4S Hulkamania Big Boot! Iconic yellow bandana + dark sunglasses overlay
+      if (f.def.id === 'paul' && f.state === 'attack' && f.currentMove?.id === 'hulkamaniaBigBoot') {
+        ctx.save();
+        ctx.translate(f.x + f.facing * 6, f.y - 294);
+        ctx.scale(f.facing, 1);
+        // Fluttering bandana tails behind head
+        const wave = Math.sin(this.frameCount * 0.55) * 6;
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 3;
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-24, -4);
+        ctx.quadraticCurveTo(-48, -10 + wave, -62, 6 + wave);
+        ctx.lineTo(-56, 15 + wave);
+        ctx.quadraticCurveTo(-42, 4 + wave, -22, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Bandana dome & headband
+        ctx.beginPath();
+        ctx.roundRect(-27, -20, 54, 20, [14, 14, 4, 4]);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-25, -9, 50, 4);
+        // Dark sunglasses
+        ctx.fillStyle = '#09090b';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(-14, 2, 16, 11, 3);
+        ctx.roundRect(6, 2, 17, 11, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(2, 6);
+        ctx.lineTo(6, 6);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.fillRect(-10, 4, 6, 3);
+        ctx.fillRect(10, 4, 6, 3);
+        ctx.restore();
+      }
+      // Paul Up Charge: tiny open Panini sticker album glowing above his hands while charging/flinging
+      if (f.def.id === 'paul' && ((f.isCharging && f.chargeDir === 'up') || (f.paniniQueue && f.paniniQueue.length > 0))) {
+        ctx.save();
+        ctx.translate(f.x + f.facing * 42, f.y - 196 + Math.sin(this.frameCount * 0.35) * 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-24, -14, 24, 28, 3);
+        ctx.roundRect(0, -14, 24, 28, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-20, -10, 16, 20);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(4, -10, 16, 11);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(4, 3, 7, 7);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(13, 3, 7, 7);
+        ctx.restore();
+      }
     }
 
     // Projectiles
@@ -5136,6 +5284,53 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.arc(-r * 0.3, -r * 0.3, r * 0.25, 0, Math.PI * 2);
       ctx.fill();
+    } else if (pr.kind === 'paniniSticker') {
+      // Smallish glossy Panini football player sticker with "GOT!" / "NEED!" / "SWAP!" popup!
+      const lbl = pr.def.stickerLabel || 'GOT!';
+      const accent = pr.def.stickerColor || '#ef4444';
+      const lblCol = lbl === 'NEED!' ? '#38bdf8' : lbl === 'SWAP!' ? '#f472b6' : '#facc15';
+      ctx.save();
+      ctx.rotate(pr.rot * 0.9);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-12, -16, 24, 32, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(-9, -12, 18, 20);
+      // Mini footballer portrait silhouette (kit + head + stripe)
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(0, -6, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.fillRect(-5, -2, 10, 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-1.5, -2, 3, 9);
+      // Gold foil bottom bar
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-9, 10, 18, 4);
+      // Glossy diagonal sheen
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      ctx.beginPath();
+      ctx.moveTo(-9, -12);
+      ctx.lineTo(-2, -12);
+      ctx.lineTo(-9, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // Upright floating comic sticker label ("GOT!", "NEED!", "SWAP!")
+      ctx.save();
+      ctx.font = '900 13px "Impact", "Arial Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#0f172a';
+      ctx.strokeText(lbl, 0, -22);
+      ctx.fillStyle = lblCol;
+      ctx.fillText(lbl, 0, -22);
+      ctx.restore();
     } else if (pr.kind === 'cork') {
       ctx.rotate(pr.rot * 1.4);
       ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';

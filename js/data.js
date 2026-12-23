@@ -1352,84 +1352,61 @@ export const FIGHTERS = [
     ],
     moves: {
       special1: {
-        id: 'golfSlam',
-        name: 'NINE-IRON CRATER',
+        id: 'hulkamaniaBigBoot',
+        name: 'HULKAMANIA BIG BOOT!',
         anim: 'special1',
+        fallbackAnim: 'heavyKick',
         type: 'attack',
-        height: 'high',
-        startup: 13,
+        height: 'mid',
+        startup: 9,
         active: 12,
-        recovery: 21,
-        damage: 124,
-        chip: 16,
-        hitstun: 32,
-        blockstun: 16,
+        recovery: 16,
+        lungeX: 540,
+        slideFriction: 0.90,
+        damage: 130,
+        chip: 18,
+        hitstun: 34,
+        blockstun: 14,
         hitstop: 9,
-        pushback: 34,
-        knockback: 280,
-        launchY: -540,
+        pushback: 38,
+        knockback: 460,
+        launchY: -380,
         knockdown: true,
         meterGain: 16,
-        guardDmg: 26,
-        hitbox: { x: 10, y: -275, w: 225, h: 270 },
+        guardDmg: 28,
+        hitbox: { x: 12, y: -245, w: 265, h: 205 },
         spark: 'heavy',
-        sound: 'golfSwing',
+        sound: 'punchHeavy',
         trailColor: '#fde047',
         canCancelInto: ['super'],
-        otg: true,
       },
       special2: {
-        id: 'bogeyTantrum',
-        name: 'BOGEY TANTRUM!',
+        id: 'luggageDrop',
+        name: 'LUGGAGE DROP',
         anim: 'special2',
+        fallbackAnim: 'crouchKick',
         type: 'attack',
-        height: 'high',
-        startup: 15,
+        height: 'low',
+        startup: 10,
         active: 11,
-        recovery: 25,
-        lungeX: 360,
-        slideFriction: 0.90,
-        damage: 98,
-        chip: 13,
+        recovery: 17,
+        spawnHazard: 'luggage',
+        hazardDuration: 135,
+        damage: 108,
+        chip: 16,
         hitstun: 30,
         blockstun: 14,
         hitstop: 9,
-        pushback: 36,
-        knockback: 300,
-        launchY: -510,
+        knockback: 260,
+        launchY: -520,
         knockdown: true,
-        meterGain: 14,
-        guardDmg: 24,
-        hitbox: { x: 10, y: -275, w: 230, h: 275 },
+        otg: true,
+        meterGain: 15,
+        guardDmg: 26,
+        hitbox: { x: 10, y: -145, w: 220, h: 145 },
         spark: 'heavy',
         sound: 'briefcaseThud',
-        trailColor: '#f59e0b',
-        otg: true,
-        projectile: {
-          name: 'STRAY GOLF BALL',
-          kind: 'golfBall',
-          height: 'low',
-          startup: 15,
-          active: 4,
-          recovery: 25,
-          speed: 790,
-          vx: 790,
-          vy: -165,
-          gravity: 1420,
-          radius: 17,
-          damage: 58,
-          chip: 8,
-          hitstun: 20,
-          blockstun: 12,
-          hitstop: 5,
-          knockback: 310,
-          guardDmg: 12,
-          offsetX: 128,
-          offsetY: -36,
-          life: 92,
-          maxHits: 1,
-          otg: false,
-        },
+        trailColor: '#d97706',
         canCancelInto: ['super'],
       },
       super: {
@@ -1618,24 +1595,37 @@ export function getExMoveData(fighterDef, moveKey) {
     ex.recovery = 15;
     ex.projectile = { ...ex.projectile, vx: 1180, speed: 1180, damage: 118, chip: 26, guardDmg: 28, isEX: true };
   } else if (id === 'paul' && moveKey === 'special1') {
-    ex.startup = 11;
-    ex.hitbox = { x: 10, y: -290, w: 270, h: 285 };
-    ex.damage = 150;
+    ex.startup = 10;
+    ex.recovery = 18;
+    ex.armorFrames = [2, 12];
+    ex.lungeX = 600;
+    ex.hitbox = { x: 10, y: -255, w: 270, h: 215 };
+    ex.damage = 146;
     ex.chip = 22;
-    ex.knockback = 650;
-    ex.launchY = -620;
+    ex.knockback = 660;
+    ex.launchY = -440;
     ex.guardDmg = 36;
     ex.wallBounce = true;
-    ex.otg = true;
   } else if (id === 'paul' && moveKey === 'special2') {
+    ex.startup = 10;
+    ex.recovery = 17;
+    ex.armorFrames = [2, 12];
+    ex.hazardDuration = 155;
+    ex.damage = 128;
+    ex.chip = 20;
+    ex.guardDmg = 34;
+    ex.knockback = 380;
+    ex.launchY = -560;
+    ex.otg = true;
+  } else if (id === 'paul' && moveKey === 'specialDown') {
     ex.startup = 11;
     ex.recovery = 19;
     ex.armorFrames = [3, 13];
-    ex.lungeX = 560;
+    ex.lungeX = 520;
     ex.hitbox = { x: 8, y: -285, w: 280, h: 285 };
-    ex.damage = 148;
+    ex.damage = 140;
     ex.chip = 22;
-    ex.guardDmg = 40;
+    ex.guardDmg = 38;
     ex.knockback = 540;
     ex.launchY = -600;
     ex.wallBounce = true;
@@ -1724,8 +1714,8 @@ const PHASE3_KITS = {
   paul: {
     archetype: 'ALL-ROUNDER',
     archetypeColor: '#f59e0b',
-    neutralSpecial: 'special2', // 5S Bogey Tantrum!
-    sideSpecial: 'special1',    // 6S Nine-Iron Crater
+    neutralSpecial: 'special2', // 5S Travel placeholder (Luggage Drop)
+    sideSpecial: 'special1',    // 6S/4S Hulkamania Big Boot!
     specialUp: {
       id: 'europeanCupLift',
       name: 'EUROPEAN CUP LIFT',
@@ -1755,46 +1745,72 @@ const PHASE3_KITS = {
       canCancelInto: ['super'],
     },
     specialDown: {
-      id: 'luggageDrop',
-      name: 'LUGGAGE DROP',
+      id: 'bogeyTantrum',
+      name: 'BOGEY TANTRUM!',
       anim: 'specialDown',
-      fallbackAnim: 'crouchKick',
+      fallbackAnim: 'special2',
       type: 'attack',
-      height: 'low',
-      startup: 12,
-      active: 10,
-      recovery: 20,
-      spawnHazard: 'luggage',
-      hazardDuration: 110,
-      damage: 98,
-      chip: 14,
-      hitstun: 28,
+      height: 'high',
+      startup: 13,
+      active: 11,
+      recovery: 21,
+      lungeX: 380,
+      slideFriction: 0.90,
+      damage: 108,
+      chip: 15,
+      hitstun: 32,
       blockstun: 14,
       hitstop: 9,
-      knockback: 240,
-      launchY: -500,
+      pushback: 36,
+      knockback: 310,
+      launchY: -510,
       knockdown: true,
-      otg: true,
-      meterGain: 14,
-      guardDmg: 24,
-      hitbox: { x: 10, y: -140, w: 210, h: 140 },
+      meterGain: 15,
+      guardDmg: 26,
+      hitbox: { x: 10, y: -275, w: 235, h: 275 },
       spark: 'heavy',
       sound: 'briefcaseThud',
-      trailColor: '#d97706',
+      trailColor: '#f59e0b',
+      otg: true,
+      projectile: {
+        name: 'STRAY GOLF BALL',
+        kind: 'golfBall',
+        height: 'low',
+        startup: 13,
+        active: 4,
+        recovery: 21,
+        speed: 850,
+        vx: 850,
+        vy: -165,
+        gravity: 1420,
+        radius: 17,
+        damage: 66,
+        chip: 10,
+        hitstun: 22,
+        blockstun: 12,
+        hitstop: 5,
+        knockback: 320,
+        guardDmg: 14,
+        offsetX: 128,
+        offsetY: -36,
+        life: 110,
+        maxHits: 1,
+        otg: false,
+      },
       canCancelInto: ['super'],
     },
     chargeFlavors: {
-      fwd:  { id: 'hoverboardSwing', name: 'HOVERBOARD SWING', color: '#f472b6', wallBounce: true, extraKb: 160 },
-      up:   { id: 'lobWedge',        name: 'LOB WEDGE POP',    color: '#fbbf24', spawnGolfBall: true, extraLaunchY: -640 },
-      down: { id: 'nineIronCrater',  name: 'NINE-IRON CRATER', color: '#f59e0b', otg: true, quake: true, extraGuardDmg: 22 },
+      fwd:  { id: 'hoverboardSwing', name: 'HOVERBOARD SWING',      color: '#f472b6', wallBounce: true, extraKb: 160 },
+      up:   { id: 'paniniSwapFling', name: 'GOT, GOT, NEED, SWAP!', color: '#facc15', spawnPaniniStickers: true, extraLaunchY: -640 },
+      down: { id: 'nineIronCrater',  name: 'NINE-IRON CRATER',      color: '#f59e0b', otg: true, quake: true, extraGuardDmg: 22 },
     },
     moveList: [
-      { name: 'Bogey Tantrum!', input: '5S (Neutral)', desc: 'Golf-bag slam & bouncing golf ball!' },
-      { name: 'Nine-Iron Crater', input: '6S/4S (Side)', desc: 'Overhead OTG golf smash (TBD swap)' },
+      { name: 'Luggage Drop', input: '5S (Neutral)', desc: 'Low suitcase shockwave & trap (travel TBD)' },
+      { name: 'Hulkamania Big Boot!', input: '6S/4S (Side)', desc: 'Yellow bandana, shades & charging boot!' },
       { name: 'European Cup Lift', input: '8S (Up)', desc: 'Raises the Champions League trophy overhead!' },
-      { name: 'Luggage Drop', input: '2S (Down)', desc: 'Low suitcase shockwave & ground trap' },
+      { name: 'Bogey Tantrum!', input: '2S (Down)', desc: 'Golf-bag slam & bouncing stray golf ball!' },
+      { name: 'Panini Swap Fling', input: 'Up Charge', desc: 'Flings GOT, GOT, NEED, SWAP! stickers!' },
       { name: 'Travelling Light!', input: 'SUPER (100%)', desc: '21-shot suitcase barrage & beer barrel' },
-      { name: 'Villa Toss', input: 'Close + Grab', desc: 'Side-switching grapple throw' },
     ],
   },
   andrew: {
@@ -2140,13 +2156,13 @@ const PHASE3_KITS = {
       fallbackAnim: 'jump',
       type: 'attack',
       height: 'high',
-      startup: 8,
+      startup: 9,
       active: 44,
-      recovery: 18,
-      armorFrames: [2, 16],
+      recovery: 22,
+      armorFrames: [2, 14],
       riseVelY: -780,
       lungeX: 300,
-      damage: 66, // 2 hits possible: rising leap + cannonball pool crash!
+      damage: 56, // 2 hits possible: rising leap + cannonball pool crash!
       chip: 12,
       hitstun: 32,
       blockstun: 14,

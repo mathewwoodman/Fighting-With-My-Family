@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223k';
+import { GAME_CONFIG } from './data.js?v=20261223l';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -90,11 +90,12 @@ export class FighterAI {
     this.chargeAction = null;
   }
 
-  // Returns the fighter's primary ranged projectile action ('s1' | 's2' | null)
+  // Returns the fighter's primary ranged projectile action ('s1' | 's2' | 'down' | null)
   getProjectileAction(id) {
     if (id === 'britt') return 's1'; // Anchor Toss
+    if (id === 'paul') return 'down'; // 2S Bogey Tantrum golf-bag slam + bouncing golf ball!
     if (id === 'janice') return null; // Rushdown mixup specialist — no projectile!
-    return 's2'; // Mat Pokéball, Robin Football, Dale Hook, Andrew Bouncer, Paul Bogey Tantrum golf ball
+    return 's2'; // Mat Pokéball, Robin Football, Dale Hook, Andrew Bouncer
   }
 
   // Returns distance to the wall behind me (corner check)
@@ -114,7 +115,13 @@ export class FighterAI {
   // Returns synthetic { dirs, action, dash, holdHeavy, ex, upTap } compatible with combat engine
   think(me, opp, projectiles, dummyMode = null) {
     const out = this._think(me, opp, projectiles, dummyMode);
-    if (!dummyMode && (out.action === 's1' || out.action === 's2')) {
+    if (!dummyMode && out.action === 'down') {
+      out.dirs.down = true;
+      out.dirs.up = false;
+      out.dirs.forward = false;
+      out.dirs.back = false;
+      out.action = 's1';
+    } else if (!dummyMode && (out.action === 's1' || out.action === 's2')) {
       if (!out.dirs.up && !out.dirs.down) {
         const wantKey = out.action === 's1' ? 'special1' : 'special2';
         if (wantKey === me.def.sideSpecial) {
