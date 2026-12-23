@@ -262,15 +262,15 @@
       "baselineY": 256
     },
     "special2": {
-      "src": "assets/fighters/andrew/special2.webp",
-      "frames": 12,
-      "fps": 13,
+      "src": "assets/fighters/andrew/special2.png",
+      "frames": 16,
+      "fps": 15,
       "loop": false,
-      "scaleApplied": 0.775,
-      "cellWidth": 380,
-      "cellHeight": 280,
-      "anchorX": 190,
-      "baselineY": 256
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
     },
     "super_1b": {
       "src": "assets/fighters/andrew/super_1b.webp",
@@ -349,6 +349,83 @@
       "fps": 11,
       "loop": false,
       "scaleApplied": 0.716
+    },
+    "specialUp": {
+      "src": "assets/fighters/andrew/specialUp.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "specialDown": {
+      "src": "assets/fighters/andrew/specialDown.png",
+      "frames": 16,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "flyingSpiral": {
+      "src": "assets/fighters/andrew/flyingSpiral.png",
+      "frames": 16,
+      "fps": 18,
+      "loop": true,
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeNeutral": {
+      "src": "assets/fighters/andrew/chargeNeutral.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeFwd": {
+      "src": "assets/fighters/andrew/chargeFwd.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeUp": {
+      "src": "assets/fighters/andrew/chargeUp.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeDown": {
+      "src": "assets/fighters/andrew/chargeDown.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.562,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
     }
   }
 }

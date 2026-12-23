@@ -1775,8 +1775,8 @@ const PHASE3_KITS = {
   andrew: {
     archetype: 'ZONER',
     archetypeColor: '#38bdf8',
-    neutralSpecial: 'special2', // 5S Howzat Bouncer
-    sideSpecial: 'special1',    // 6S Toolbox Slam
+    neutralSpecial: 'special1', // 5S Toolbox Slam
+    sideSpecial: 'special2',    // 6S Howzat Bouncer
     specialUp: {
       id: 'wrenchUppercut',
       name: 'WRENCH UPPERCUT',
@@ -1826,8 +1826,8 @@ const PHASE3_KITS = {
       down: { id: 'legoSpill',   name: 'BRICK STOMP',    color: '#facc15', spawnHazard: 'lego', otg: true },
     },
     moveList: [
-      { name: 'Howzat Bouncer', input: '5S (Neutral)', desc: 'Fast seam-skidding cricket ball' },
-      { name: 'Toolbox Slam', input: '6S/4S (Side)', desc: 'Overhead guard-crushing wrench smash' },
+      { name: 'Toolbox Slam', input: '5S (Neutral)', desc: 'Overhead guard-crushing wrench smash' },
+      { name: 'Howzat Bouncer', input: '6S/4S (Side)', desc: 'Fast seam-skidding cricket ball' },
       { name: 'Wrench Uppercut', input: '8S (Up)', desc: 'Tall electric anti-air stun uppercut' },
       { name: 'LEGO Spill', input: '2S (Down)', desc: 'Pours spiky LEGO bricks — agonising to step on!' },
       { name: 'Beam Me Up, Blocky!', input: 'SUPER (100%)', desc: 'LEGO Enterprise phaser & warp explosion' },

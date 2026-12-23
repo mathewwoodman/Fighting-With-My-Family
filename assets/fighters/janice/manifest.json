@@ -251,15 +251,15 @@
       "baselineY": 256
     },
     "special1": {
-      "src": "assets/fighters/janice/special1.webp",
-      "frames": 12,
-      "fps": 14,
+      "src": "assets/fighters/janice/special1.png",
+      "frames": 16,
+      "fps": 16,
       "loop": false,
-      "scaleApplied": 0.682,
-      "cellWidth": 380,
-      "cellHeight": 280,
-      "anchorX": 190,
-      "baselineY": 256
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
     },
     "special2": {
       "src": "assets/fighters/janice/special2.webp",
@@ -323,6 +323,83 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.734
+    },
+    "specialUp": {
+      "src": "assets/fighters/janice/specialUp.png",
+      "frames": 16,
+      "fps": 15,
+      "loop": false,
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "specialDown": {
+      "src": "assets/fighters/janice/specialDown.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "flyingSpiral": {
+      "src": "assets/fighters/janice/flyingSpiral.png",
+      "frames": 16,
+      "fps": 18,
+      "loop": true,
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeNeutral": {
+      "src": "assets/fighters/janice/chargeNeutral.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeFwd": {
+      "src": "assets/fighters/janice/chargeFwd.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeUp": {
+      "src": "assets/fighters/janice/chargeUp.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
+    },
+    "chargeDown": {
+      "src": "assets/fighters/janice/chargeDown.png",
+      "frames": 16,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.535,
+      "anchorX": 140,
+      "baselineY": 224,
+      "cellWidth": 280,
+      "cellHeight": 240
     }
   }
 }

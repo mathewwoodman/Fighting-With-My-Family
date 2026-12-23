@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223h';
-import { assets } from './sprites.js?v=20261223h';
-import { sound } from './audio.js?v=20261223h';
-import { FighterAI } from './ai.js?v=20261223h';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223i';
+import { assets } from './sprites.js?v=20261223i';
+import { sound } from './audio.js?v=20261223i';
+import { FighterAI } from './ai.js?v=20261223i';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1151,9 +1151,25 @@ export class FightingEngine {
       // Seamless Charged Heavy Attack (hold Heavy Punch or Heavy Kick past frame 2 up to 54F!)
       const isChargeable = (f.currentMoveKey === 'heavyPunch' || f.currentMoveKey === 'heavyKick') && f.grounded;
       if (isChargeable && f.moveFrame === 2 && f.holdHeavy && f.chargeFrames < 54) {
+        if (!f.isCharging) {
+          const fAssetsC = assets.getFighterAssets(f.def.id);
+          const manAnims = fAssetsC?.manifest?.animations || {};
+          const cKey = f.chargeDir === 'up' ? 'chargeUp'
+            : f.chargeDir === 'down' ? 'chargeDown'
+            : (f.chargeDir === 'fwd' ? (manAnims.chargeFwd ? 'chargeFwd' : 'chargeNeutral') : (manAnims.chargeNeutral ? 'chargeNeutral' : 'chargeFwd'));
+          if (manAnims[cKey] && fAssetsC?.images?.[cKey]) {
+            f.setAnim(cKey, true);
+            f.usingBespokeChargeAnim = true;
+          } else {
+            f.usingBespokeChargeAnim = false;
+          }
+        }
         f.isCharging = true;
         f.chargeFrames++;
         f.chargeLevel = Math.min(1, f.chargeFrames / 54);
+        if (f.usingBespokeChargeAnim) {
+          f.animFrame = Math.min(5, Math.floor(f.chargeLevel * 5.99));
+        }
         if (f.chargeFrames % 12 === 0 && this.mode !== 'demo') sound.play('chargeTick');
         const col = f.chargeLevel >= 0.85 ? '#f97316' : (f.chargeLevel >= 0.5 ? '#facc15' : '#fde047');
         if (f.chargeFrames % 2 === 0) {
@@ -1185,6 +1201,10 @@ export class FightingEngine {
       }
       if (f.isCharging) {
         f.isCharging = false;
+        if (f.usingBespokeChargeAnim) {
+          f.animFrame = 6; // Snap straight into the explosive release frames (6..15)!
+          f.usingBespokeChargeAnim = false;
+        }
         if (f.chargeLevel >= 0.35) {
           const isMax = f.chargeLevel >= 0.85;
           const relCol = isMax ? '#f97316' : '#fde047';
@@ -3301,8 +3321,11 @@ export class FightingEngine {
       if (!cFlavor?.extraLaunchY && cFlavor?.suctionKb === undefined) {
         defender.spiralTimer = 46 + Math.round(charge * 22);
         defender.spiralAngle = 0;
+        const defAssets = assets.getFighterAssets(defender.def.id);
+        defender.setAnim(defAssets?.images?.flyingSpiral ? 'flyingSpiral' : 'hitAir', true);
+      } else {
+        defender.setAnim('hitAir', true);
       }
-      defender.setAnim('hitAir', true);
       if (!cFlavor) {
         this.spawnCallout(impactX, impactY - 110, charge >= 0.85 ? 'SPIRAL BLAST!' : 'LAUNCH!', '#f97316', 1.25);
       }
@@ -4725,13 +4748,22 @@ export class FightingEngine {
       }
       ctx.restore();
 
-      // Rotate fighter perfectly horizontally along flight axis + tight longitudinal barrel-roll spin!
-      ctx.translate(0, -168);
-      ctx.rotate(dir * Math.PI * 0.5 + tilt);
-      const rc = Math.cos(f.spiralAngle * 2.8);
-      const roll = (rc >= 0 ? 1 : -1) * Math.max(0.26, Math.abs(rc));
-      ctx.scale(f.facing * scale * roll, scale);
-      ctx.translate(0, 135 / scale);
+      const usingBespokeSpiral = f.anim === 'flyingSpiral' && !!fAssets.images.flyingSpiral;
+      if (usingBespokeSpiral) {
+        // Sheet is already drawn spinning horizontally flying RIGHT (head right, wind rings trailing left)!
+        ctx.translate(0, -148);
+        ctx.rotate(tilt * 0.5);
+        ctx.scale(dir * scale, scale);
+        ctx.translate(0, 104); // places sprite center (y = 120-224 = -104) right at -148!
+      } else {
+        // Fallback: rotate hitAir horizontally along flight axis + longitudinal barrel-roll spin!
+        ctx.translate(0, -168);
+        ctx.rotate(dir * Math.PI * 0.5 + tilt);
+        const rc = Math.cos(f.spiralAngle * 2.8);
+        const roll = (rc >= 0 ? 1 : -1) * Math.max(0.26, Math.abs(rc));
+        ctx.scale(f.facing * scale * roll, scale);
+        ctx.translate(0, 135 / scale);
+      }
     } else {
       ctx.scale(f.facing * scale, scale);
     }
