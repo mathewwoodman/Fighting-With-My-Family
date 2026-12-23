@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223n';
-import { assets } from './sprites.js?v=20261223n';
-import { sound } from './audio.js?v=20261223n';
-import { FighterAI } from './ai.js?v=20261223n';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223o';
+import { assets } from './sprites.js?v=20261223o';
+import { sound } from './audio.js?v=20261223o';
+import { FighterAI } from './ai.js?v=20261223o';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
