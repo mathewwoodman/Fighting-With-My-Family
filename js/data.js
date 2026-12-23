@@ -1257,18 +1257,18 @@ export const FIGHTERS = [
       super: {
         id: 'phasersToBrick',
         name: 'BEAM ME UP, BLOCKY!',
-        anim: 'super_1a',
+        anim: 'super_1b',
         superSequence: [
-          'super_1a', 'super_1b', 'super_2a', 'super_2b',
-          'super_3a', 'super_3b', 'super_4a', 'super_4b', 'super_5',
+          'super_1b', 'super_2a', 'super_2b',
+          'super_4a', 'super_4b', 'super_5',
         ],
-        superSeqSplits: [0, 12, 46, 68, 80, 112, 144, 174, 194],
+        superSeqSplits: [0, 62, 98, 116, 176, 232],
         type: 'multiSuper',
         superKind: 'phasersToBrick',
         height: 'mid',
-        startup: 88,
-        active: 106,
-        recovery: 38,
+        startup: 116,
+        active: 116,
+        recovery: 68,
         damage: 46,          // 5 orbital phaser hits + big warp finisher!
         finalDamage: 88,
         chip: 14,
@@ -1281,7 +1281,7 @@ export const FIGHTERS = [
         launchY: -390,
         finalLaunchY: -660,
         guardDmg: 18,
-        hitSchedule: [90, 102, 114, 126, 138, 152],
+        hitSchedule: [124, 134, 144, 154, 164, 206],
         hitboxes: [
           { x: 40, y: -440, w: 500, h: 440 },
           { x: 80, y: -440, w: 620, h: 440 },
@@ -1297,7 +1297,7 @@ export const FIGHTERS = [
         canCancelInto: [],
         uninterruptible: true,
         otg: true,
-        invulnFrames: 232,
+        invulnFrames: 300,
       },
       throw: {
         ...COMMON_MOVES.throw,

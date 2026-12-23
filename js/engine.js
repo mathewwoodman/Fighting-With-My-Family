@@ -624,7 +624,7 @@ export class FightingEngine {
 
     // Animations & trailing HP bars
     for (const f of [this.p1, this.p2]) {
-      if (!f.currentMove?.superSequence && f.currentMove?.superKind !== 'packingLight') {
+      if (!f.currentMove?.superSequence && f.currentMove?.superKind !== 'packingLight' && f.currentMove?.superKind !== 'phasersToBrick') {
         f.tickAnim(GAME_CONFIG.fixedDt);
       }
       if (f.displayHp > f.hp) {
@@ -1079,7 +1079,7 @@ export class FightingEngine {
         }
       }
       // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
-      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper') {
+      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick') {
         f._superPaceTick = (f._superPaceTick || 0) + 1;
         if (f._superPaceTick % 5 === 0) {
           f.vx = 0;
@@ -1088,7 +1088,7 @@ export class FightingEngine {
       }
       f.moveFrame++;
       // Variable-length multi-sheet custom super sequence playback!
-      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits) && m.superKind !== 'avalancheDisaster') {
+      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits) && m.superKind !== 'avalancheDisaster' && m.superKind !== 'phasersToBrick') {
         const splits = m.superSeqSplits;
         let sIdx = 0;
         for (let i = 0; i < m.superSequence.length; i++) {
@@ -1266,16 +1266,57 @@ export class FightingEngine {
           sound.play('dogBark');
         }
       }
-      // ========= ANDREW: BEAM ME UP, BLOCKY! (9 MAIN strips = 113F + 4 SUPP animated VFX sheets!) =========
+      // ========= ANDREW: BEAM ME UP, BLOCKY! (6 MAIN strips = 1b -> 2a -> 2b -> 4a -> 4b -> 5, custom deliberate holds!) =========
       if (m.superKind === 'phasersToBrick') {
+        const mf = f.moveFrame;
         const shipBaseX = Math.max(this.cameraX - 280, Math.min(this.cameraX + 280, f.x + f.facing * 24));
         const shipBaseY = 212;
-        if (f.moveFrame === 12) {
+
+        // Custom non-linear frame pacing: crisp build-up, dramatic holds on iconic poses (especially ENGAGE!)
+        if (mf < 32) {
+          // super_1b F0..8: pick up & hoist box overhead
+          f.anim = 'super_1b';
+          f.animFrame = Math.min(8, Math.floor((mf / 32) * 9));
+        } else if (mf < 62) {
+          // super_1b F9..15: hang longer on lid burst & brick eruption!
+          f.anim = 'super_1b';
+          f.animFrame = 9 + Math.min(6, Math.floor(((mf - 32) / 30) * 7));
+        } else if (mf < 98) {
+          // super_2a F0..10: dramatic arms-wide sky command (hang extra on F5!)
+          f.anim = 'super_2a';
+          const t = (mf - 62) / 36;
+          f.animFrame = t < 0.35 ? Math.floor((t / 0.35) * 5) : (t < 0.62 ? 5 : 6 + Math.min(4, Math.floor(((t - 0.62) / 0.38) * 5)));
+        } else if (mf < 116) {
+          // super_2b F0..5: braced wind-up as Enterprise bow charges
+          f.anim = 'super_2b';
+          f.animFrame = Math.min(5, Math.floor(((mf - 98) / 18) * 6));
+        } else if (mf < 150) {
+          // super_4a F0..7: signal to SHOOT! (linger on glowing forward point F1..F4!)
+          f.anim = 'super_4a';
+          const t = (mf - 116) / 34;
+          f.animFrame = t < 0.14 ? 0 : (t < 0.72 ? (1 + Math.min(3, Math.floor(((t - 0.14) / 0.58) * 4))) : (5 + Math.min(2, Math.floor(((t - 0.72) / 0.28) * 3))));
+        } else if (mf < 176) {
+          // super_4a F8..15: bright flash recoil & raise arm to shield eyes
+          f.anim = 'super_4a';
+          f.animFrame = 8 + Math.min(7, Math.floor(((mf - 150) / 26) * 8));
+        } else if (mf < 232) {
+          // super_4b F0..9: LONG dramatic ENGAGE! hold (jacket whipping in warp wind whilst firing & warping!)
+          f.anim = 'super_4b';
+          const t = (mf - 176) / 56;
+          f.animFrame = t < 0.22 ? Math.floor((t / 0.22) * 3) : (t < 0.80 ? (3 + Math.min(4, Math.floor(((t - 0.22) / 0.58) * 5))) : (8 + Math.min(1, Math.floor(((t - 0.80) / 0.20) * 2))));
+        } else {
+          // super_5 F0..15: recover, dust jacket, hang on cap-tip (F9..10) & crossed arms (F12..15)!
+          f.anim = 'super_5';
+          const t = Math.min(0.9999, (mf - 232) / 68);
+          f.animFrame = t < 0.45 ? Math.floor((t / 0.45) * 8) : (t < 0.74 ? (8 + Math.min(3, Math.floor(((t - 0.45) / 0.29) * 4))) : (12 + Math.min(3, Math.floor(((t - 0.74) / 0.26) * 4))));
+        }
+
+        if (mf === 12) {
           this.spawnCallout(f.x, f.y - 295, 'BEAM ME UP, BLOCKY!', '#38bdf8', 1.24);
           sound.play('beamTransporter');
         }
-        // SUPP 06: LEGO Enterprise Assembly — spawn at Sheet 01 Frame 12 (mf = 37) overlaid directly above Andrew!
-        if (f.moveFrame === 37) {
+        // SUPP 06: LEGO Enterprise Assembly — spawns right as bricks burst out of box lid (mf = 40)!
+        if (mf === 40) {
           f.entX = shipBaseX;
           f.entY = shipBaseY;
           this.superEffects.push({
@@ -1284,34 +1325,34 @@ export class FightingEngine {
             x: shipBaseX,
             y: shipBaseY,
             facing: f.facing,
-            life: 150,   // accommodates ~20% slower cinematic pacing; explicitly cleared on mf === 148 warp streak!
-            maxLife: 150,
+            life: 170,   // synced cleanly from mf 40 -> 202 (cleared right into Warp Streak!)
+            maxLife: 170,
           });
           sound.play('beamTransporter');
         }
-        // SUPP 07: Orbital Phaser Beam — spawn at Sheet 03 Frame 01 (mf = 80) straight from ship bow sweeping onto opponent!
-        if (f.moveFrame === 80) {
+        // SUPP 07: Orbital Phaser Beam — fires as Andrew signals to shoot on super_4a (mf = 122)!
+        if (mf === 122) {
           sound.play('phaserBlast');
           this.triggerShake(14, 34);
           this.spawnCallout(f.x + f.facing * 250, 210, 'PHASERS TO BRICK!', '#fbbf24', 1.32);
         }
-        if (f.moveFrame >= 80 && f.moveFrame <= 140) {
-          const t = (f.moveFrame - 80) / 60;
+        if (mf >= 122 && mf <= 196) {
+          const t = (mf - 122) / 74;
           const beamTargetX = opp ? (opp.x + (Math.sin(t * Math.PI * 2) * 30)) : (f.x + f.facing * (180 + t * 440));
           const sx = (f.entX ?? shipBaseX) + f.facing * 124;
           const sy = (f.entY ?? shipBaseY) - 6;
-          if ((f.moveFrame - 80) % 15 === 0) {
+          if ((mf - 122) % 16 === 0) {
             this.superEffects.push({
               kind: 'andrewPhaserBeam',
               x: sx,
               y: sy,
               ex: beamTargetX,
               ey: this.stage.floorY - 40,
-              life: 20,
-              maxLife: 20,
+              life: 22,
+              maxLife: 22,
             });
           }
-          if (f.moveFrame % 3 === 0) {
+          if (mf % 3 === 0) {
             const brickCols = ['#ef4444', '#facc15', '#2563eb', '#22c55e', '#f97316', '#ffffff'];
             for (let b = 0; b < 2; b++) {
               this.particles.push({
@@ -1329,22 +1370,21 @@ export class FightingEngine {
             this.spawnDust(beamTargetX, this.stage.floorY, 2);
           }
         }
-        // Warp charge-up hum & violent shaking rings!
-        if (f.moveFrame === 118) {
+        // Warp charge-up hum & shaking cyan rings during the LONG super_4b brace!
+        if (mf === 176) {
           sound.play('warpCharge');
-          this.triggerShake(10, 28);
+          this.triggerShake(12, 34);
           this.spawnCallout(f.entX ?? shipBaseX, 240, 'WARP SPEED!', '#38bdf8', 1.38);
         }
-        if (f.moveFrame >= 118 && f.moveFrame < 148 && f.moveFrame % 4 === 0) {
+        if (mf >= 176 && mf < 202 && mf % 4 === 0) {
           const sx = f.entX ?? shipBaseX;
           const sy = f.entY ?? shipBaseY;
           this.particles.push({
-            kind: 'ring', x: sx, y: sy, r: 42, vr: 15, life: 14, maxLife: 14, color: '#38bdf8',
+            kind: 'ring', x: sx, y: sy, r: 42, vr: 15, life: 16, maxLife: 16, color: '#38bdf8',
           });
         }
-        // SUPP 08: Directed Warp Speed Streak Flash — rockets straight from Enterprise into the opponent (mf = 148)!
-        if (f.moveFrame === 148) {
-          // Clear any lingering phaser beam & Enterprise right as the warp streak cuts in razor clean!
+        // SUPP 08: Directed Warp Speed Streak Flash — rockets straight from Enterprise into the opponent (mf = 202)!
+        if (mf === 202) {
           this.superEffects = this.superEffects.filter((e) => e.kind !== 'andrewPhaserBeam' && e.kind !== 'andrewEntAssembly');
           const sx = f.entX ?? shipBaseX;
           const sy = f.entY ?? shipBaseY;
@@ -1353,8 +1393,8 @@ export class FightingEngine {
           f.warpTargetX = tx;
           f.warpTargetY = ty;
           sound.play('warpSnap');
-          this.triggerShake(24, 22);
-          this.spawnCallout(this.cameraX, 168, 'ENGAGE!', '#e0f2fe', 1.52);
+          this.triggerShake(26, 26);
+          this.spawnCallout(this.cameraX, 168, 'ENGAGE!', '#e0f2fe', 1.62);
           this.superEffects.push({
             kind: 'andrewWarpStreak',
             x: sx,
@@ -1362,12 +1402,12 @@ export class FightingEngine {
             ex: tx,
             ey: ty,
             facing: f.facing,
-            life: 26,
-            maxLife: 26,
+            life: 32,
+            maxLife: 32,
           });
         }
-        // SUPP 09: LEGO Cloud Eruption — impacts directly on the opponent at the end of the warp streak (mf = 164)!
-        if (f.moveFrame === 164) {
+        // SUPP 09: LEGO Cloud Eruption — explodes directly on the opponent right as super_5 begins (mf = 232)!
+        if (mf === 232) {
           const tx = f.warpTargetX ?? (opp ? opp.x : (f.x + f.facing * 420));
           const ty = f.warpTargetY ?? (opp ? opp.y - 140 : (this.stage.floorY - 150));
           this.superEffects.push({
@@ -1375,10 +1415,10 @@ export class FightingEngine {
             x: tx,
             y: ty,
             facing: f.facing,
-            life: 44,
-            maxLife: 44,
+            life: 50,
+            maxLife: 50,
           });
-          this.triggerShake(18, 18);
+          this.triggerShake(18, 20);
           const brickCols = ['#ef4444', '#facc15', '#2563eb', '#22c55e', '#f97316', '#ffffff', '#cbd5e1', '#38bdf8'];
           for (let b = 0; b < 44; b++) {
             const ang = Math.random() * Math.PI * 2;
@@ -1397,8 +1437,8 @@ export class FightingEngine {
             });
           }
         }
-        // Poochon beams in right beside Andrew as the colorful LEGO rain settles!
-        if (f.moveFrame === 176) {
+        // Poochon beams in beside Andrew as he dusts off his jacket!
+        if (mf === 246) {
           const dogX = Math.max(this.stageLeft + 40, Math.min(this.stageRight - 40, f.x + f.facing * 128));
           sound.play('beamTransporter');
           this.superEffects.push({
@@ -1408,7 +1448,7 @@ export class FightingEngine {
             kind: 'poochonPopup', x: dogX, y: this.stage.floorY, facing: f.facing, life: 56, maxLife: 56,
           });
         }
-        if (f.moveFrame === 188) {
+        if (mf === 260) {
           sound.play('dogBark');
           this.spawnCallout(f.x + f.facing * 128, this.stage.floorY - 190, 'WOOF!', '#38bdf8', 1.1);
         }
@@ -3919,8 +3959,8 @@ export class FightingEngine {
     }
 
     // Blinding cyan glow flash during Andrew's "ENGAGE!" point climax!
-    if (f.def.id === 'andrew' && f.state === 'attack' && f.currentMove?.superKind === 'phasersToBrick' && f.moveFrame >= 146 && f.moveFrame <= 158) {
-      const p = 1 - Math.abs(f.moveFrame - 151) / 7;
+    if (f.def.id === 'andrew' && f.state === 'attack' && f.currentMove?.superKind === 'phasersToBrick' && f.moveFrame >= 196 && f.moveFrame <= 220) {
+      const p = 1 - Math.abs(f.moveFrame - 206) / 14;
       ctx.filter = `brightness(${(1.25 + p * 0.55).toFixed(2)}) saturate(1.3) drop-shadow(0 0 ${Math.round(14 + p * 22)}px #38bdf8)`;
     }
     // Star Trek transporter beam dissolve/rematerialize shimmer (Andrew's Beam Me Up throw!)
@@ -4909,27 +4949,27 @@ export class FightingEngine {
     } else if (fx.kind === 'andrewEntAssembly') {
       const strip = assets.getSfxImage('andrewEntAssembly');
       if (strip) {
-        const elapsed = fx.maxLife - fx.life; // 0 .. 112
+        const elapsed = fx.maxLife - fx.life; // 0 .. ~162 (mf 40 -> 202)
         let fi = 0;
         let shake = 0;
-        if (elapsed < 42) {
+        if (elapsed < 72) {
           // Tornado vortex -> bricks snapping together into Enterprise (frames 0..7)
-          fi = Math.min(7, Math.floor((elapsed / 42) * 8));
-        } else if (elapsed < 80) {
+          fi = Math.min(7, Math.floor((elapsed / 72) * 8));
+        } else if (elapsed < 136) {
           // Golden power-up -> bow phaser charging/firing (frames 8..11)
-          fi = 8 + Math.min(3, Math.floor(((elapsed - 42) / 38) * 4));
+          fi = 8 + Math.min(3, Math.floor(((elapsed - 72) / 64) * 4));
         } else {
           // Violent warp-charge shaking & cyan nacelle flare (frames 12..15)
-          const wt = (elapsed - 80) / 32;
+          const wt = Math.min(1, (elapsed - 136) / 28);
           fi = 12 + Math.min(3, Math.floor(wt * 4));
           shake = 3 + wt * 11;
         }
-        const bob = Math.sin(this.frameCount * 0.14) * (elapsed < 80 ? 7 : 2);
+        const bob = Math.sin(this.frameCount * 0.14) * (elapsed < 136 ? 7 : 2);
         const jx = shake ? (Math.random() - 0.5) * shake * 2 : 0;
         const jy = shake ? (Math.random() - 0.5) * shake * 1.5 : 0;
         ctx.translate(fx.x + jx, fx.y + bob + jy);
         ctx.scale(fx.facing, 1);
-        ctx.filter = elapsed >= 80
+        ctx.filter = elapsed >= 136
           ? 'drop-shadow(0 0 28px rgba(56, 189, 248, 0.9))'
           : 'drop-shadow(0 10px 24px rgba(56, 189, 248, 0.55))';
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -210, -210, 420, 420);
