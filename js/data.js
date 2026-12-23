@@ -1381,32 +1381,31 @@ export const FIGHTERS = [
         canCancelInto: ['super'],
       },
       special2: {
-        id: 'luggageDrop',
-        name: 'LUGGAGE DROP',
+        id: 'passportStamp',
+        name: 'PASSPORT STAMP!',
         anim: 'special2',
-        fallbackAnim: 'crouchKick',
+        fallbackAnim: 'heavyPunch',
         type: 'attack',
-        height: 'low',
+        height: 'mid',
         startup: 10,
         active: 11,
         recovery: 17,
-        spawnHazard: 'luggage',
-        hazardDuration: 135,
-        damage: 108,
+        damage: 112,
         chip: 16,
-        hitstun: 30,
+        hitstun: 32,
         blockstun: 14,
         hitstop: 9,
-        knockback: 260,
-        launchY: -520,
+        pushback: 34,
+        knockback: 290,
+        launchY: -470,
         knockdown: true,
         otg: true,
         meterGain: 15,
         guardDmg: 26,
-        hitbox: { x: 10, y: -145, w: 220, h: 145 },
+        hitbox: { x: 10, y: -235, w: 235, h: 195 },
         spark: 'heavy',
         sound: 'briefcaseThud',
-        trailColor: '#d97706',
+        trailColor: '#ef4444',
         canCancelInto: ['super'],
       },
       super: {
@@ -1607,15 +1606,17 @@ export function getExMoveData(fighterDef, moveKey) {
     ex.guardDmg = 36;
     ex.wallBounce = true;
   } else if (id === 'paul' && moveKey === 'special2') {
-    ex.startup = 10;
-    ex.recovery = 17;
+    ex.startup = 9;
+    ex.recovery = 16;
     ex.armorFrames = [2, 12];
-    ex.hazardDuration = 155;
-    ex.damage = 128;
-    ex.chip = 20;
-    ex.guardDmg = 34;
-    ex.knockback = 380;
-    ex.launchY = -560;
+    ex.reflectFrames = [4, 16];
+    ex.hitbox = { x: 10, y: -250, w: 265, h: 215 };
+    ex.damage = 138;
+    ex.chip = 22;
+    ex.guardDmg = 36;
+    ex.knockback = 480;
+    ex.launchY = -540;
+    ex.wallBounce = true;
     ex.otg = true;
   } else if (id === 'paul' && moveKey === 'specialDown') {
     ex.startup = 11;
@@ -1714,7 +1715,7 @@ const PHASE3_KITS = {
   paul: {
     archetype: 'ALL-ROUNDER',
     archetypeColor: '#f59e0b',
-    neutralSpecial: 'special2', // 5S Travel placeholder (Luggage Drop)
+    neutralSpecial: 'special2', // 5S Passport Stamp! (BOARDED! / DELAYED!)
     sideSpecial: 'special1',    // 6S/4S Hulkamania Big Boot!
     specialUp: {
       id: 'europeanCupLift',
@@ -1805,7 +1806,7 @@ const PHASE3_KITS = {
       down: { id: 'nineIronCrater',  name: 'NINE-IRON CRATER',      color: '#f59e0b', otg: true, quake: true, extraGuardDmg: 22 },
     },
     moveList: [
-      { name: 'Luggage Drop', input: '5S (Neutral)', desc: 'Low suitcase shockwave & trap (travel TBD)' },
+      { name: 'Passport Stamp!', input: '5S (Neutral)', desc: 'BOARDED!/DELAYED! ink slam (EX reflects!)' },
       { name: 'Hulkamania Big Boot!', input: '6S/4S (Side)', desc: 'Yellow bandana, shades & charging boot!' },
       { name: 'European Cup Lift', input: '8S (Up)', desc: 'Raises the Champions League trophy overhead!' },
       { name: 'Bogey Tantrum!', input: '2S (Down)', desc: 'Golf-bag slam & bouncing stray golf ball!' },

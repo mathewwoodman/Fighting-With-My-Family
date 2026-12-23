@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223l';
-import { assets } from './sprites.js?v=20261223l';
-import { sound } from './audio.js?v=20261223l';
-import { FighterAI } from './ai.js?v=20261223l';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223m';
+import { assets } from './sprites.js?v=20261223m';
+import { sound } from './audio.js?v=20261223m';
+import { FighterAI } from './ai.js?v=20261223m';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -178,6 +178,7 @@ class Fighter {
     this.cannonballPhase2 = false;
     this.cannonballSplashed = false;
     this.bigBootTriggered = false;
+    this.passportStamped = false;
     this.chargeFrames = 0;
     this.chargeLevel = 0;
     this.chargeDir = chargeDir || 'fwd';
@@ -1423,6 +1424,41 @@ export class FightingEngine {
             color: b % 2 === 0 ? '#fde047' : '#dc2626',
           });
         }
+      }
+      // Paul 5S Passport Stamp! Giant BOARDED! / DELAYED! (EX: DENIED!) circular ink seal!
+      if (m.id === 'passportStamp' && !f.passportStamped && f.moveFrame >= (m.startup || 10)) {
+        f.passportStamped = true;
+        f._stampToggle = !f._stampToggle;
+        const label = m.isEX ? 'DENIED!' : (f._stampToggle ? 'BOARDED!' : 'DELAYED!');
+        const inkCol = m.isEX ? '#dc2626' : (f._stampToggle ? '#16a34a' : '#dc2626');
+        const sx = f.x + f.facing * 162;
+        const sy = f.y - 165;
+        this.superEffects.push({
+          kind: 'passportStamp',
+          x: sx,
+          y: sy,
+          label,
+          color: inkCol,
+          isEX: !!m.isEX,
+          angle: (Math.random() - 0.5) * 0.22 - 0.08 * f.facing,
+          life: 44,
+          maxLife: 44,
+        });
+        this.particles.push({ kind: 'ring', x: sx, y: sy, r: 42, vr: m.isEX ? 16 : 11, life: 16, maxLife: 16, color: m.isEX ? '#fde047' : inkCol });
+        for (let k = 0; k < (m.isEX ? 16 : 11); k++) {
+          const ang = (Math.PI * 2 * k) / (m.isEX ? 16 : 11) + Math.random() * 0.3;
+          const spd = 120 + Math.random() * 200;
+          this.particles.push({
+            x: sx, y: sy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: 4 + Math.random() * 4.5,
+            life: 18, maxLife: 18,
+            color: (m.isEX && k % 3 === 0) ? '#fde047' : inkCol,
+          });
+        }
+        this.triggerShake(m.isEX ? 10 : 7, m.isEX ? 9 : 7);
+        if (m.sound) sound.play(m.sound);
       }
       // Dale 2S Cannonball Dive! 2-hit leap up -> pool cannonball crash down! (Landing splash triggers in updateFighterPhysics!)
       if (m.id === 'cannonballDive') {
@@ -6224,6 +6260,52 @@ export class FightingEngine {
         ctx.scale(fx.facing, 1);
         ctx.drawImage(dog, -68, -162 - hop, 136, 160);
       }
+    } else if (fx.kind === 'passportStamp') {
+      // Giant tilted rubber airport passport ink stamp ("BOARDED!" / "DELAYED!" / EX "DENIED!")
+      const age = fx.maxLife - fx.life;
+      const slam = age < 4 ? (1.55 - age * 0.14) : 1.0;
+      const alpha = fx.life < 12 ? (fx.life / 12) : 0.94;
+      const col = fx.color || '#dc2626';
+      ctx.translate(fx.x, fx.y);
+      ctx.rotate(fx.angle || -0.14);
+      ctx.scale(slam, slam);
+      ctx.globalAlpha = Math.max(0, alpha);
+      // Soft cream backing halo so ink reads sharply over any stage
+      ctx.fillStyle = fx.isEX ? 'rgba(254, 240, 138, 0.22)' : 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 68, 0, Math.PI * 2);
+      ctx.fill();
+      // Outer thick ink ring + inner ring
+      ctx.strokeStyle = col;
+      ctx.lineWidth = fx.isEX ? 9 : 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, 64, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Center banner bar
+      ctx.fillStyle = fx.isEX ? '#7f1d1d' : '#ffffff';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(-78, -22, 156, 44, 6);
+      ctx.fill();
+      ctx.stroke();
+      // Bold stamped label
+      ctx.font = '900 28px "Impact", "Arial Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = fx.isEX ? '#fde047' : col;
+      ctx.fillText(fx.label || 'BOARDED!', 0, 1);
+      // Tiny top/bottom stamp details
+      ctx.font = '800 11px "Arial Black", sans-serif';
+      ctx.fillStyle = fx.isEX ? '#fde047' : col;
+      ctx.fillText('★ PASSPORT ★', 0, -34);
+      ctx.fillText(fx.isEX ? 'REFLECT!' : 'CUSTOMS OK', 0, 35);
     }
     ctx.restore();
   }
