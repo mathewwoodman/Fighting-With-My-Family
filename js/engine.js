@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223f';
-import { assets } from './sprites.js?v=20261223f';
-import { sound } from './audio.js?v=20261223f';
-import { FighterAI } from './ai.js?v=20261223f';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223g';
+import { assets } from './sprites.js?v=20261223g';
+import { sound } from './audio.js?v=20261223g';
+import { FighterAI } from './ai.js?v=20261223g';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -3101,7 +3101,7 @@ export class FightingEngine {
       return;
     }
 
-    // Britt 2S Shutter Counter: blinds & stuns attacker when struck during counter window!
+    // Britt 2S Shake It Off!: shrugs off hits in a glittering Eras counter flash!
     const defMove = defender.currentMove;
     const defCounter =
       defMove?.counterFrames &&
@@ -3116,10 +3116,10 @@ export class FightingEngine {
       defender.counterTriggered = true;
       defender.hasHitCurrentMove = true;
       defender.flashTimer = 10;
-      defender.flashColor = '#fde047';
+      defender.flashColor = '#f472b6';
       defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 12);
       const cDmg = defMove.damage || 105;
-      this.applyDamage(defender, attacker, cDmg, 10, false, 'COUNTER FLASH!');
+      this.applyDamage(defender, attacker, cDmg, 10, false, 'SHAKE IT OFF!');
       attacker.state = 'hit';
       attacker.stunTimer = defMove.hitstun || 36;
       attacker.vx = -attacker.facing * 260;
@@ -3127,7 +3127,23 @@ export class FightingEngine {
       attacker.grounded = false;
       attacker.setAnim('hitAir', true);
       this.spawnSpark(impactX, impactY, 'flash');
-      this.particles.push({ kind: 'ring', x: defender.x + defender.facing * 45, y: defender.y - 190, r: 68, vr: 18, life: 16, maxLife: 16, color: '#fde047' });
+      const erasColors = ['#f472b6', '#fde047', '#c084fc', '#f9a8d4', '#fff'];
+      for (let s = 0; s < 14; s++) {
+        const ang = (Math.PI * 2 * s) / 14 + Math.random() * 0.25;
+        const spd = 190 + Math.random() * 240;
+        this.particles.push({
+          kind: 'star',
+          x: defender.x,
+          y: defender.y - 175,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          r: 6 + Math.random() * 5,
+          life: 24,
+          maxLife: 24,
+          color: erasColors[s % erasColors.length],
+        });
+      }
+      this.particles.push({ kind: 'ring', x: defender.x, y: defender.y - 175, r: 72, vr: 20, life: 18, maxLife: 18, color: '#f472b6' });
       this.triggerShake(11, 12);
       sound.play('cameraFlash');
       return;
@@ -4214,14 +4230,30 @@ export class FightingEngine {
         ctx.restore();
       }
       if (f.state === 'attack' && mv?.counterFrames && f.moveFrame >= mv.counterFrames[0] && f.moveFrame <= mv.counterFrames[1]) {
-        const gx = f.x + f.facing * 52;
-        const gy = f.y - 205;
+        const gx = f.x;
+        const gy = f.y - 175;
+        const rPulse = 58 + Math.sin(this.frameCount * 0.45) * 8;
         ctx.save();
-        ctx.strokeStyle = '#fde047';
+        ctx.strokeStyle = '#f472b6';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(gx, gy, 34 + Math.sin(this.frameCount * 0.6) * 8, 0, Math.PI * 2);
+        ctx.arc(gx, gy, rPulse, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(gx, gy, rPulse - 10, 0, Math.PI * 2);
+        ctx.stroke();
+        // Orbiting Eras shimmer stars!
+        for (let k = 0; k < 4; k++) {
+          const ang = this.frameCount * 0.16 + (Math.PI * k) / 2;
+          const sx = gx + Math.cos(ang) * rPulse;
+          const sy = gy + Math.sin(ang) * rPulse;
+          ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#f9a8d4';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }

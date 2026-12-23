@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223f';
+import { GAME_CONFIG } from './data.js?v=20261223g';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -396,7 +396,7 @@ export class FighterAI {
       return out;
     }
 
-    // 5b) Britt 2S Shutter Counter against close incoming attacks!
+    // 5b) Britt 2S Shake It Off! counter against close incoming attacks!
     if (id === 'britt' && opp.isAttacking && dist < 195 && me.grounded && this.attackCooldown === 0 && Math.random() < p.reactChance * 0.22) {
       out.dirs.down = true;
       out.action = 's1';
