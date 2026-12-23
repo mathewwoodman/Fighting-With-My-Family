@@ -170,6 +170,8 @@ class Fighter {
     this.spawnedVehicles = new Set();
     this.saberTrail = [];
     this.afterImages = [];
+    this.hideOffscreen = false;
+    this._superPaceTick = 0;
     this.snowRollAngle = 0;
     this.snowScale = 1;
     if (move.invulnFrames) {
@@ -211,13 +213,15 @@ class Fighter {
     }
 
     this.animTimer += dt;
-    let fps = meta.fps || 12;
+    let fps = meta.fps || 10;
     if (this.state === 'knockdown') {
-      fps = this.hp <= 0 ? 26 : 48; // 48fps snappy slam on regular knockdown; ~8.7fps real-time slow-mo on K.O.!
+      fps = this.hp <= 0 ? 16 : 30; // Punchy readable knockdown slam; dramatic slow-mo on K.O.
     } else if (this.anim === 'wakeup') {
-      fps = 40;
+      fps = 22;
     } else if (this.anim === 'hitAir' || this.anim === 'hitAirFront') {
-      fps = 28;
+      fps = 18;
+    } else {
+      fps = Math.min(fps, 14);
     }
     const frameDur = 1 / fps;
     while (this.animTimer >= frameDur) {
@@ -380,6 +384,8 @@ export class FightingEngine {
       f.throwData = null;
       f.saberTrail = [];
       f.afterImages = [];
+      f.hideOffscreen = false;
+      f._superPaceTick = 0;
       f.superHitsDone = null;
       f.spawnedVehicles = null;
       f.otgHitUsed = false;
@@ -466,8 +472,8 @@ export class FightingEngine {
       }
     } else {
       this.cameraZoom += (1 - this.cameraZoom) * 0.1;
-      const p1Av = this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 32 && this.p1.moveFrame < 146;
-      const p2Av = this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 32 && this.p2.moveFrame < 146;
+      const p1Av = this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 44 && this.p1.moveFrame < 298;
+      const p2Av = this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 44 && this.p2.moveFrame < 298;
       const midX = p1Av && !p2Av ? this.p2.x : p2Av && !p1Av ? this.p1.x : (this.p1.x + this.p2.x) * 0.5;
       const W = GAME_CONFIG.width;
       const targetCam = this.worldWidth > W
@@ -1072,9 +1078,17 @@ export class FightingEngine {
           }
         }
       }
+      // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
+      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper') {
+        f._superPaceTick = (f._superPaceTick || 0) + 1;
+        if (f._superPaceTick % 5 === 0) {
+          f.vx = 0;
+          return;
+        }
+      }
       f.moveFrame++;
       // Variable-length multi-sheet custom super sequence playback!
-      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits)) {
+      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits) && m.superKind !== 'avalancheDisaster') {
         const splits = m.superSeqSplits;
         let sIdx = 0;
         for (let i = 0; i < m.superSequence.length; i++) {
@@ -1119,41 +1133,63 @@ export class FightingEngine {
           });
         }
       }
-      // ========= JANICE: AVALANCHE DISASTER (4 fast pinball passes, growing bigger & clutter each pass!) =========
+      // ========= JANICE: AVALANCHE DISASTER (strictly sequential passes with clean off-screen beats!) =========
       if (m.superKind === 'avalancheDisaster') {
         const leftEdge = Math.max(this.stageLeft + 24, this.cameraX - GAME_CONFIG.width * 0.56);
         const rightEdge = Math.min(this.stageRight - 24, this.cameraX + GAME_CONFIG.width * 0.56);
         if (f.moveFrame === 1) {
           f.avalancheStartX = f.x;
+          f.avalancheStartDir = f.facing;
           f.avalancheHits = new Set();
+          f.hideOffscreen = false;
+          // Clear any stray snowball projectile so strictly ONE snowball exists on screen!
+          this.projectiles = this.projectiles.filter((pr) => pr.kind !== 'snowball');
         }
-        // Pass 1 (32..60): Small dizzy Janice rolls RIGHT off-screen
-        // Pass 2 (60..86): Medium (+bushes & street sign!) rockets LEFT off-screen
-        // Pass 3 (86..114): Large (+fluffy white Poochon barks!) tears RIGHT off-screen
-        // Pass 4 (114..146): COLOSSAL peak boulder slams LEFT -> launches opponent SKY-HIGH & explodes!
+        // Opening trip into snowball (0..44)
+        if (f.moveFrame < 44) {
+          f.anim = 'super_1';
+          f.animFrame = Math.min(15, Math.floor((f.moveFrame / 44) * 16));
+          f.hideOffscreen = false;
+          f.snowRollAngle = 0;
+          f.snowScale = 1;
+        }
+        // 4 strictly sequential passes with 14-frame off-screen pauses between each pass!
+        // Pass 1 (44..92):  rolls RIGHT off-screen (super_2 F0..7)
+        // Gap    (92..106): hidden off-screen
+        // Pass 2 (106..158): rolls LEFT off-screen (+bushes & street sign! super_2 F8..15)
+        // Gap    (158..172): hidden off-screen
+        // Pass 3 (172..226): rolls RIGHT off-screen (+fluffy white Poochon! super_3 F0..7)
+        // Gap    (226..240): hidden off-screen
+        // Pass 4 (240..298): COLOSSAL boulder slams LEFT -> launches opponent SKY-HIGH! (super_3 F8..15)
+        const baseDir = f.avalancheStartDir || 1;
         const passes = [
-          { idx: 0, s: 32, e: 60, dir: f.facing, halfW: 118, halfH: 155, dmg: 64, launchY: -360 },
-          { idx: 1, s: 60, e: 86, dir: -f.facing, halfW: 148, halfH: 195, dmg: 70, launchY: -440 },
-          { idx: 2, s: 86, e: 114, dir: f.facing, halfW: 175, halfH: 235, dmg: 74, launchY: -520 },
-          { idx: 3, s: 114, e: 146, dir: -f.facing, halfW: 210, halfH: 280, dmg: 86, launchY: -780 },
+          { idx: 0, s: 44,  e: 92,  dir: baseDir,  anim: 'super_2', fStart: 0, fCount: 8, halfW: 118, halfH: 155, dmg: 64, launchY: -360 },
+          { idx: 1, s: 106, e: 158, dir: -baseDir, anim: 'super_2', fStart: 8, fCount: 8, halfW: 148, halfH: 195, dmg: 70, launchY: -440 },
+          { idx: 2, s: 172, e: 226, dir: baseDir,  anim: 'super_3', fStart: 0, fCount: 8, halfW: 175, halfH: 235, dmg: 74, launchY: -520 },
+          { idx: 3, s: 240, e: 298, dir: -baseDir, anim: 'super_3', fStart: 8, fCount: 8, halfW: 210, halfH: 280, dmg: 86, launchY: -780 },
         ];
+        let inAnyPass = false;
         for (const p of passes) {
           if (f.moveFrame >= p.s && f.moveFrame < p.e) {
+            inAnyPass = true;
+            f.hideOffscreen = false;
             const pt = (f.moveFrame - p.s) / (p.e - p.s);
-            const fromX = p.dir > 0 ? leftEdge - 140 : rightEdge + 140;
-            const toX = p.dir > 0 ? rightEdge + 140 : leftEdge - 140;
+            const fromX = p.dir > 0 ? leftEdge - 260 : rightEdge + 260;
+            const toX = p.dir > 0 ? rightEdge + 260 : leftEdge - 260;
             f.x = p.idx === 0
               ? f.avalancheStartX + (toX - f.avalancheStartX) * pt
               : fromX + (toX - fromX) * pt;
             f.y = this.stage.floorY;
             f.facing = p.dir;
-            // Smooth forward tumbling spin (accelerates across passes 1 -> 4!)
-            f.snowRollAngle = (f.snowRollAngle || 0) + (0.24 + p.idx * 0.068);
+            f.anim = p.anim;
+            f.animFrame = p.fStart + Math.min(p.fCount - 1, Math.floor(pt * p.fCount));
+            // Smooth readable forward tumbling spin (escalates cleanly across passes 1 -> 4)
+            f.snowRollAngle = (f.snowRollAngle || 0) + (0.14 + p.idx * 0.032);
             f.snowScale = 0.96 + p.idx * 0.05;
             if (f.moveFrame === p.s) {
               this.triggerShake(8 + p.idx * 3, 10 + p.idx * 2);
               sound.play('avalancheRoll');
-              if (p.idx === 1) this.spawnCallout(f.x, this.stage.floorY - 220, 'PASS 2!', '#7dd3fc', 1.1);
+              if (p.idx === 1) this.spawnCallout(this.cameraX, 230, 'PASS 2!', '#7dd3fc', 1.15);
               if (p.idx === 2) {
                 sound.play('dogBark');
                 this.spawnCallout(this.cameraX, 230, 'WOOF! POOCHON!', '#fef08a', 1.25);
@@ -1172,7 +1208,7 @@ export class FightingEngine {
                 color: Math.random() < 0.18 && p.idx >= 1 ? '#15803d' : '#f0f9ff',
               });
             }
-            // Pinball hit check (hits once per pass, OTG supported!)
+            // Pinball hit check (hits once per pass, OTG supported, ZERO super meter gain!)
             if (opp && !f.avalancheHits.has(p.idx)) {
               const hurt = opp.getHurtbox(true, f.avalancheHits.size > 0);
               const box = { x: f.x - p.halfW, y: f.y - p.halfH, w: p.halfW * 2, h: p.halfH };
@@ -1183,6 +1219,7 @@ export class FightingEngine {
                 this.resolveHit(f, opp, {
                   ...m,
                   damage: p.dmg,
+                  meterGain: 0,
                   knockback: isFinal ? m.finalKnockback : 140 * p.dir * f.facing,
                   launchY: p.launchY,
                   knockdown: isFinal,
@@ -1194,8 +1231,18 @@ export class FightingEngine {
             }
           }
         }
+        // Strictly hide Janice completely during the off-screen pause gaps between passes!
+        if (!inAnyPass && f.moveFrame >= 44 && f.moveFrame < 298) {
+          f.hideOffscreen = true;
+          f.x = this.cameraX + GAME_CONFIG.width * 1.4;
+        }
         // Return Janice center-stage for her hilarious dizzy explosion & Poochon wag close (super_4)!
-        if (f.moveFrame === 146) {
+        if (f.moveFrame >= 298) {
+          f.hideOffscreen = false;
+          f.anim = 'super_4';
+          f.animFrame = Math.min(15, Math.floor(((f.moveFrame - 298) / 68) * 16));
+        }
+        if (f.moveFrame === 298) {
           f.snowRollAngle = 0;
           f.snowScale = 1;
           f.x = Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, f.avalancheStartX || this.cameraX));
@@ -1215,7 +1262,7 @@ export class FightingEngine {
             });
           }
         }
-        if (f.moveFrame === 168) {
+        if (f.moveFrame === 326) {
           sound.play('dogBark');
         }
       }
@@ -1237,8 +1284,8 @@ export class FightingEngine {
             x: shipBaseX,
             y: shipBaseY,
             facing: f.facing,
-            life: 112,   // lives mf 37 -> 149 (vanishes straight into the Warp Streak Flash!)
-            maxLife: 112,
+            life: 150,   // accommodates ~20% slower cinematic pacing; explicitly cleared on mf === 148 warp streak!
+            maxLife: 150,
           });
           sound.play('beamTransporter');
         }
@@ -1297,8 +1344,8 @@ export class FightingEngine {
         }
         // SUPP 08: Fullscreen Horizontal Warp Speed Streak Flash — Sheet 04 Frame 02 (mf = 148)!
         if (f.moveFrame === 148) {
-          // Clear any lingering phaser beam tail so the warp flash cuts in razor clean!
-          this.superEffects = this.superEffects.filter((e) => e.kind !== 'andrewPhaserBeam');
+          // Clear any lingering phaser beam & Enterprise right as the warp streak cuts in razor clean!
+          this.superEffects = this.superEffects.filter((e) => e.kind !== 'andrewPhaserBeam' && e.kind !== 'andrewEntAssembly');
           sound.play('warpSnap');
           this.triggerShake(24, 22);
           this.spawnCallout(this.cameraX, 168, 'ENGAGE!', '#e0f2fe', 1.52);
@@ -1361,9 +1408,9 @@ export class FightingEngine {
       // ========= PAUL: TRAVELLING LIGHT! (5 MAIN sheets = 80F + 7 SUPP prop/barrel/VFX sheets!) =========
       if (m.superKind === 'packingLight') {
         const mf = f.moveFrame;
-        // Exact world-space center of Paul's open burgundy suitcase cavity (measured from raw 256px coords x=76, y=200 vs Paul legs x=174)
-        const suitX = f.x - f.facing * 142;
-        const suitY = f.y - 78;
+        // Open suitcase cavity matched to normalized super_2..4 (~0.84x scale: raw x=76, y=200 vs Paul legs x=174)
+        const suitX = f.x - f.facing * 119;
+        const suitY = f.y - 66;
 
         // Deliberate comedic non-linear pacing: fast frantic rummaging, slower dramatic grip/barrel heave & cheeky finish!
         if (mf < 64) {
@@ -1444,6 +1491,7 @@ export class FightingEngine {
             owner: f.slot,
             def: {
               name: 'SPORTS BARRAGE', kind: 'paulSpriteProp', propKind: 'sportsCluster',
+              isSuperProp: true, meterGain: 0,
               height: mf === 72 ? 'mid' : 'low', gravity: 640,
               damage: 42, chip: 6, hitstun: 28, blockstun: 12, hitstop: 5,
               knockback: 110, launchY: -310, guardDmg: 10, otg: true,
@@ -1475,6 +1523,7 @@ export class FightingEngine {
             owner: f.slot,
             def: {
               name: 'NOSTALGIA BARRAGE', kind: 'paulSpriteProp', propKind: 'nostalgiaCluster',
+              isSuperProp: true, meterGain: 0,
               height: 'mid', gravity: 620,
               damage: 42, chip: 6, hitstun: 28, blockstun: 12, hitstop: 5,
               knockback: 115, launchY: -320, guardDmg: 10, otg: true,
@@ -1499,8 +1548,8 @@ export class FightingEngine {
             x: suitX,
             y: suitY - 20,
             facing: f.facing,
-            life: 52,    // lives mf 152 -> 204 (releases EXACTLY on heave frame 04[7]!)
-            maxLife: 52,
+            life: 90,    // stays locked overhead through slower cinematic pacing until explicitly released at mf === 204!
+            maxLife: 90,
           });
         }
         // SUPP 08: EXPLOSIVE LAUNCH of the Giant Oak Beer Barrel straight from Paul's overhead hands (mf 204)!
@@ -1509,8 +1558,8 @@ export class FightingEngine {
           this.triggerShake(14, 14);
           sound.play('toolboxSlam');
           this.spawnCallout(f.x + f.facing * 90, f.y - 310, 'LAST CALL!!', '#fb923c', 1.38);
-          const launchX = f.x + f.facing * 32;
-          const launchY = f.y - 310;
+          const launchX = f.x + f.facing * 26;
+          const launchY = f.y - 275;
           const targetX = opp ? opp.x : (f.x + f.facing * 460);
           const dist = Math.max(180, Math.abs(targetX - launchX));
           const flightVx = Math.min(820, Math.max(460, dist * 1.9));
@@ -1518,6 +1567,7 @@ export class FightingEngine {
             owner: f.slot,
             def: {
               name: 'GIANT BEER BARREL!', kind: 'paulSpriteProp', propKind: 'beerBarrelSprite',
+              isSuperProp: true, meterGain: 0,
               height: 'mid', gravity: 960,
               damage: 94, chip: 18, hitstun: 36, blockstun: 18, hitstop: 12,
               knockback: 720, launchY: -680, knockdown: true, guardDmg: 30, otg: true,
@@ -1797,6 +1847,8 @@ export class FightingEngine {
         f.currentMoveKey = null;
         f.saberTrail = [];
         f.afterImages = [];
+        f.hideOffscreen = false;
+        f._superPaceTick = 0;
         f.vx = 0;
         if (f.grounded) {
           f.state = f.crouching ? 'crouch' : 'idle';
@@ -2105,7 +2157,7 @@ export class FightingEngine {
 
     // Stage walls (left gravestones / right roadblock on Dunham Croft!)
     // Allow Janice to roll cleanly off-screen during her Avalanche Disaster pinball passes!
-    const inAvalancheRoll = f.state === 'attack' && f.currentMove?.superKind === 'avalancheDisaster' && f.moveFrame >= 32 && f.moveFrame < 146;
+    const inAvalancheRoll = f.state === 'attack' && f.currentMove?.superKind === 'avalancheDisaster' && f.moveFrame >= 44 && f.moveFrame < 298;
     if (!inAvalancheRoll) {
       if (f.x < this.stageLeft) {
         f.x = this.stageLeft;
@@ -2120,8 +2172,8 @@ export class FightingEngine {
 
   resolvePushboxes() {
     if (
-      (this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 32 && this.p1.moveFrame < 146) ||
-      (this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 32 && this.p2.moveFrame < 146)
+      (this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 44 && this.p1.moveFrame < 298) ||
+      (this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 44 && this.p2.moveFrame < 298)
     ) return;
     // Keep both fighters cleanly inside the viewport on wide scrolling stages
     const maxSep = 980;
@@ -2468,6 +2520,8 @@ export class FightingEngine {
           const iy = (Math.max(box.y, hurt.y) + Math.min(box.y + box.h, hurt.y + hurt.h)) * 0.5;
           this.resolveHit(attacker, defender, {
             ...v.def,
+            isSuperProp: true,
+            meterGain: 0,
             height: curHeight,
             sound: v.def.hitSound || (v.def.unavoidable ? 'hwCrashHeavy' : 'hwCrashLight'),
             spark: 'heavy',
@@ -2540,8 +2594,26 @@ export class FightingEngine {
   }
 
   resolveHit(attacker, defender, move, impactX, impactY, sparkType) {
-    // Gain meter for attacker
-    attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + (move.meterGain || 6));
+    // Super / ultimate moves & props MUST grant 0 meter to the attacker (also fixes legacy `meterGain || 6` bug!)
+    const isSuperMove = !!(
+      move.isSuperProp ||
+      move.superKind ||
+      move.uninterruptible ||
+      move.type === 'multiSuper' ||
+      move.type === 'hotWheelsSuper' ||
+      move.type === 'avalancheSuper' ||
+      move.type === 'superProjectile' ||
+      move.kind === 'superStar' ||
+      move.propKind === 'beerBarrelSprite' ||
+      move.propKind === 'sportsCluster' ||
+      move.propKind === 'nostalgiaCluster' ||
+      attacker.currentMoveKey === 'super'
+    );
+    const rawGain = move.meterGain ?? 6;
+    const atkMeterGain = isSuperMove ? 0 : Math.max(1, Math.round(rawGain * 0.50));
+    if (atkMeterGain > 0) {
+      attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + atkMeterGain);
+    }
 
     // Check high/low blocking! (Supports dynamic bouncing football high/low mixups!)
     const height = move._dynamicHeight || move.height || 'mid';
@@ -2565,7 +2637,7 @@ export class FightingEngine {
       defender.stunTimer = (move.blockstun || 12) + Math.round(charge * 10);
       defender.setAnim(defender.blockLow ? 'crouchBlock' : 'block', true);
       defender.hp = Math.max(1, defender.hp - (move.chip || 0) - Math.round(charge * 18));
-      defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 5);
+      defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + (isSuperMove ? 2 : 3));
       defender.guard = Math.max(0, defender.guard - (move.guardDmg || 10) - Math.round(charge * 28));
       defender.vx = attacker.facing * ((move.pushback || 22) * 9 + charge * 260);
       this.hitstop = Math.max(3, (move.hitstop || 5) - 2 + Math.round(charge * 5));
@@ -2614,7 +2686,7 @@ export class FightingEngine {
     const scale = Math.max(0.45, 1 - (attacker.comboCount - 1) * 0.1);
     const finalDmg = Math.round(dmg * scale);
     attacker.comboDamage += finalDmg;
-    defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 6);
+    defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + (isSuperMove ? 3 : 4));
 
     if (!this.firstHitClaimed && this.mode !== 'training') {
       this.firstHitClaimed = true;
@@ -3687,6 +3759,7 @@ export class FightingEngine {
   }
 
   drawFighter(f) {
+    if (f.hideOffscreen) return;
     const ctx = this.ctx;
     const fAssets = assets.getFighterAssets(f.def.id);
     if (!fAssets) return;
@@ -3812,7 +3885,7 @@ export class FightingEngine {
     const inSnowRoll = f.def.id === 'janice'
       && f.state === 'attack'
       && f.currentMove?.superKind === 'avalancheDisaster'
-      && f.moveFrame >= 32 && f.moveFrame < 146
+      && f.moveFrame >= 44 && f.moveFrame < 298
       && (f.anim === 'super_2' || f.anim === 'super_3');
     if (inSnowRoll) {
       const ss = f.snowScale || 1;
@@ -4891,22 +4964,22 @@ export class FightingEngine {
       const ow = fx.owner;
       if (strip && ow) {
         const mf = ow.moveFrame;
-        let bx = ow.x - ow.facing * 138;
-        let by = ow.y - 118;
-        let bsc = 0.62;
+        let bx = ow.x - ow.facing * 114;
+        let by = ow.y - 98;
+        let bsc = 0.56;
         let jitter = 0;
         if (mf < 182) {
           // Straining gripping barrel inside open suitcase (shaking hard!)
           const t = Math.max(0, (mf - 152) / 30);
-          by = ow.y - (104 + t * 28);
-          bsc = 0.56 + t * 0.14;
+          by = ow.y - (86 + t * 24);
+          bsc = 0.50 + t * 0.12;
           jitter = 2 + t * 5;
         } else {
           // Rising straight up from suitcase into Paul's raised hands overhead (04[0..6])!
           const t = Math.max(0, Math.min(1, (mf - 182) / 22));
-          bx = ow.x + ow.facing * (-132 + t * 150);
-          by = ow.y - (132 + t * 265);
-          bsc = 0.72 + t * 0.28;
+          bx = ow.x + ow.facing * (-110 + t * 124);
+          by = ow.y - (110 + t * 224);
+          bsc = 0.64 + t * 0.24;
           jitter = (1 - t) * 4;
         }
         const jx = jitter ? (Math.random() - 0.5) * jitter * 2 : 0;

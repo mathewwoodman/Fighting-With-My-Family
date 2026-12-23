@@ -69,7 +69,7 @@
       "frames": 6,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.507
+      "scaleApplied": 0.477
     },
     "crouch": {
       "src": "assets/fighters/andrew/crouch.webp",
@@ -90,14 +90,14 @@
       "frames": 12,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.652
     },
     "flipBack": {
       "src": "assets/fighters/andrew/flipBack.webp",
       "frames": 12,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.652
     },
     "airPunch": {
       "src": "assets/fighters/andrew/airPunch.webp",
@@ -111,14 +111,14 @@
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.652
     },
     "airKickBack": {
       "src": "assets/fighters/andrew/airKickBack.webp",
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.652
     },
     "lightPunch": {
       "src": "assets/fighters/andrew/lightPunch.webp",
@@ -281,7 +281,7 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 12,
+      "fps": 10,
       "loop": false,
       "scaleApplied": 0.805
     },
@@ -294,9 +294,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 16,
+      "fps": 12,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.716
     },
     "super_2a": {
       "src": "assets/fighters/andrew/super_2a.webp",
@@ -307,9 +307,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 14,
+      "fps": 11,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.692
     },
     "super_2b": {
       "src": "assets/fighters/andrew/super_2b.webp",
@@ -320,9 +320,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 14,
+      "fps": 11,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.692
     },
     "super_3a": {
       "src": "assets/fighters/andrew/super_3a.webp",
@@ -333,9 +333,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 16,
+      "fps": 12,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.684
     },
     "super_3b": {
       "src": "assets/fighters/andrew/super_3b.webp",
@@ -346,9 +346,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 16,
+      "fps": 12,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.7
     },
     "super_4a": {
       "src": "assets/fighters/andrew/super_4a.webp",
@@ -359,9 +359,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 16,
+      "fps": 12,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.708
     },
     "super_4b": {
       "src": "assets/fighters/andrew/super_4b.webp",
@@ -372,9 +372,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 16,
+      "fps": 12,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.708
     },
     "super_5": {
       "src": "assets/fighters/andrew/super_5.webp",
@@ -385,9 +385,9 @@
       "cellHeight": 280,
       "anchorX": 160,
       "baselineY": 264,
-      "fps": 14,
+      "fps": 11,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.716
     }
   }
 }

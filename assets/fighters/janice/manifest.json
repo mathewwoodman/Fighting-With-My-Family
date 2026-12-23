@@ -62,7 +62,7 @@
       "frames": 6,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.449
     },
     "dashBack": {
       "src": "assets/fighters/janice/dashBack.webp",
@@ -90,14 +90,14 @@
       "frames": 12,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.61
     },
     "flipBack": {
       "src": "assets/fighters/janice/flipBack.webp",
       "frames": 12,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.61
     },
     "airPunch": {
       "src": "assets/fighters/janice/airPunch.webp",
@@ -111,14 +111,14 @@
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.61
     },
     "airKickBack": {
       "src": "assets/fighters/janice/airKickBack.webp",
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.61
     },
     "lightPunch": {
       "src": "assets/fighters/janice/lightPunch.webp",
@@ -195,7 +195,7 @@
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.46
     },
     "hitAirFront": {
       "src": "assets/fighters/janice/hitAirFront.webp",
@@ -244,7 +244,7 @@
       "frames": 12,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.757,
+      "scaleApplied": 0.689,
       "cellWidth": 380,
       "cellHeight": 280,
       "anchorX": 190,
@@ -255,7 +255,7 @@
       "frames": 12,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.733,
+      "scaleApplied": 0.682,
       "cellWidth": 380,
       "cellHeight": 280,
       "anchorX": 190,
@@ -266,7 +266,7 @@
       "frames": 12,
       "fps": 13,
       "loop": false,
-      "scaleApplied": 0.757,
+      "scaleApplied": 0.689,
       "cellWidth": 380,
       "cellHeight": 280,
       "anchorX": 190,
@@ -322,7 +322,7 @@
       "baselineY": 300,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.781
+      "scaleApplied": 0.734
     }
   }
 }

@@ -26,14 +26,14 @@
       "frames": 16,
       "fps": 8,
       "loop": true,
-      "scaleApplied": 0.79
+      "scaleApplied": 0.703
     },
     "selectConfirm": {
       "src": "assets/fighters/dale/selectConfirm.png",
       "frames": 9,
       "fps": 10,
       "loop": false,
-      "scaleApplied": 0.79
+      "scaleApplied": 0.711
     },
     "victory": {
       "src": "assets/fighters/dale/victory.png",
@@ -74,7 +74,7 @@
       "frames": 8,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.668
     },
     "jump": {
       "src": "assets/fighters/dale/jump.png",
@@ -165,21 +165,21 @@
       "frames": 10,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.807
+      "scaleApplied": 0.702
     },
     "crouchBlock": {
       "src": "assets/fighters/dale/crouchBlock.png",
       "frames": 6,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.807
+      "scaleApplied": 0.702
     },
     "hitStand": {
       "src": "assets/fighters/dale/hitStand.png",
       "frames": 8,
       "fps": 20,
       "loop": false,
-      "scaleApplied": 0.777
+      "scaleApplied": 0.723
     },
     "guardBreak": {
       "src": "assets/fighters/dale/guardBreak.png",
@@ -312,7 +312,7 @@
       "baselineY": 256,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 1.033
+      "scaleApplied": 0.93
     },
     "super_3": {
       "src": "assets/fighters/dale/super_3.png",

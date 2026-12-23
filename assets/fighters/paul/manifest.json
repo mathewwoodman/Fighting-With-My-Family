@@ -90,14 +90,14 @@
       "frames": 12,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.604
     },
     "flipBack": {
       "src": "assets/fighters/paul/flipBack.webp",
       "frames": 12,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.604
     },
     "airPunch": {
       "src": "assets/fighters/paul/airPunch.webp",
@@ -111,14 +111,14 @@
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.604
     },
     "airKickBack": {
       "src": "assets/fighters/paul/airKickBack.webp",
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.604
     },
     "lightPunch": {
       "src": "assets/fighters/paul/lightPunch.webp",
@@ -280,9 +280,9 @@
       "cellHeight": 280,
       "anchorX": 216,
       "baselineY": 264,
-      "fps": 14,
+      "fps": 11,
       "loop": false,
-      "scaleApplied": 0.797
+      "scaleApplied": 0.685
     },
     "super_2": {
       "src": "assets/fighters/paul/super_2.webp",
@@ -293,9 +293,9 @@
       "cellHeight": 280,
       "anchorX": 216,
       "baselineY": 264,
-      "fps": 18,
+      "fps": 14,
       "loop": false,
-      "scaleApplied": 0.797
+      "scaleApplied": 0.669
     },
     "super_3": {
       "src": "assets/fighters/paul/super_3.webp",
@@ -306,9 +306,9 @@
       "cellHeight": 280,
       "anchorX": 216,
       "baselineY": 264,
-      "fps": 16,
+      "fps": 12,
       "loop": false,
-      "scaleApplied": 0.797
+      "scaleApplied": 0.653
     },
     "super_4": {
       "src": "assets/fighters/paul/super_4.webp",
@@ -319,9 +319,9 @@
       "cellHeight": 280,
       "anchorX": 216,
       "baselineY": 264,
-      "fps": 16,
+      "fps": 12,
       "loop": false,
-      "scaleApplied": 0.797
+      "scaleApplied": 0.653
     },
     "super_5": {
       "src": "assets/fighters/paul/super_5.webp",
@@ -332,9 +332,9 @@
       "cellHeight": 280,
       "anchorX": 216,
       "baselineY": 264,
-      "fps": 14,
+      "fps": 11,
       "loop": false,
-      "scaleApplied": 0.797
+      "scaleApplied": 0.709
     }
   }
 }
