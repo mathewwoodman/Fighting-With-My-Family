@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData } from './data.js?v=20261223b';
-import { assets } from './sprites.js?v=20261223b';
-import { sound } from './audio.js?v=20261223b';
-import { FighterAI } from './ai.js?v=20261223b';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData } from './data.js?v=20261223c';
+import { assets } from './sprites.js?v=20261223c';
+import { sound } from './audio.js?v=20261223c';
+import { FighterAI } from './ai.js?v=20261223c';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -162,6 +162,7 @@ class Fighter {
     this.currentMove = move;
     this.moveFrame = 0;
     this.hasHitCurrentMove = false;
+    this.armorHitsUsed = 0;
     this.spawnedProjectile = false;
     this.chargeFrames = 0;
     this.chargeLevel = 0;
@@ -2289,8 +2290,13 @@ export class FightingEngine {
       // Pokéball, Football & Cricket Ball lively ground bounce!
       if ((pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall') && pr.y > this.stage.floorY - pr.radius) {
         pr.y = this.stage.floorY - pr.radius;
-        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'cricketBall' ? 0.78 : 0.68);
-        this.spawnDust(pr.x, this.stage.floorY, pr.kind === 'football' ? 6 : 3);
+        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'cricketBall' ? 0.62 : 0.68);
+        if (pr.kind === 'cricketBall') {
+          // Real seam-bouncer skid: accelerates slightly off the pitch with a lower bounce!
+          const maxSpd = 1090;
+          pr.vx = Math.sign(pr.vx) * Math.min(maxSpd, Math.abs(pr.vx) * 1.04);
+        }
+        this.spawnDust(pr.x, this.stage.floorY, pr.kind === 'football' ? 6 : 4);
       }
       // Record glowing after-image trail & dynamically switch high/low block height for Robin's Football!
       if (pr.kind === 'football') {
@@ -2355,7 +2361,18 @@ export class FightingEngine {
       const defender = pr.owner === 1 ? this.p2 : this.p1;
       const allowOTG = this.canHitOTG(pr.def, pr);
       const isPaulSuperProp = pr.kind === 'paulItem' || pr.propKind === 'beerBarrelSprite';
-      const hurt = defender.getHurtbox(allowOTG, isPaulSuperProp);
+      const defMove = defender.currentMove;
+      const defProjLowProfile =
+        pr.kind !== 'fishingHook' &&
+        pr.kind !== 'superStar' &&
+        !isPaulSuperProp &&
+        !pr.def.isSuperProp &&
+        !pr.def.unavoidable &&
+        defender.state === 'attack' &&
+        defMove?.projInvulnFrames &&
+        defender.moveFrame >= defMove.projInvulnFrames[0] &&
+        defender.moveFrame <= defMove.projInvulnFrames[1];
+      const hurt = defProjLowProfile ? null : defender.getHurtbox(allowOTG, isPaulSuperProp);
       if (hurt && pr.hitsLeft > 0 && pr.hitCooldown <= 0 && pr.life > 0) {
         const prBox = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 };
         if (rectsOverlap(prBox, hurt)) {
@@ -2371,10 +2388,16 @@ export class FightingEngine {
             const oldFacing = attacker.facing;
             const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
             attacker.state = 'attack';
-            attacker.currentMove = { ...getMoveData(attacker.def, 'special2'), startup: 0, active: 0, recovery: 34, type: 'hookYank' };
+            attacker.currentMove = { ...getMoveData(attacker.def, 'special2'), startup: 0, active: 0, recovery: 30, type: 'hookYank' };
             attacker.moveFrame = 0;
             attacker.hasHitCurrentMove = true;
             attacker.setAnim('special2_part2', true);
+            const hookGain = Math.max(1, Math.round((pr.def.meterGain ?? 10) * 0.50));
+            attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + hookGain);
+            attacker.comboCount++;
+            attacker.comboTimer = 52;
+            attacker.comboDamage += pr.def.damage;
+            defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 4);
             defender.state = 'thrown';
             defender.grounded = false;
             defender.crouching = false;
@@ -2395,8 +2418,8 @@ export class FightingEngine {
               endX: clampX(attacker.x - oldFacing * 145),
               peakY: this.stage.floorY - 355,
               endY: this.stage.floorY - 18,
-              launchVx: -oldFacing * 155,
-              launchVy: -215,
+              launchVx: -oldFacing * 150,
+              launchVy: -240,
             };
             this.superEffects.push({
               kind: 'hookReticle',
@@ -2719,6 +2742,29 @@ export class FightingEngine {
       return;
     }
 
+    // 1-hit super armor check (e.g. Dale's 'MILL!!!' Roar powers through jabs & projectiles!)
+    const defMove = defender.currentMove;
+    const defArmor =
+      defMove?.armorFrames &&
+      defender.state === 'attack' &&
+      defender.moveFrame >= defMove.armorFrames[0] &&
+      defender.moveFrame <= defMove.armorFrames[1] &&
+      !defender.armorHitsUsed &&
+      !isSuperMove &&
+      move.type !== 'throw';
+    if (defArmor) {
+      defender.armorHitsUsed = 1;
+      const armorDmg = Math.max(1, Math.round((move.damage || 50) * (1 + charge * 0.75) * 0.45));
+      defender.hp = Math.max(1, defender.hp - armorDmg);
+      defender.flashTimer = 5;
+      defender.flashColor = '#60a5fa';
+      this.spawnSpark(impactX, impactY, 'block');
+      this.spawnCallout(defender.x, defender.y - 295, 'ARMOR!', '#60a5fa', 1.05);
+      this.triggerShake(6, 7);
+      sound.play('block');
+      return;
+    }
+
     // OTG (Off-The-Ground) pickup & Counter hit bonus!
     const isOTG = defender.state === 'knockdown';
     if (isOTG) {
@@ -2750,8 +2796,8 @@ export class FightingEngine {
     // Hit reaction & knockback (Charged Heavy Attacks trigger dramatic spiraling American-football launch!)
     const atWall = defender.x <= this.stageLeft + 18 || defender.x >= this.stageRight - 18;
     const isSpiral = charge >= 0.35;
-    const kb = isSpiral ? Math.round(780 + charge * 320) : (move.knockback || 260);
-    if (atWall && attacker.grounded) {
+    const kb = isSpiral ? Math.round(780 + charge * 320) : (move.knockback ?? 260);
+    if (atWall && attacker.grounded && kb > 0) {
       attacker.vx = -attacker.facing * kb * 0.45;
     } else {
       defender.vx = attacker.facing * kb;
