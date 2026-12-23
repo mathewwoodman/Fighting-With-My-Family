@@ -371,29 +371,29 @@ export const FIGHTERS = [
       },
       super: {
         id: 'duelOfFates',
-        name: 'DUEL OF THE FATES',
+        name: 'CRIMSON SABER OVERDRIVE',
         anim: 'super_1',
-        superSequence: ['super_1', 'super_2', 'super_3', 'super_4'],
-        superSeqSplits: [0, 24, 60, 96, 124],
+        superSequence: ['super_1', 'super_2', 'super_3', 'super_4', 'super_5'],
+        superSeqSplits: [0, 38, 84, 128, 174, 200],
         type: 'multiSuper',
         superKind: 'duelOfFates',
         height: 'mid',
-        startup: 24,
-        active: 72,
-        recovery: 28,
-        hitSchedule: [28, 42, 56, 70, 88],
-        damage: 74,          // 5 scaled hits ≈ 296 raw max!
-        chip: 9,             // 45 total chip on block
-        hitstun: 36,
+        startup: 38,
+        active: 136,
+        recovery: 26,
+        hitSchedule: [48, 66, 98, 114],
+        damage: 58,          // 4 melee hits + boomerang saber outbound & return!
+        chip: 8,
+        hitstun: 38,
         blockstun: 16,
         hitstop: 5,
         pushback: 18,
         knockback: 75,       // Keeps juggled foes right in front of Mat's flurry!
         launchY: -470,       // Floats cleanly into every spinning saber strike
-        finalKnockback: 600,
-        finalLaunchY: -540,
+        finalKnockback: 460,
+        finalLaunchY: -500,
         knockdown: true,
-        steadyWalkX: 220,    // Strides across stage without overshooting juggled foes
+        steadyWalkX: 165,    // Strides across stage during baton flurry (dives faster in stage 3!)
         meterGain: 0,
         guardDmg: 8,
         hitbox: { x: -45, y: -355, w: 325, h: 300 },
@@ -402,7 +402,7 @@ export const FIGHTERS = [
         trailColor: '#ef4444',
         canCancelInto: [],
         uninterruptible: true,
-        invulnFrames: 124,
+        invulnFrames: 200,
       },
       // Overrides for authentic frame feels
       throw: {

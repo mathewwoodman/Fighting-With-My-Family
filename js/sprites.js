@@ -3,7 +3,7 @@
 // Select screen: lazy-loads selectIdle / selectConfirm per hovered fighter.
 // Match launch: loads only the 2 selected fighters, 1 selected stage, and needed super props.
 
-import { FIGHTERS, STAGES } from './data.js?v=20261223m';
+import { FIGHTERS, STAGES } from './data.js?v=20261223n';
 
 const HW_SFX_IMAGES = [
   ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
@@ -29,6 +29,14 @@ const PAUL_SFX_IMAGES = [
   ['paulFlingSwoosh', 'assets/sfx/ultimates/paul_fling_swoosh.webp'],
   ['paulBarrelImpact', 'assets/sfx/ultimates/paul_barrel_impact.webp'],
   ['paulItems', 'assets/sfx/ultimates/paul_items.webp'],
+];
+
+const MAT_SFX_IMAGES = [
+  ['matIgnitionFlare', 'assets/sfx/ultimates/mat_ignition_flare.webp'],
+  ['matSaberRibbons', 'assets/sfx/ultimates/mat_saber_ribbons.webp'],
+  ['matDiveStreaks', 'assets/sfx/ultimates/mat_dive_streaks.webp'],
+  ['matSpinningSaber', 'assets/sfx/ultimates/mat_spinning_saber.webp'],
+  ['matDeactSmoke', 'assets/sfx/ultimates/mat_deact_smoke.webp'],
 ];
 
 class AssetManager {
@@ -59,7 +67,7 @@ class AssetManager {
         this._inFlight.delete(src);
         reject(new Error(`Failed to load ${src}`));
       };
-      img.src = src.includes('?') ? src : `${src}?v=20261223m`;
+      img.src = src.includes('?') ? src : `${src}?v=20261223n`;
     });
     this._inFlight.set(src, p);
     return p;
@@ -77,7 +85,7 @@ class AssetManager {
     onProgress?.(0);
     const manifests = await Promise.all(
       FIGHTERS.map(async (f) => {
-        const res = await fetch(`${f.manifestSrc}?v=20261223m`, { cache: 'no-store' });
+        const res = await fetch(`${f.manifestSrc}?v=20261223n`, { cache: 'no-store' });
         const manifest = await res.json();
         done++;
         onProgress?.(Math.min(1, done / estTotal));
@@ -272,6 +280,24 @@ class AssetManager {
     });
   }
 
+  loadMatProps(onStep) {
+    if (this._matLoaded) return Promise.resolve();
+    return Promise.all(
+      MAT_SFX_IMAGES.map(([key, src]) => {
+        if (this.sfxImages[key]) {
+          onStep?.();
+          return Promise.resolve();
+        }
+        return this.loadImage(src).then((img) => {
+          this.sfxImages[key] = img;
+          onStep?.();
+        });
+      })
+    ).then(() => {
+      this._matLoaded = true;
+    });
+  }
+
   // Load ONLY what the upcoming match needs (huge speedup over loading entire roster + stages!)
   async loadMatch(p1Id, p2Id, stageId, onProgress) {
     await this.loadBoot();
@@ -279,6 +305,7 @@ class AssetManager {
     const needHW = fIds.includes('robin');
     const needAndrew = fIds.includes('andrew');
     const needPaul = fIds.includes('paul');
+    const needMat = fIds.includes('mat');
     const st = STAGES.find((s) => s.id === stageId);
 
     let total = 0;
@@ -297,6 +324,7 @@ class AssetManager {
     if (needHW && !this._hwLoaded) total += HW_SFX_IMAGES.length;
     if (needAndrew && !this._andrewLoaded) total += ANDREW_SFX_IMAGES.length;
     if (needPaul && !this._paulLoaded) total += PAUL_SFX_IMAGES.length;
+    if (needMat && !this._matLoaded) total += MAT_SFX_IMAGES.length;
 
     if (total === 0) {
       onProgress?.(1);
@@ -314,6 +342,7 @@ class AssetManager {
     if (needHW) jobs.push(this.loadHotWheelsProps(step));
     if (needAndrew) jobs.push(this.loadAndrewProps(step));
     if (needPaul) jobs.push(this.loadPaulProps(step));
+    if (needMat) jobs.push(this.loadMatProps(step));
     await Promise.all(jobs);
     onProgress?.(1);
   }
@@ -331,6 +360,7 @@ class AssetManager {
       this.loadHotWheelsProps(),
       this.loadAndrewProps(),
       this.loadPaulProps(),
+      this.loadMatProps(),
     ];
     await Promise.all(jobs);
     this.loaded = true;

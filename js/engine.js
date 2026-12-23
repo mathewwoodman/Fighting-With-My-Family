@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223m';
-import { assets } from './sprites.js?v=20261223m';
-import { sound } from './audio.js?v=20261223m';
-import { FighterAI } from './ai.js?v=20261223m';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223n';
+import { assets } from './sprites.js?v=20261223n';
+import { sound } from './audio.js?v=20261223n';
+import { FighterAI } from './ai.js?v=20261223n';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -658,8 +658,14 @@ export class FightingEngine {
     for (let i = this.superEffects.length - 1; i >= 0; i--) {
       const fx = this.superEffects[i];
       fx.life--;
-      if (fx.vx) fx.x += fx.vx * GAME_CONFIG.fixedDt;
-      if (fx.vy) fx.y += fx.vy * GAME_CONFIG.fixedDt;
+      if (fx.trackFighter) {
+        fx.facing = fx.trackFighter.facing;
+        fx.x = fx.trackFighter.x + fx.facing * (fx.offX || 0);
+        fx.y = fx.trackFighter.y + (fx.offY || 0);
+      } else {
+        if (fx.vx) fx.x += fx.vx * GAME_CONFIG.fixedDt;
+        if (fx.vy) fx.y += fx.vy * GAME_CONFIG.fixedDt;
+      }
       if (fx.life <= 0) this.superEffects.splice(i, 1);
     }
     this.checkMeleeHits(this.p1, this.p2);
@@ -2008,14 +2014,99 @@ export class FightingEngine {
           this.spawnCallout(f.x, f.y - 355, 'PACKED LIGHT!', '#fde047', 1.18);
         }
       }
-      // Steady menacing stride across the stage for Mat's Duel of the Fates (during flurry sheets 2 & 3)!
-      if (m.steadyWalkX && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
+      // Steady menacing stride across the stage for Mat's Crimson Saber Overdrive (flurry + dive, plants feet for throw & flourish!)
+      if (m.superKind === 'duelOfFates') {
+        const mf = f.moveFrame;
+        if (mf >= 38 && mf < 84) {
+          f.vx = f.facing * (m.steadyWalkX || 165);
+        } else if (mf >= 98 && mf < 120) {
+          f.vx = f.facing * 420; // High-speed helicopter saber dive forward!
+        } else {
+          f.vx *= 0.78;
+        }
+        // SUPP 07: Crimson Blade Ignition Flare — Sheet01 Frame11 (additive at hilt center!)
+        if (mf === 26) {
+          this.superEffects.push({
+            kind: 'matIgnitionFlare',
+            trackFighter: f,
+            offX: 10, offY: -172,
+            x: f.x + f.facing * 10, y: f.y - 172,
+            facing: f.facing,
+            life: 28, maxLife: 28,
+          });
+          this.triggerShake(8, 8);
+          if (this.mode !== 'demo') sound.play('saber');
+        }
+        // SUPP 08: Saber Flow Afterimage Ribbons — Sheet02 Frame01 (additive over weapon!)
+        if (mf === 38) {
+          this.superEffects.push({
+            kind: 'matSaberRibbons',
+            trackFighter: f,
+            offX: 20, offY: -178,
+            x: f.x + f.facing * 20, y: f.y - 178,
+            facing: f.facing,
+            life: 44, maxLife: 44,
+          });
+        }
+        // SUPP 09: Dive Speed Afterimage Streaks — Sheet03 Frame06 (behind character trailing left!)
+        if (mf === 100) {
+          this.superEffects.push({
+            kind: 'matDiveStreaks',
+            behind: true,
+            trackFighter: f,
+            offX: -96, offY: -158,
+            x: f.x - f.facing * 96, y: f.y - 158,
+            facing: f.facing,
+            life: 28, maxLife: 28,
+          });
+        }
+        // SUPP 10: Spinning Saber Projectile — Sheet04 Frame03 (boomerang throw & catch!)
+        if (mf === 136) {
+          this.spawnProjectile(f, {
+            name: 'CRIMSON SABER',
+            kind: 'matSpinningSaber',
+            height: 'mid',
+            vx: 820,
+            vy: 0,
+            speed: 820,
+            gravity: 0,
+            radius: 56,
+            damage: 56,
+            chip: 8,
+            hitstun: 30,
+            blockstun: 14,
+            hitstop: 6,
+            knockback: 260,
+            launchY: -460,
+            guardDmg: 14,
+            offsetX: 92,
+            offsetY: -165,
+            life: 44,
+            maxHits: 2,
+            boomerang: true,
+            otg: true,
+          });
+          if (this.mode !== 'demo') sound.play('saber');
+        }
+        // SUPP 11: Deactivation Smoke & Sparks — Sheet05 snap-off (additive at chest hilt!)
+        if (mf === 190) {
+          this.superEffects.push({
+            kind: 'matDeactSmoke',
+            trackFighter: f,
+            offX: 8, offY: -155,
+            x: f.x + f.facing * 8, y: f.y - 155,
+            facing: f.facing,
+            life: 30, maxLife: 30,
+          });
+          if (this.mode !== 'demo') sound.play('dash');
+        }
+      } else if (m.steadyWalkX && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
         f.vx = f.facing * m.steadyWalkX;
       } else if (m.steadyWalkX) {
         f.vx *= 0.8;
       }
-      // Record glowing crimson ghost after-image echoes for Mat's Duel of the Fates!
-      if (m.superKind === 'duelOfFates' && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
+      // Record glowing crimson ghost after-image echoes for Mat's Crimson Saber Overdrive!
+      if (m.superKind === 'duelOfFates' && f.moveFrame >= 38 && f.moveFrame < 126) {
         if (!f.afterImages) f.afterImages = [];
         if (f.moveFrame % 3 === 0) {
           f.afterImages.push({
@@ -4313,6 +4404,9 @@ export class FightingEngine {
       // Draw fighters (attacker on top!)
       const first = this.p1.isAttacking ? this.p2 : this.p1;
       const second = first === this.p1 ? this.p2 : this.p1;
+      for (const fx of this.superEffects) {
+        if (fx.behind) this.drawSuperEffect(fx);
+      }
       this.drawFighter(first);
       this.drawFighter(second);
 
@@ -4611,7 +4705,7 @@ export class FightingEngine {
 
     // Stylized Super Effects (Taylor Swift lightning bolts & crimson lightsaber laser swooshes!)
     for (const fx of this.superEffects) {
-      this.drawSuperEffect(fx);
+      if (!fx.behind) this.drawSuperEffect(fx);
     }
 
     // Hit sparks & particles
@@ -5367,6 +5461,17 @@ export class FightingEngine {
       ctx.fillStyle = lblCol;
       ctx.fillText(lbl, 0, -22);
       ctx.restore();
+    } else if (pr.kind === 'matSpinningSaber') {
+      const strip = assets.getSfxImage('matSpinningSaber');
+      if (strip) {
+        const p = Math.max(0, 1 - pr.life / pr.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.save();
+        ctx.scale(pr.returning ? -pr.facing : pr.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 18px rgba(239, 68, 68, 0.85))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -98, -98, 196, 196);
+        ctx.restore();
+      }
     } else if (pr.kind === 'cork') {
       ctx.rotate(pr.rot * 1.4);
       ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';
@@ -6306,6 +6411,48 @@ export class FightingEngine {
       ctx.fillStyle = fx.isEX ? '#fde047' : col;
       ctx.fillText('★ PASSPORT ★', 0, -34);
       ctx.fillText(fx.isEX ? 'REFLECT!' : 'CUSTOMS OK', 0, 35);
+    } else if (fx.kind === 'matIgnitionFlare') {
+      const strip = assets.getSfxImage('matIgnitionFlare');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -210, -210, 420, 420);
+      }
+    } else if (fx.kind === 'matSaberRibbons') {
+      const strip = assets.getSfxImage('matSaberRibbons');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.86;
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -205, -205, 410, 410);
+      }
+    } else if (fx.kind === 'matDiveStreaks') {
+      const strip = assets.getSfxImage('matDiveStreaks');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.92;
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -230, -195, 460, 390);
+      }
+    } else if (fx.kind === 'matDeactSmoke') {
+      const strip = assets.getSfxImage('matDeactSmoke');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(10, Math.floor(p * 11));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -155, -155, 310, 310);
+      }
     }
     ctx.restore();
   }
