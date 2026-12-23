@@ -710,6 +710,20 @@ class SoundEngine {
         this.playTone(440, 880, 0.36, 'square', 0.18);
         this.playNoise(0.3, 2800, 0.26, 1.5, 0, 'bandpass', 800);
         break;
+      case 'exFlash':
+        // Snappy golden Overdrive EX chime burst!
+        this.playTone(523.25, 1046.5, 0.14, 'triangle', 0.34);
+        this.playTone(784, 1568, 0.18, 'sine', 0.26, 0.02);
+        this.playTone(180, 62, 0.16, 'sine', 0.45);
+        this.playNoise(0.12, 3200, 0.20, 1.8, 0, 'bandpass', 1400);
+        break;
+      case 'parry':
+        // Crisp metallic Street Fighter III Just-Parry ring!
+        this.playTone(1174.7, 1760, 0.16, 'sine', 0.42);
+        this.playTone(2349.3, 2280, 0.22, 'triangle', 0.28, 0.01);
+        this.playTone(260, 110, 0.12, 'sine', 0.38);
+        this.playNoise(0.08, 4200, 0.22, 2.2, 0, 'bandpass', 2000);
+        break;
       case 'pintCheer':
         // Crisp glass pint clink & slosh splash!
         this.playTone(2480, 2460, 0.18, 'sine', 0.18);

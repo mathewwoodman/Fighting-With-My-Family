@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData } from './data.js?v=20261223c';
-import { assets } from './sprites.js?v=20261223c';
-import { sound } from './audio.js?v=20261223c';
-import { FighterAI } from './ai.js?v=20261223c';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData } from './data.js?v=20261223d';
+import { assets } from './sprites.js?v=20261223d';
+import { sound } from './audio.js?v=20261223d';
+import { FighterAI } from './ai.js?v=20261223d';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -148,13 +148,19 @@ class Fighter {
     return { x, y: this.y + hb.y, w: hb.w, h: hb.h };
   }
 
-  startMove(moveKey) {
-    const move = getMoveData(this.def, moveKey);
+  startMove(moveKey, isEX = false) {
+    const canEX = isEX && (moveKey === 'special1' || moveKey === 'special2') && this.meter >= GAME_CONFIG.exCost;
+    const move = canEX ? getExMoveData(this.def, moveKey) : getMoveData(this.def, moveKey);
     if (!move) return false;
     if (moveKey === 'super' && this.meter < GAME_CONFIG.maxSuper) return false;
 
     if (moveKey === 'super') {
       this.meter = 0;
+    } else if (canEX) {
+      this.meter = Math.max(0, this.meter - GAME_CONFIG.exCost);
+      this.flashTimer = 8;
+      this.flashColor = '#fde047';
+      sound.play('exFlash');
     }
 
     this.state = 'attack';
@@ -164,6 +170,7 @@ class Fighter {
     this.hasHitCurrentMove = false;
     this.armorHitsUsed = 0;
     this.spawnedProjectile = false;
+    this.spawnedProjectile2 = false;
     this.chargeFrames = 0;
     this.chargeLevel = 0;
     this.isCharging = false;
@@ -382,6 +389,11 @@ export class FightingEngine {
       f.currentMoveKey = null;
       f.hasHitCurrentMove = false;
       f.spawnedProjectile = false;
+      f.spawnedProjectile2 = false;
+      f.justBlockTimer = 0;
+      f.prevBackHeld = false;
+      f.pendingWallBounce = false;
+      f.wallBounceUsed = false;
       f.throwData = null;
       f.saberTrail = [];
       f.afterImages = [];
@@ -672,7 +684,13 @@ export class FightingEngine {
         }
       }
     }
-    return { dirs, action, dash, holdHeavy: !!(inp.pressed.hp || inp.pressed.hk) };
+    return {
+      dirs,
+      action,
+      dash,
+      holdHeavy: !!(inp.pressed.hp || inp.pressed.hk),
+      ex: !!(inp.exHeld || inp.pressed.lp || inp.pressed.hp),
+    };
   }
 
   updateFacing(f, opp) {
@@ -701,17 +719,27 @@ export class FightingEngine {
 
   applyControl(f, opp, ctrl) {
     const { dirs, action, dash } = ctrl;
+    const wantEX = !!ctrl.ex;
     f.holdHeavy = !!ctrl.holdHeavy;
     f.isBlocking = false;
     f.blockLow = false;
+
+    // Street Fighter III / 6 Just-Parry window: fresh Back tap gives 6 frames (~0.1s) of Perfect Block!
+    if (dirs.back && !f.prevBackHeld) {
+      f.justBlockTimer = 6;
+    } else if (f.justBlockTimer > 0) {
+      f.justBlockTimer--;
+    }
+    f.prevBackHeld = !!dirs.back;
 
     // Handle combo cancel windows during an attack that already connected!
     if (f.state === 'attack' && f.hasHitCurrentMove && action) {
       const moveKey = this.resolveActionKey(f, action, dirs);
       const canCancel = f.currentMove?.canCancelInto || [];
       if (moveKey && canCancel.includes(moveKey)) {
-        if (f.startMove(moveKey)) {
+        if (f.startMove(moveKey, wantEX)) {
           if (moveKey === 'super') this.triggerSuperFlash(f);
+          else if (f.currentMove?.isEX) this.triggerExBurst(f);
           return;
         }
       }
@@ -732,6 +760,12 @@ export class FightingEngine {
         f.blockLow = dirs.down;
       }
       return;
+    }
+
+    // Reset combo-once wall bounce once fighter recovers to neutral
+    if (f.grounded && f.state !== 'hit' && f.state !== 'knockdown') {
+      f.pendingWallBounce = false;
+      f.wallBounceUsed = false;
     }
 
     // Blocking readiness when holding back
@@ -766,9 +800,11 @@ export class FightingEngine {
           return;
         }
       }
-      if (moveKey && f.startMove(moveKey)) {
+      if (moveKey && f.startMove(moveKey, wantEX)) {
         if (moveKey === 'super') {
           this.triggerSuperFlash(f);
+        } else if (f.currentMove?.isEX) {
+          this.triggerExBurst(f);
         }
         return;
       }
@@ -994,6 +1030,24 @@ export class FightingEngine {
     if (this.mode !== 'demo') sound.play('superFlash');
   }
 
+  triggerExBurst(f) {
+    this.spawnCallout(f.x, f.y - 305, `EX!`, '#fde047', 1.25);
+    this.particles.push({
+      kind: 'ring', x: f.x, y: f.y - 160, r: 48,
+      vr: 13, life: 15, maxLife: 15, color: '#fde047',
+    });
+    for (let i = 0; i < 10; i++) {
+      const ang = (Math.PI * 2 * i) / 10;
+      this.particles.push({
+        x: f.x, y: f.y - 160,
+        vx: Math.cos(ang) * (160 + Math.random() * 140),
+        vy: Math.sin(ang) * (140 + Math.random() * 120),
+        r: 4 + Math.random() * 4, life: 16, maxLife: 16, color: i % 2 === 0 ? '#fde047' : '#ffffff',
+      });
+    }
+    this.triggerShake(5, 6);
+  }
+
   updateFighterState(f, opp) {
     if (f.state === 'dashForward' || f.state === 'dashBack') {
       f.dashTimer--;
@@ -1103,11 +1157,25 @@ export class FightingEngine {
         const nf = fMeta?.frames || 16;
         f.animFrame = Math.min(nf - 1, Math.floor(segT * nf));
       }
-      // Spawn projectile at exact frame!
+      // Spawn projectile at exact frame (+ staggered 2nd shot for EX twin projectiles!)
       if ((m.type === 'projectile' || m.type === 'superProjectile') && !f.spawnedProjectile && f.moveFrame >= (m.spawnFrame || m.startup)) {
         f.spawnedProjectile = true;
         this.spawnProjectile(f, m.projectile);
         if (m.sound) sound.play(m.sound);
+      }
+      if (m.doubleProjectileDelay && f.spawnedProjectile && !f.spawnedProjectile2 && f.moveFrame >= (m.spawnFrame || m.startup) + m.doubleProjectileDelay) {
+        f.spawnedProjectile2 = true;
+        this.spawnProjectile(f, { ...m.projectile, offsetY: (m.projectile.offsetY || -180) - 24 });
+        if (m.sound) sound.play(m.sound);
+      }
+      // Golden Overdrive ghost after-image echoes during EX specials!
+      if (m.isEX && f.moveFrame % 3 === 0) {
+        if (!f.afterImages) f.afterImages = [];
+        f.afterImages.push({
+          x: f.x, y: f.y, facing: f.facing,
+          anim: f.anim, animFrame: f.animFrame,
+          life: 12, maxLife: 12, color: '#fde047',
+        });
       }
       // Spawn Hot Wheels Stampede vehicles when Robin waves the checkered flag!
       if (m.type === 'hotWheelsSuper' && Array.isArray(m.vehicleSpawns)) {
@@ -2212,12 +2280,44 @@ export class FightingEngine {
     const inAvalancheRoll = f.state === 'attack' && f.currentMove?.superKind === 'avalancheDisaster' && f.moveFrame >= 44 && f.moveFrame < 298;
     if (!inAvalancheRoll) {
       if (f.x < this.stageLeft) {
-        f.x = this.stageLeft;
-        if (f.vx < 0) f.vx = 0;
+        if (f.state === 'hit' && f.pendingWallBounce && !f.wallBounceUsed && f.vx < -200 && f.hp > 0) {
+          f.x = this.stageLeft + 2;
+          f.vx = 350;
+          f.vy = -590;
+          f.grounded = false;
+          f.stunTimer = Math.max(f.stunTimer, 44);
+          f.pendingWallBounce = false;
+          f.wallBounceUsed = true;
+          f.setAnim('hitAir', true);
+          this.spawnCallout(f.x + 64, f.y - 240, 'WALL BOUNCE!', '#fde047', 1.2);
+          this.spawnDust(f.x, f.y - 110, 12);
+          this.particles.push({ kind: 'ring', x: f.x, y: f.y - 150, r: 58, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
+          this.triggerShake(13, 15);
+          sound.play('knockdownSlam');
+        } else {
+          f.x = this.stageLeft;
+          if (f.vx < 0) f.vx = 0;
+        }
       }
       if (f.x > this.stageRight) {
-        f.x = this.stageRight;
-        if (f.vx > 0) f.vx = 0;
+        if (f.state === 'hit' && f.pendingWallBounce && !f.wallBounceUsed && f.vx > 200 && f.hp > 0) {
+          f.x = this.stageRight - 2;
+          f.vx = -350;
+          f.vy = -590;
+          f.grounded = false;
+          f.stunTimer = Math.max(f.stunTimer, 44);
+          f.pendingWallBounce = false;
+          f.wallBounceUsed = true;
+          f.setAnim('hitAir', true);
+          this.spawnCallout(f.x - 64, f.y - 240, 'WALL BOUNCE!', '#fde047', 1.2);
+          this.spawnDust(f.x, f.y - 110, 12);
+          this.particles.push({ kind: 'ring', x: f.x, y: f.y - 150, r: 58, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
+          this.triggerShake(13, 15);
+          sound.play('knockdownSlam');
+        } else {
+          f.x = this.stageRight;
+          if (f.vx > 0) f.vx = 0;
+        }
       }
     }
   }
@@ -2316,8 +2416,8 @@ export class FightingEngine {
       }
 
       // Trailing glow particles
-      if (this.frameCount % 2 === 0) {
-        const col =
+      if (this.frameCount % 2 === 0 || pr.def.isEX) {
+        const col = pr.def.isEX ? '#fde047' :
           pr.kind === 'pokeball' ? '#f87171' :
           pr.kind === 'football' ? '#fef08a' :
           pr.kind === 'snowball' ? '#e0f2fe' :
@@ -2331,7 +2431,7 @@ export class FightingEngine {
           y: pr.y + (Math.random() - 0.5) * 20,
           vx: (Math.random() - 0.5) * 60,
           vy: (Math.random() - 0.5) * 60,
-          r: pr.kind === 'superStar' ? 9 : pr.kind === 'fishingHook' ? 5 : 4,
+          r: pr.kind === 'superStar' ? 9 : pr.def.isEX ? 7 : pr.kind === 'fishingHook' ? 5 : 4,
           life: 14,
           maxLife: 14,
           color: col,
@@ -2708,9 +2808,37 @@ export class FightingEngine {
        (height === 'high' && !defender.blockLow));
 
     if (blocksProperly) {
+      const isParry = defender.justBlockTimer > 0;
       defender.state = 'block';
-      defender.stunTimer = (move.blockstun || 12) + Math.round(charge * 10);
       defender.setAnim(defender.blockLow ? 'crouchBlock' : 'block', true);
+      if (isParry) {
+        // Perfect Block / Just-Parry: 0 chip, 0 guard loss, +15 meter, fast +8F+ counter recovery!
+        defender.justBlockTimer = 0;
+        defender.stunTimer = 4;
+        defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 15);
+        defender.flashTimer = 8;
+        defender.flashColor = '#fde047';
+        defender.vx = attacker.facing * ((move.pushback || 22) * 4);
+        this.hitstop = Math.max(8, (move.hitstop || 5) + 4);
+        this.spawnSpark(impactX, impactY, 'flash');
+        this.spawnCallout(defender.x, defender.y - 295, 'PARRY!', '#fde047', 1.25);
+        this.particles.push({ kind: 'ring', x: impactX, y: impactY, r: 44, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
+        this.triggerShake(7, 8);
+        sound.play('parry');
+        if (this.mode === 'training') {
+          this.training.lastMoveData = {
+            name: `PARRY vs ${move.name || attacker.currentMoveKey || 'MOVE'}`,
+            startup: move.startup || 0,
+            active: move.active || 0,
+            recovery: move.recovery || 0,
+            advantage: Math.max(8, (move.recovery || 12) - 4),
+            blocked: true,
+          };
+        }
+        return;
+      }
+
+      defender.stunTimer = (move.blockstun || 12) + Math.round(charge * 10);
       defender.hp = Math.max(1, defender.hp - (move.chip || 0) - Math.round(charge * 18));
       defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + (isSuperMove ? 2 : 3));
       defender.guard = Math.max(0, defender.guard - (move.guardDmg || 10) - Math.round(charge * 28));
@@ -2796,8 +2924,11 @@ export class FightingEngine {
     // Hit reaction & knockback (Charged Heavy Attacks trigger dramatic spiraling American-football launch!)
     const atWall = defender.x <= this.stageLeft + 18 || defender.x >= this.stageRight - 18;
     const isSpiral = charge >= 0.35;
+    if ((isSpiral || move.wallBounce) && !defender.wallBounceUsed) {
+      defender.pendingWallBounce = true;
+    }
     const kb = isSpiral ? Math.round(780 + charge * 320) : (move.knockback ?? 260);
-    if (atWall && attacker.grounded && kb > 0) {
+    if (atWall && attacker.grounded && kb > 0 && !defender.pendingWallBounce) {
       attacker.vx = -attacker.facing * kb * 0.45;
     } else {
       defender.vx = attacker.facing * kb;
@@ -3829,6 +3960,116 @@ export class FightingEngine {
       this.drawDebugBoxes(this.p2);
     }
 
+    ctx.restore();
+
+    // Screen-space Arcade Super Freeze + Diagonal Portrait Cut-In Banner!
+    if (this.superFlashTimer > 0 && this.superFlashOwner) {
+      this.drawSuperCutIn(this.superFlashOwner);
+    }
+  }
+
+  drawSuperCutIn(f) {
+    const ctx = this.ctx;
+    const W = GAME_CONFIG.width;
+    const H = GAME_CONFIG.height;
+    const t = 1 - this.superFlashTimer / 26; // 0 -> 1
+    const isP1 = f.slot === 1;
+    const side = isP1 ? 1 : -1;
+
+    // Crisp fast slide-in, dramatic hold, whip out!
+    const slide = t < 0.18
+      ? 1 - Math.pow(1 - t / 0.18, 3)
+      : t > 0.84
+        ? 1 - (t - 0.84) / 0.16
+        : 1;
+    const bandTop = 225;
+    const bandH = 210;
+    const slant = 42 * side;
+
+    ctx.save();
+    // Brief white camera-flash entry/exit pulse
+    if (t < 0.10 || t > 0.90) {
+      const fa = t < 0.10 ? (1 - t / 0.10) * 0.48 : ((t - 0.90) / 0.10) * 0.28;
+      ctx.fillStyle = `rgba(255, 255, 255, ${fa})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Diagonal clipped banner ribbon across the entire viewport
+    const offsetX = (1 - slide) * (-side * 520);
+    ctx.translate(offsetX, 0);
+    ctx.beginPath();
+    ctx.moveTo(-60, bandTop);
+    ctx.lineTo(W + 60, bandTop - slant * 0.5);
+    ctx.lineTo(W + 60, bandTop + bandH - slant * 0.5);
+    ctx.lineTo(-60, bandTop + bandH);
+    ctx.closePath();
+
+    const bg = ctx.createLinearGradient(isP1 ? 0 : W, bandTop, isP1 ? W : 0, bandTop + bandH);
+    bg.addColorStop(0, f.def.color);
+    bg.addColorStop(0.55, '#0f172a');
+    bg.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    // Clip speed lines & fighter portrait cleanly inside the angled ribbon
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 16; i++) {
+      const ly = bandTop - 25 + ((i * 19 + this.frameCount * 5) % (bandH + 50));
+      const lx = ((i * 130 + t * 1800 * side) % (W + 360) + (W + 360)) % (W + 360) - 180;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx + side * (160 + (i % 4) * 55), ly);
+      ctx.stroke();
+    }
+
+    const fAssets = assets.getFighterAssets(f.def.id);
+    const pImg = fAssets?.portrait;
+    if (pImg && pImg.complete && pImg.naturalWidth > 0) {
+      const pSize = 290;
+      const px = isP1 ? 235 : W - 235;
+      const py = bandTop + bandH * 0.5 + 18;
+      ctx.save();
+      ctx.translate(px, py);
+      if (!isP1) ctx.scale(-1, 1);
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 26;
+      ctx.drawImage(pImg, -pSize * 0.5, -pSize * 0.54, pSize, pSize);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Bold golden/white border rails along top & bottom of the ribbon
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(-60, bandTop);
+    ctx.lineTo(W + 60, bandTop - slant * 0.5);
+    ctx.moveTo(-60, bandTop + bandH);
+    ctx.lineTo(W + 60, bandTop + bandH - slant * 0.5);
+    ctx.stroke();
+
+    // Fighter name + SUPER move title on opposite side of portrait
+    const tx = isP1 ? W * 0.60 : W * 0.40;
+    const ty = bandTop + bandH * 0.48;
+    ctx.textAlign = 'center';
+    ctx.font = '900 22px "Press Start 2P", "Russo One", sans-serif';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#0f172a';
+    const kicker = `${f.def.name} • SUPER!`;
+    ctx.strokeText(kicker, tx, ty - 34);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(kicker, tx, ty - 34);
+
+    const moveTitle = (f.currentMove?.name || 'SUPER MOVE').toUpperCase();
+    ctx.font = '900 54px "Russo One", sans-serif';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#0f172a';
+    ctx.strokeText(moveTitle, tx, ty + 28);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(moveTitle, tx, ty + 28);
     ctx.restore();
   }
 

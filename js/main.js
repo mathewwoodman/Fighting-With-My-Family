@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261223c';
-import { assets } from './sprites.js?v=20261223c';
-import { sound } from './audio.js?v=20261223c';
-import { InputManager } from './input.js?v=20261223c';
-import { FightingEngine } from './engine.js?v=20261223c';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261223d';
+import { assets } from './sprites.js?v=20261223d';
+import { sound } from './audio.js?v=20261223d';
+import { InputManager } from './input.js?v=20261223d';
+import { FightingEngine } from './engine.js?v=20261223d';
 
 const $ = (id) => document.getElementById(id);
 
@@ -482,16 +482,32 @@ function syncHUD() {
     hpEl.style.width = `${pct}%`;
     hpEl.classList.toggle('danger', pct < 25);
     $(`hud-${key}-drain`).style.width = `${drainPct}%`;
-    $(`hud-${key}-guard`).style.width = `${Math.max(0, (f.guard / GAME_CONFIG.maxGuard) * 100)}%`;
+    const guardPct = Math.max(0, (f.guard / GAME_CONFIG.maxGuard) * 100);
+    const guardEl = $(`hud-${key}-guard`);
+    const guardFrame = guardEl.parentElement;
+    guardEl.style.width = `${guardPct}%`;
+    guardEl.classList.toggle('warn', guardPct < 60 && guardPct >= 35);
+    guardEl.classList.toggle('danger', guardPct < 35);
+    guardFrame.classList.toggle('warn', guardPct < 60 && guardPct >= 35);
+    guardFrame.classList.toggle('danger', guardPct < 35);
 
     const superPct = Math.min(100, (f.meter / GAME_CONFIG.maxSuper) * 100);
     const supEl = $(`hud-${key}-super`);
     supEl.style.width = `${superPct}%`;
     const isReady = f.meter >= GAME_CONFIG.maxSuper;
+    const exStocks = Math.floor(f.meter / GAME_CONFIG.exCost);
     supEl.classList.toggle('ready', isReady);
+    supEl.classList.toggle('ex-ready', !isReady && exStocks >= 1);
     const lblEl = $(`super-${key}-label`);
-    lblEl.textContent = isReady ? 'SUPER READY!' : `SUPER ${Math.floor(superPct)}%`;
+    lblEl.textContent = isReady
+      ? 'SUPER READY!'
+      : exStocks >= 2
+        ? `EX ×2 • ${Math.floor(superPct)}%`
+        : exStocks === 1
+          ? `EX READY • ${Math.floor(superPct)}%`
+          : `SUPER ${Math.floor(superPct)}%`;
     lblEl.classList.toggle('ready', isReady);
+    lblEl.classList.toggle('ex-ready', !isReady && exStocks >= 1);
 
     const orbs = $(`hud-${key}-wins`).querySelectorAll('.win-orb');
     orbs.forEach((o, i) => o.classList.toggle('lit', i < f.wins));

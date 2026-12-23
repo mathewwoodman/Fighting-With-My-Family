@@ -866,18 +866,39 @@ html, body {
   background: linear-gradient(180deg, #fca5a5 0%, #ef4444 50%, #991b1b 100%);
 }
 .guard-frame {
-  height: 0.45cqw;
-  margin-top: 0.25cqw;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(56, 189, 248, 0.55);
+  height: 0.72cqw;
+  margin-top: 0.28cqw;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1.5px solid rgba(56, 189, 248, 0.78);
   overflow: hidden;
   transform: skewX(-12deg);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  transition: border-color 0.15s ease;
 }
 .hud-fighter.p2 .guard-frame { transform: skewX(12deg); }
+.guard-frame.warn {
+  border-color: rgba(251, 191, 36, 0.95);
+}
+.guard-frame.danger {
+  border-color: #ef4444;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
+  animation: guardPulse 0.36s ease-in-out infinite alternate;
+}
 .guard-fill {
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #bae6fd);
+  transition: width 0.08s linear;
+}
+.guard-fill.warn {
+  background: linear-gradient(90deg, #d97706, #fbbf24, #fef08a);
+}
+.guard-fill.danger {
+  background: linear-gradient(90deg, #991b1b, #ef4444, #fca5a5);
+}
+@keyframes guardPulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.45); }
 }
 
 .hud-timer-box {
@@ -986,11 +1007,15 @@ html, body {
   letter-spacing: 0.14em;
   text-shadow: 0 2px 0 #000;
 }
+.super-label.ex-ready {
+  color: #fde047;
+}
 .super-label.ready {
   color: #fef08a;
   animation: blinkStart 0.55s ease-in-out infinite;
 }
 .super-frame {
+  position: relative;
   width: 28cqw;
   height: 1.35cqw;
   background: rgba(15, 23, 42, 0.85);
@@ -1005,10 +1030,24 @@ html, body {
   width: 0%;
   background: linear-gradient(90deg, #0284c7, #38bdf8, #bae6fd);
 }
+.super-fill.ex-ready {
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #fde047);
+}
 .super-fill.ready {
   background: linear-gradient(90deg, #f59e0b, #fef08a, #ffffff);
   box-shadow: 0 0 18px #facc15;
 }
+.ex-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(15, 23, 42, 0.88);
+  box-shadow: 0 0 0 1px rgba(254, 240, 138, 0.45);
+  pointer-events: none;
+}
+.ex-tick.t1 { left: 33%; }
+.ex-tick.t2 { left: 66%; }
 .mini-hud-btn {
   pointer-events: auto;
   background: rgba(15, 23, 42, 0.78);

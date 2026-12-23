@@ -11,6 +11,7 @@ export const GAME_CONFIG = {
   roundTime: 99,
   maxWins: 2,            // Best of 3 rounds
   maxSuper: 100,
+  exCost: 33,
   maxGuard: 100,
   drawScale: 1.82,       // Renders ~192px sprites at ~350px tall on 1280x720 stage!
 };
@@ -1457,4 +1458,126 @@ export function getMoveData(fighterDef, moveKey) {
     return { ...COMMON_MOVES[moveKey], ...fighterDef.moves[moveKey] };
   }
   return COMMON_MOVES[moveKey];
+}
+
+// Golden Overdrive EX Specials (33% Super Meter) — zero new sprites needed!
+export function getExMoveData(fighterDef, moveKey) {
+  if (moveKey !== 'special1' && moveKey !== 'special2') return null;
+  const base = getMoveData(fighterDef, moveKey);
+  if (!base) return null;
+  const id = fighterDef.id;
+  const ex = {
+    ...base,
+    name: `EX ${base.name}`,
+    isEX: true,
+    meterGain: 0,
+    trailColor: '#fde047',
+    ...(base.hitbox ? { hitbox: { ...base.hitbox } } : {}),
+    ...(base.projectile ? { projectile: { ...base.projectile } } : {}),
+  };
+
+  if (id === 'mat' && moveKey === 'special1') {
+    ex.startup = 9;
+    ex.damage = 165;
+    ex.chip = 22;
+    ex.hitbox = { x: 18, y: -290, w: 270, h: 185 };
+    ex.knockback = 660;
+    ex.launchY = -580;
+    ex.wallBounce = true;
+    ex.guardDmg = 28;
+  } else if (id === 'mat' && moveKey === 'special2') {
+    ex.startup = 11;
+    ex.recovery = 16;
+    ex.doubleProjectileDelay = 10;
+    ex.projectile = { ...ex.projectile, vx: 960, speed: 960, damage: 78, chip: 14, hitstun: 24, guardDmg: 14, isEX: true };
+  } else if (id === 'britt' && moveKey === 'special1') {
+    ex.startup = 14;
+    ex.recovery = 18;
+    ex.projectile = { ...ex.projectile, vx: 620, speed: 620, radius: 36, damage: 88, maxHits: 2, life: 84, chip: 18, guardDmg: 22, isEX: true };
+  } else if (id === 'britt' && moveKey === 'special2') {
+    ex.startup = 7;
+    ex.recovery = 15;
+    ex.damage = 112;
+    ex.chip = 16;
+    ex.hitstun = 40;
+    ex.hitbox = { x: 36, y: -305, w: 245, h: 175 };
+    ex.guardDmg = 24;
+  } else if (id === 'robin' && moveKey === 'special1') {
+    ex.startup = 7;
+    ex.lungeX = 1380;
+    ex.damage = 130;
+    ex.chip = 18;
+    ex.armorFrames = [3, 14];
+    ex.knockback = 620;
+    ex.launchY = -640;
+    ex.wallBounce = true;
+    ex.guardDmg = 24;
+  } else if (id === 'robin' && moveKey === 'special2') {
+    ex.startup = 10;
+    ex.recovery = 16;
+    ex.projectile = { ...ex.projectile, vx: 1150, speed: 1150, damage: 108, chip: 20, guardDmg: 24, otg: true, isEX: true };
+  } else if (id === 'dale' && moveKey === 'special1') {
+    ex.startup = 11;
+    ex.armorFrames = [2, 16];
+    ex.hitbox = { x: -75, y: -285, w: 340, h: 255 };
+    ex.damage = 145;
+    ex.chip = 24;
+    ex.knockback = 720;
+    ex.launchY = -490;
+    ex.wallBounce = true;
+    ex.guardDmg = 36;
+  } else if (id === 'dale' && moveKey === 'special2') {
+    ex.startup = 12;
+    ex.recovery = 18;
+    ex.projectile = { ...ex.projectile, vx: 980, speed: 980, damage: 120, chip: 18, otg: true, isEX: true };
+  } else if (id === 'janice' && moveKey === 'special1') {
+    ex.startup = 7;
+    ex.lungeX = 700;
+    ex.hitbox = { x: 16, y: -170, w: 340, h: 165 };
+    ex.knockback = -240;
+    ex.launchY = -560;
+    ex.damage = 148;
+    ex.hitstun = 36;
+    ex.guardDmg = 24;
+  } else if (id === 'janice' && moveKey === 'special2') {
+    ex.startup = 7;
+    ex.lungeX = 1320;
+    ex.projInvulnFrames = [2, 22];
+    ex.damage = 138;
+    ex.knockback = 640;
+    ex.launchY = -510;
+    ex.wallBounce = true;
+    ex.otg = true;
+    ex.guardDmg = 24;
+  } else if (id === 'andrew' && moveKey === 'special1') {
+    ex.startup = 12;
+    ex.armorFrames = [4, 14];
+    ex.damage = 155;
+    ex.chip = 24;
+    ex.guardDmg = 48;
+    ex.knockback = 660;
+    ex.launchY = -550;
+    ex.wallBounce = true;
+    ex.otg = true;
+  } else if (id === 'andrew' && moveKey === 'special2') {
+    ex.startup = 10;
+    ex.recovery = 15;
+    ex.projectile = { ...ex.projectile, vx: 1180, speed: 1180, damage: 118, chip: 26, guardDmg: 28, isEX: true };
+  } else if (id === 'paul' && moveKey === 'special1') {
+    ex.startup = 11;
+    ex.hitbox = { x: 10, y: -290, w: 270, h: 285 };
+    ex.damage = 150;
+    ex.chip = 22;
+    ex.knockback = 650;
+    ex.launchY = -620;
+    ex.guardDmg = 36;
+    ex.wallBounce = true;
+    ex.otg = true;
+  } else if (id === 'paul' && moveKey === 'special2') {
+    ex.startup = 11;
+    ex.recovery = 16;
+    ex.doubleProjectileDelay = 11;
+    ex.projectile = { ...ex.projectile, vx: 1020, speed: 1020, damage: 85, chip: 16, guardDmg: 18, isEX: true };
+  }
+  return ex;
 }

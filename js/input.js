@@ -13,6 +13,7 @@ export const P1_KEYS = {
   s2: ['KeyY'],
   super: ['KeyV', 'KeyQ'],
   throw: ['KeyE'],
+  ex: ['ShiftLeft', 'KeyX'],
 };
 
 export const P2_KEYS = {
@@ -28,6 +29,7 @@ export const P2_KEYS = {
   s2: ['KeyO', 'Numpad6'],
   super: ['KeyP', 'Numpad0', 'Slash'],
   throw: ['KeyN', 'NumpadDecimal', 'Semicolon'],
+  ex: ['ShiftRight', 'KeyM', 'NumpadAdd'],
 };
 
 // In 1P modes (Arcade / Training), P1 can use EITHER WASD or Arrow keys seamlessly!
@@ -44,6 +46,7 @@ export const SOLO_P1_KEYS = {
   s2: [...P1_KEYS.s2, ...P2_KEYS.s2],
   super: [...P1_KEYS.super, ...P2_KEYS.super],
   throw: [...P1_KEYS.throw, ...P2_KEYS.throw],
+  ex: [...P1_KEYS.ex, ...P2_KEYS.ex],
 };
 
 const ACTIONS = ['lp', 'hp', 'lk', 'hk', 's1', 's2', 'super', 'throw'];
@@ -71,6 +74,7 @@ export class PlayerInput {
       right: mapping.right.some((c) => downSet.has(c)),
     };
     this.held = next;
+    this.exHeld = !!(mapping.ex && mapping.ex.some((c) => downSet.has(c)));
 
     // Double-tap dash detection
     for (const side of ['left', 'right']) {
@@ -179,6 +183,7 @@ export class PlayerInput {
     this.held = { up: false, down: false, left: false, right: false };
     this.prevHeld = { ...this.held };
     this.pressed = {};
+    this.exHeld = false;
     this.buffer = [];
     this.dashBuffer = 0;
     this.dashTTL = 0;

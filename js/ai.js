@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223c';
+import { GAME_CONFIG } from './data.js?v=20261223d';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -118,6 +118,7 @@ export class FighterAI {
       action: null,
       dash: 0,
       holdHeavy: false,
+      ex: false,
     };
 
     // Training Mode dummy behaviors
@@ -276,6 +277,9 @@ export class FighterAI {
             // Robin loves confirming into Slide Tackle!
             out.action = 's1';
           }
+          if (me.meter >= GAME_CONFIG.exCost && me.meter < 86 && Math.random() < (this.difficulty === 'hard' ? 0.38 : 0.24)) {
+            out.ex = true;
+          }
           return out;
         }
       }
@@ -327,6 +331,9 @@ export class FighterAI {
               this.chargeTimer = 22 + Math.floor(Math.random() * 18);
               this.chargeAction = out.action;
             }
+          }
+          if (me.meter >= GAME_CONFIG.exCost && me.meter < 85 && (out.action === 's1' || out.action === 's2') && Math.random() < (this.difficulty === 'hard' ? 0.28 : 0.16)) {
+            out.ex = true;
           }
           this.attackCooldown = 22;
           return out;
