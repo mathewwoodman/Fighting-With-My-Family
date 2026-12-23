@@ -1503,7 +1503,13 @@ export function getExMoveData(fighterDef, moveKey) {
     if (base.projectile) {
       ex.projectile = { ...ex.projectile, vx: Math.round(ex.projectile.vx * 1.2), damage: Math.round(ex.projectile.damage * 1.25), isEX: true };
     }
-    ex.wallBounce = base.type !== 'commandGrab';
+    if (base.buffDuration) {
+      ex.buffDuration = Math.round(base.buffDuration * 1.25);
+      ex.armorFrames = [2, 16];
+      ex.damage = 58;
+      ex.knockback = 580;
+    }
+    ex.wallBounce = base.type !== 'commandGrab' && base.type !== 'buff';
     return ex;
   }
 
@@ -1650,30 +1656,30 @@ const PHASE3_KITS = {
       canCancelInto: ['super'],
     },
     specialDown: {
-      id: 'forceReflect',
-      name: 'FORCE REFLECT',
+      id: 'gear2Pump',
+      name: 'GEAR 2!',
       anim: 'specialDown',
-      fallbackAnim: 'crouchPunch',
-      type: 'attack',
+      fallbackAnim: 'crouch',
+      type: 'buff',
       height: 'mid',
-      startup: 8,
-      active: 12,
-      recovery: 24,
-      reflectFrames: [6, 15],
-      damage: 60,
-      chip: 8,
-      hitstun: 26,
-      blockstun: 12,
-      hitstop: 7,
-      knockback: 540,
-      launchY: -360,
+      startup: 12,
+      active: 8,
+      recovery: 26,
+      buffDuration: 270, // 4.5 seconds at 60 FPS (+15% speed, +8% damage, billowing steam!)
+      damage: 36,
+      chip: 6,
+      hitstun: 22,
+      blockstun: 10,
+      hitstop: 6,
+      knockback: 460,
+      launchY: -260,
       knockdown: false,
-      meterGain: 12,
-      guardDmg: 16,
-      hitbox: { x: 20, y: -275, w: 165, h: 240 },
+      meterGain: 10,
+      guardDmg: 14,
+      hitbox: { x: -135, y: -235, w: 270, h: 215 },
       spark: 'flash',
-      sound: 'forcePull',
-      trailColor: '#38bdf8',
+      sound: 'dash',
+      trailColor: '#fb7185',
       canCancelInto: ['super'],
     },
     chargeFlavors: {
@@ -1685,7 +1691,7 @@ const PHASE3_KITS = {
       { name: 'Pokéball Toss', input: '5S (Neutral)', desc: 'Spins a lively bouncing capsule projectile' },
       { name: 'Saber Slash', input: '6S/4S (Side)', desc: 'Long-reach green plasma blade sweep' },
       { name: 'Rising Saber', input: '8S (Up)', desc: 'Invulnerable DP anti-air slash' },
-      { name: 'Force Reflect', input: '2S (Down)', desc: 'Reflects enemy projectiles & repulses rushers' },
+      { name: 'Gear 2!', input: '2S (Down)', desc: 'Straw-hat steam pump: 4.5s +15% speed & +8% dmg!' },
       { name: 'Duel of the Fates', input: 'SUPER (100%)', desc: 'Double-bladed saber flurry juggle' },
       { name: 'Force Hold', input: 'Close + Grab', desc: 'Darth Vader Force lift & side-switch' },
     ],

@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223g';
+import { GAME_CONFIG } from './data.js?v=20261223h';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -244,11 +244,11 @@ export class FighterAI {
         this.attackCooldown = 0;
         return out;
       }
-      if (id === 'mat' && pDist < 190 && me.grounded && this.attackCooldown === 0 && Math.random() < 0.24) {
-        // Reflect enemy projectiles right back with 2S Force Reflect!
+      if (id === 'mat' && me.gear2Timer <= 0 && dist > 300 && pDist > 210 && me.grounded && this.attackCooldown === 0 && Math.random() < 0.14) {
+        // Safely pop Gear 2 Steam Pump install from range!
         out.dirs.down = true;
         out.action = 's1';
-        this.attackCooldown = 36;
+        this.attackCooldown = 46;
         return out;
       }
       if (id === 'mat' && me.meter >= 100 && pDist < 240 && Math.random() < 0.14) {
@@ -440,6 +440,11 @@ export class FighterAI {
           out.dirs.down = true;
           out.action = 's1'; // 2S Luggage Drop trap!
           this.attackCooldown = 42;
+          return out;
+        } else if (id === 'mat' && me.gear2Timer <= 0 && dist > 210 && Math.random() < 0.26) {
+          out.dirs.down = true;
+          out.action = 's1'; // 2S Gear 2 Steam Pump install!
+          this.attackCooldown = 46;
           return out;
         } else if (dist < 175 && Math.random() < p.aggro * 0.35) {
           // Low sweep OTG pickup!

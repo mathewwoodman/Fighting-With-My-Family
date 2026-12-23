@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223g';
-import { assets } from './sprites.js?v=20261223g';
-import { sound } from './audio.js?v=20261223g';
-import { FighterAI } from './ai.js?v=20261223g';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223h';
+import { assets } from './sprites.js?v=20261223h';
+import { sound } from './audio.js?v=20261223h';
+import { FighterAI } from './ai.js?v=20261223h';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -174,6 +174,7 @@ class Fighter {
     this.spawnedProjectile = false;
     this.spawnedProjectile2 = false;
     this.spawnedHazard = false;
+    this.gear2Triggered = false;
     this.chargeFrames = 0;
     this.chargeLevel = 0;
     this.chargeDir = chargeDir || 'fwd';
@@ -412,6 +413,9 @@ export class FightingEngine {
       f.airJumpsLeft = f.def.doubleJump ? 1 : 0;
       f.airDashLeft = f.def.airDash ? 1 : 0;
       f.upGraceTimer = 0;
+      f.gear2Timer = 0;
+      f.gear2Max = 360;
+      f.gear2Triggered = false;
       f.throwData = null;
       f.saberTrail = [];
       f.afterImages = [];
@@ -836,7 +840,8 @@ export class FightingEngine {
       f.upGraceTimer = 0;
       f.state = dash > 0 ? 'dashForward' : 'dashBack';
       f.dashTimer = 14;
-      f.vx = f.facing * dash * 690;
+      const dashSpd = f.gear2Timer > 0 ? Math.round(690 * 1.15) : 690;
+      f.vx = f.facing * dash * dashSpd;
       f.setAnim(dash > 0 ? 'dashForward' : 'dashBack', true);
       if (dash < 0) f.invulnTimer = 8;
       this.spawnDust(f.x, f.y, 5);
@@ -909,13 +914,14 @@ export class FightingEngine {
     }
     f.crouching = false;
 
-    // Walk forward / back
+    // Walk forward / back (boosted +15% during Gear 2!)
+    const g2Spd = f.gear2Timer > 0 ? 1.15 : 1;
     if (dirs.forward) {
-      f.vx = f.facing * f.def.walkForwardSpeed;
+      f.vx = f.facing * f.def.walkForwardSpeed * g2Spd;
       f.state = 'walkForward';
       f.setAnim('walkForward');
     } else if (dirs.back) {
-      f.vx = -f.facing * f.def.walkBackSpeed;
+      f.vx = -f.facing * f.def.walkBackSpeed * g2Spd;
       f.state = 'walkBack';
       f.setAnim('walkBack');
     } else {
@@ -1114,6 +1120,21 @@ export class FightingEngine {
   }
 
   updateFighterState(f, opp) {
+    if (f.gear2Timer > 0) {
+      f.gear2Timer--;
+      if (this.frameCount % 4 === 0) {
+        this.particles.push({
+          x: f.x + (Math.random() - 0.5) * 62,
+          y: f.y - 80 - Math.random() * 145,
+          vx: (Math.random() - 0.5) * 48,
+          vy: -120 - Math.random() * 90,
+          r: 8 + Math.random() * 9,
+          life: 24,
+          maxLife: 24,
+          color: Math.random() < 0.72 ? 'rgba(255,255,255,0.82)' : 'rgba(251,113,133,0.45)',
+        });
+      }
+    }
     if (f.state === 'dashForward' || f.state === 'dashBack') {
       f.dashTimer--;
       f.vx *= 0.92;
@@ -1237,6 +1258,33 @@ export class FightingEngine {
       if (m.spawnHazard && !f.spawnedHazard && f.moveFrame >= (m.startup || 10)) {
         f.spawnedHazard = true;
         this.spawnHazard(f, m.spawnHazard, f.x + f.facing * (m.spawnHazard === 'luggage' ? 120 : 195), m.hazardDuration || 240, m.isEX);
+      }
+      // Mat 2S Gear 2! Steam Pump install buff (+15% speed, x1.12 damage, billowing steam!)
+      if (m.buffDuration && !f.gear2Triggered && f.moveFrame >= (m.startup || 10)) {
+        f.gear2Triggered = true;
+        f.gear2Timer = m.buffDuration;
+        f.gear2Max = m.buffDuration;
+        f.flashTimer = 10;
+        f.flashColor = '#fb7185';
+        this.spawnCallout(f.x, f.y - 295, m.isEX ? 'EX GEAR 2!' : 'GEAR 2!', '#fb7185', 1.15);
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 140, r: 44, vr: 18, life: 20, maxLife: 20, color: '#ffffff' });
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 140, r: 28, vr: 14, life: 16, maxLife: 16, color: '#fb7185' });
+        for (let s = 0; s < 18; s++) {
+          const ang = (Math.PI * 2 * s) / 18;
+          const spd = 110 + Math.random() * 190;
+          this.particles.push({
+            x: f.x + Math.cos(ang) * 18,
+            y: f.y - 120 + Math.sin(ang) * 32,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 90,
+            r: 10 + Math.random() * 11,
+            life: 28,
+            maxLife: 28,
+            color: s % 3 === 0 ? 'rgba(251,113,133,0.65)' : 'rgba(255,255,255,0.88)',
+          });
+        }
+        this.triggerShake(m.isEX ? 9 : 6, m.isEX ? 10 : 7);
+        sound.play('dash');
       }
       // Golden Overdrive ghost after-image echoes during EX specials!
       if (m.isEX && f.moveFrame % 3 === 0) {
@@ -3182,6 +3230,9 @@ export class FightingEngine {
     }
     const isCounter = defender.state === 'attack';
     let dmg = (move.damage || 50) * (1 + charge * 0.75);
+    if (attacker.gear2Timer > 0 && !isSuperMove) {
+      dmg *= 1.08;
+    }
     if (isCounter) {
       dmg = Math.round(dmg * 1.15);
       this.spawnCallout(impactX, impactY - 65, 'COUNTER!', '#fb923c', 1.0);
@@ -4254,6 +4305,24 @@ export class FightingEngine {
           ctx.arc(sx, sy, 5, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+      }
+      // Active Gear 2! Steam Pump aura & slim countdown bar under Mat
+      if (f.gear2Timer > 0) {
+        const ratio = Math.max(0, Math.min(1, f.gear2Timer / (f.gear2Max || 360)));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 113, 133, 0.72)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y + 4, 62 + Math.sin(this.frameCount * 0.35) * 6, 13, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        const bw = 74;
+        const bx = f.x - bw / 2;
+        const by = f.y + 18;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.fillRect(bx, by, bw, 6);
+        ctx.fillStyle = ratio < 0.25 ? '#fde047' : '#fb7185';
+        ctx.fillRect(bx + 1, by + 1, (bw - 2) * ratio, 4);
         ctx.restore();
       }
     }
