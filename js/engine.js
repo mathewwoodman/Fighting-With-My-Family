@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223o';
-import { assets } from './sprites.js?v=20261223o';
-import { sound } from './audio.js?v=20261223o';
-import { FighterAI } from './ai.js?v=20261223o';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223p';
+import { assets } from './sprites.js?v=20261223p';
+import { sound } from './audio.js?v=20261223p';
+import { FighterAI } from './ai.js?v=20261223p';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -4622,73 +4622,6 @@ export class FightingEngine {
         ctx.fillRect(bx, by, bw, 6);
         ctx.fillStyle = ratio < 0.25 ? '#fde047' : '#fb7185';
         ctx.fillRect(bx + 1, by + 1, (bw - 2) * ratio, 4);
-        ctx.restore();
-      }
-      // Paul 6S/4S Hulkamania Big Boot! Iconic yellow bandana + dark sunglasses overlay
-      if (f.def.id === 'paul' && f.state === 'attack' && f.currentMove?.id === 'hulkamaniaBigBoot') {
-        ctx.save();
-        ctx.translate(f.x + f.facing * 6, f.y - 294);
-        ctx.scale(f.facing, 1);
-        // Fluttering bandana tails behind head
-        const wave = Math.sin(this.frameCount * 0.55) * 6;
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 3;
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath();
-        ctx.moveTo(-24, -4);
-        ctx.quadraticCurveTo(-48, -10 + wave, -62, 6 + wave);
-        ctx.lineTo(-56, 15 + wave);
-        ctx.quadraticCurveTo(-42, 4 + wave, -22, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        // Bandana dome & headband
-        ctx.beginPath();
-        ctx.roundRect(-27, -20, 54, 20, [14, 14, 4, 4]);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(-25, -9, 50, 4);
-        // Dark sunglasses
-        ctx.fillStyle = '#09090b';
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.roundRect(-14, 2, 16, 11, 3);
-        ctx.roundRect(6, 2, 17, 11, 3);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(2, 6);
-        ctx.lineTo(6, 6);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.65)';
-        ctx.fillRect(-10, 4, 6, 3);
-        ctx.fillRect(10, 4, 6, 3);
-        ctx.restore();
-      }
-      // Paul Up Charge: tiny open Panini sticker album glowing above his hands while charging/flinging
-      if (f.def.id === 'paul' && ((f.isCharging && f.chargeDir === 'up') || (f.paniniQueue && f.paniniQueue.length > 0))) {
-        ctx.save();
-        ctx.translate(f.x + f.facing * 42, f.y - 196 + Math.sin(this.frameCount * 0.35) * 4);
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(-24, -14, 24, 28, 3);
-        ctx.roundRect(0, -14, 24, 28, 3);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-20, -10, 16, 20);
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(4, -10, 16, 11);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(4, 3, 7, 7);
-        ctx.fillStyle = '#2563eb';
-        ctx.fillRect(13, 3, 7, 7);
         ctx.restore();
       }
     }
