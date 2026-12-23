@@ -512,6 +512,8 @@ function syncHUD() {
   const ann = $('announcer');
   if (engine.bannerText) {
     ann.classList.remove('hidden');
+    const isVic = engine.phase === 'roundOver' || engine.phase === 'matchOver' || engine.bannerText.includes('WINS') || engine.bannerText.includes('PERFECT');
+    ann.classList.toggle('is-victory', isVic);
     const main = $('announcer-main');
     if (main.textContent !== engine.bannerText) {
       main.textContent = engine.bannerText;

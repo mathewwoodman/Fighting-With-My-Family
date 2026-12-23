@@ -618,7 +618,7 @@ export class FightingEngine {
 
     // Animations & trailing HP bars
     for (const f of [this.p1, this.p2]) {
-      if (!f.currentMove?.superSequence) {
+      if (!f.currentMove?.superSequence && f.currentMove?.superKind !== 'packingLight') {
         f.tickAnim(GAME_CONFIG.fixedDt);
       }
       if (f.displayHp > f.hp) {
@@ -1358,74 +1358,181 @@ export class FightingEngine {
           this.spawnCallout(f.x + f.facing * 128, this.stage.floorY - 190, 'WOOF!', '#38bdf8', 1.1);
         }
       }
-      // ========= PAUL: PACKING LIGHT! (Kneels facing away, furious blurred arms flinging 16 Easter-egg items!) =========
+      // ========= PAUL: TRAVELLING LIGHT! (5 MAIN sheets = 80F + 7 SUPP prop/barrel/VFX sheets!) =========
       if (m.superKind === 'packingLight') {
-        f.anim = 'super_unpack';
-        f.animFrame = Math.floor(f.moveFrame / 2.2) % 4;
-        // Speed-blur after-images during the frantic suitcase unpacking!
-        if (f.moveFrame >= 10 && f.moveFrame <= 108 && f.moveFrame % 3 === 0) {
+        const mf = f.moveFrame;
+        // Exact world-space center of Paul's open burgundy suitcase cavity (measured from raw 256px coords x=76, y=200 vs Paul legs x=174)
+        const suitX = f.x - f.facing * 142;
+        const suitY = f.y - 78;
+
+        // Deliberate comedic non-linear pacing: fast frantic rummaging, slower dramatic grip/barrel heave & cheeky finish!
+        if (mf < 64) {
+          f.anim = 'super_1';
+          f.animFrame = Math.min(15, Math.floor((mf / 64) * 16));
+        } else if (mf < 116) {
+          f.anim = 'super_2';
+          f.animFrame = Math.min(15, Math.floor(((mf - 64) / 52) * 16));
+        } else if (mf < 144) {
+          // Blazing fast multi-arm overdrive blur (frames 0..7)
+          f.anim = 'super_3';
+          f.animFrame = Math.min(7, Math.floor(((mf - 116) / 28) * 8));
+        } else if (mf < 182) {
+          // Slow dramatic freeze, plunge deep & heavy barrel grip/strain (frames 8..15)
+          f.anim = 'super_3';
+          f.animFrame = 8 + Math.min(7, Math.floor(((mf - 144) / 38) * 8));
+        } else if (mf < 204) {
+          // Heavy lifting up out of suitcase overhead (frames 0..6)
+          f.anim = 'super_4';
+          f.animFrame = Math.min(6, Math.floor(((mf - 182) / 22) * 7));
+        } else if (mf < 216) {
+          // Explosive backward launch heave (frames 7..8)
+          f.anim = 'super_4';
+          f.animFrame = mf < 210 ? 7 : 8;
+        } else if (mf < 236) {
+          // Stumble onto one knee panting & suitcase dust puffs (frames 9..15)
+          f.anim = 'super_4';
+          f.animFrame = 9 + Math.min(6, Math.floor(((mf - 216) / 20) * 7));
+        } else {
+          // Slow comedic payoff: shake empty suitcase upside down, kick shut, fix Villa scarf, smug shrug!
+          f.anim = 'super_5';
+          f.animFrame = Math.min(15, Math.floor(((mf - 236) / 56) * 16));
+        }
+
+        if (mf === 8) {
+          this.spawnCallout(f.x, f.y - 295, 'TRAVELLING LIGHT!', '#fde047', 1.28);
+        }
+        if (mf === 32) sound.play('suitcaseFling');
+
+        // Speed-blur after-images strictly during supersonic rummaging (Sheet 02 & Sheet 03 overdrive)!
+        if (mf >= 66 && mf < 144 && mf % 4 === 0) {
           if (!f.afterImages) f.afterImages = [];
           f.afterImages.push({
             x: f.x, y: f.y, facing: f.facing,
             anim: f.anim, animFrame: f.animFrame,
-            life: 11, maxLife: 11,
-            color: f.moveFrame % 6 === 0 ? '#7f1d1d' : '#38bdf8',
+            life: 10, maxLife: 10,
+            color: mf % 8 === 0 ? '#7f1d1d' : '#38bdf8',
           });
         }
-        if (f.moveFrame === 10) {
-          this.spawnCallout(f.x, f.y - 240, 'PACKING LIGHT!', '#fde047', 1.28);
+
+        // SUPP 09: Fling Swoosh & Dust Vortex — Sheet 02 Frame 01 (mf 64) & Sheet 03 Frame 01 (mf 116)
+        if (mf === 64 || mf === 116) {
+          this.superEffects.push({
+            kind: 'paulFlingSwoosh',
+            x: f.x - f.facing * 24,
+            y: f.y - 165,
+            facing: f.facing,
+            life: 32,
+            maxLife: 32,
+          });
         }
-        // Fling 16 hilarious personal Easter eggs backwards over his shoulder!
-        const items = [
-          'villaShirt', 'golfClub', 'golfBall', 'racingBike',
-          'stickerBook', 'stickers', 'dogFood', 'medals',
-          'trophy', 'joggingShoes', 'ryanAdamsLP', 'guitar',
-          'pickleRacket', 'pickleBall', 'football', 'gigTickets',
-          'beerBarrel', // Heavy smashing finale!
-        ];
-        if (f.moveFrame >= 12 && f.moveFrame <= 108 && (f.moveFrame - 12) % 6 === 0) {
-          const idx = Math.floor((f.moveFrame - 12) / 6);
-          const itemKind = items[idx % items.length];
-          const isBarrel = itemKind === 'beerBarrel';
-          const arcVar = (idx % 3) * 140;
+
+        // SUPP 06b: Sports Props Arc erupting straight out from INSIDE the open suitcase! (mf 68 & 92)
+        if (mf === 68 || mf === 92) {
+          sound.play('suitcaseFling');
+          this.superEffects.push({
+            kind: 'paulSportsArc',
+            x: suitX + f.facing * 72,
+            y: suitY - 122,
+            facing: f.facing,
+            life: 34,
+            maxLife: 34,
+          });
+        }
+        // SUPP 06a: Dense spinning Sports Cluster projectiles soaring from suitcase right into opponent!
+        if (mf === 72 || mf === 96) {
           this.projectiles.push({
             owner: f.slot,
             def: {
-              name: isBarrel ? 'BEER BARREL!' : itemKind.toUpperCase(),
-              kind: 'paulEgg',
-              eggKind: itemKind,
-              height: isBarrel ? 'mid' : (idx % 3 === 0 ? 'low' : 'mid'),
-              gravity: isBarrel ? 1050 : 1220,
-              damage: isBarrel ? 62 : 24,
-              chip: 4,
-              hitstun: 28,
-              blockstun: 10,
-              hitstop: isBarrel ? 10 : 3,
-              knockback: isBarrel ? 660 : 95,
-              launchY: isBarrel ? -620 : -260,
-              knockdown: isBarrel,
-              guardDmg: isBarrel ? 26 : 6,
-              otg: true,
+              name: 'SPORTS BARRAGE', kind: 'paulSpriteProp', propKind: 'sportsCluster',
+              height: mf === 72 ? 'mid' : 'low', gravity: 640,
+              damage: 42, chip: 6, hitstun: 28, blockstun: 12, hitstop: 5,
+              knockback: 110, launchY: -310, guardDmg: 10, otg: true,
             },
-            kind: 'paulEgg',
-            eggKind: itemKind,
-            x: f.x + f.facing * 26,
-            y: f.y - 175,
-            vx: f.facing * (isBarrel ? 680 : 620 + (idx % 4) * 135),
-            vy: -(isBarrel ? 460 : 280 + arcVar),
-            facing: f.facing,
-            radius: isBarrel ? 42 : 26,
-            life: 95,
-            maxLife: 95,
-            rot: 0,
-            hitsLeft: 1,
-            hitCooldown: 0,
-            returning: false,
+            kind: 'paulSpriteProp', propKind: 'sportsCluster',
+            x: suitX + f.facing * 18, y: suitY - 12,
+            vx: f.facing * (mf === 72 ? 640 : 720),
+            vy: mf === 72 ? -340 : -240,
+            facing: f.facing, radius: 52, life: 95, maxLife: 95,
+            rot: 0, hitsLeft: 1, hitCooldown: 0, returning: false,
           });
-          sound.play(isBarrel ? 'toolboxSlam' : 'suitcaseFling');
-          if (isBarrel) {
-            this.spawnCallout(f.x + f.facing * 70, f.y - 260, 'LAST CALL!', '#fb923c', 1.25);
-          }
+        }
+
+        // SUPP 07b: Nostalgia/Music Props Arc erupting from INSIDE the open suitcase! (mf 116 & 132)
+        if (mf === 116 || mf === 132) {
+          sound.play('suitcaseFling');
+          this.superEffects.push({
+            kind: 'paulNostalgiaArc',
+            x: suitX + f.facing * 72,
+            y: suitY - 122,
+            facing: f.facing,
+            life: 34,
+            maxLife: 34,
+          });
+        }
+        // SUPP 07a: Dense spinning Nostalgia/Music Cluster projectiles soaring from suitcase!
+        if (mf === 120 || mf === 136) {
+          this.projectiles.push({
+            owner: f.slot,
+            def: {
+              name: 'NOSTALGIA BARRAGE', kind: 'paulSpriteProp', propKind: 'nostalgiaCluster',
+              height: 'mid', gravity: 620,
+              damage: 42, chip: 6, hitstun: 28, blockstun: 12, hitstop: 5,
+              knockback: 115, launchY: -320, guardDmg: 10, otg: true,
+            },
+            kind: 'paulSpriteProp', propKind: 'nostalgiaCluster',
+            x: suitX + f.facing * 18, y: suitY - 16,
+            vx: f.facing * (mf === 120 ? 680 : 760),
+            vy: mf === 120 ? -360 : -280,
+            facing: f.facing, radius: 52, life: 95, maxLife: 95,
+            rot: 0, hitsLeft: 1, hitCooldown: 0, returning: false,
+          });
+        }
+
+        // Dramatic heavy barrel grip rumble (mf 152) & synchronized overhead held barrel (mf 152..203)!
+        if (mf === 152) {
+          this.triggerShake(8, 22);
+          sound.play('toolboxSlam');
+          this.spawnCallout(suitX + f.facing * 40, f.y - 230, 'UNF... HEAVY!!', '#fb923c', 1.18);
+          this.superEffects.push({
+            kind: 'paulHeldBarrel',
+            owner: f,
+            x: suitX,
+            y: suitY - 20,
+            facing: f.facing,
+            life: 52,    // lives mf 152 -> 204 (releases EXACTLY on heave frame 04[7]!)
+            maxLife: 52,
+          });
+        }
+        // SUPP 08: EXPLOSIVE LAUNCH of the Giant Oak Beer Barrel straight from Paul's overhead hands (mf 204)!
+        if (mf === 204) {
+          this.superEffects = this.superEffects.filter((e) => e.kind !== 'paulHeldBarrel');
+          this.triggerShake(14, 14);
+          sound.play('toolboxSlam');
+          this.spawnCallout(f.x + f.facing * 90, f.y - 310, 'LAST CALL!!', '#fb923c', 1.38);
+          const launchX = f.x + f.facing * 32;
+          const launchY = f.y - 310;
+          const targetX = opp ? opp.x : (f.x + f.facing * 460);
+          const dist = Math.max(180, Math.abs(targetX - launchX));
+          const flightVx = Math.min(820, Math.max(460, dist * 1.9));
+          this.projectiles.push({
+            owner: f.slot,
+            def: {
+              name: 'GIANT BEER BARREL!', kind: 'paulSpriteProp', propKind: 'beerBarrelSprite',
+              height: 'mid', gravity: 960,
+              damage: 94, chip: 18, hitstun: 36, blockstun: 18, hitstop: 12,
+              knockback: 720, launchY: -680, knockdown: true, guardDmg: 30, otg: true,
+            },
+            kind: 'paulSpriteProp', propKind: 'beerBarrelSprite',
+            x: launchX, y: launchY,
+            vx: f.facing * flightVx,
+            vy: -310,
+            facing: f.facing, radius: 56, life: 110, maxLife: 110,
+            rot: 0, hitsLeft: 1, hitCooldown: 0, returning: false,
+          });
+        }
+        // Cheeky punchline callout on Paul's smug palms-up shrug (05[8..10])!
+        if (mf === 264) {
+          this.spawnCallout(f.x, f.y - 355, 'PACKED LIGHT!', '#fde047', 1.18);
         }
       }
       // Steady menacing stride across the stage for Mat's Duel of the Fates (during flurry sheets 2 & 3)!
@@ -2204,6 +2311,18 @@ export class FightingEngine {
           } else {
             const prMove = pr.dynamicHeight ? { ...pr.def, _dynamicHeight: pr.dynamicHeight } : pr.def;
             this.resolveHit(attacker, defender, prMove, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
+            if (pr.propKind === 'beerBarrelSprite') {
+              this.superEffects.push({
+                kind: 'paulBarrelImpact',
+                x: pr.x,
+                y: pr.y,
+                facing: pr.facing,
+                life: 36,
+                maxLife: 36,
+              });
+              this.triggerShake(20, 18);
+              sound.play('toolboxSlam');
+            }
             pr.hitsLeft--;
             pr.hitCooldown = 10;
             if (pr.hitsLeft <= 0) {
@@ -4021,6 +4140,23 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.roundRect(-10, -26, 20, 9, 4);
       ctx.stroke();
+    } else if (pr.kind === 'paulSpriteProp') {
+      const keyMap = {
+        sportsCluster: 'paulSportsCluster',
+        nostalgiaCluster: 'paulNostalgiaCluster',
+        beerBarrelSprite: 'paulBeerBarrel',
+      };
+      const strip = assets.getSfxImage(keyMap[pr.propKind]);
+      if (strip) {
+        const speed = pr.propKind === 'beerBarrelSprite' ? 0.42 : 0.48;
+        const fi = Math.floor(this.frameCount * speed) % 16;
+        const sz = pr.propKind === 'beerBarrelSprite' ? 168 : 176;
+        ctx.scale(pr.facing, 1);
+        ctx.filter = pr.propKind === 'beerBarrelSprite'
+          ? 'drop-shadow(0 8px 18px rgba(245, 158, 11, 0.55))'
+          : 'drop-shadow(0 6px 12px rgba(15, 23, 42, 0.45))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+      }
     } else if (pr.kind === 'paulEgg') {
       ctx.rotate(pr.rot * (pr.eggKind === 'beerBarrel' ? 0.55 : 0.95));
       const ek = pr.eggKind;
@@ -4727,6 +4863,69 @@ export class FightingEngine {
         ctx.translate(fx.x, fx.y);
         ctx.filter = 'drop-shadow(0 8px 22px rgba(56, 189, 248, 0.6))';
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -215, -215, 430, 430);
+      }
+    } else if (fx.kind === 'paulFlingSwoosh') {
+      const strip = assets.getSfxImage('paulFlingSwoosh');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.globalAlpha = 0.92;
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -210, -185, 420, 380);
+      }
+    } else if (fx.kind === 'paulSportsArc' || fx.kind === 'paulNostalgiaArc') {
+      const key = fx.kind === 'paulSportsArc' ? 'paulSportsArc' : 'paulNostalgiaArc';
+      const strip = assets.getSfxImage(key);
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        // Rise smoothly upward & forward out of the open burgundy suitcase!
+        ctx.translate(fx.x + fx.facing * p * 145, fx.y - p * 105);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 8px 16px rgba(15, 23, 42, 0.45))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -145, -145, 290, 290);
+      }
+    } else if (fx.kind === 'paulHeldBarrel') {
+      const strip = assets.getSfxImage('paulBeerBarrel');
+      const ow = fx.owner;
+      if (strip && ow) {
+        const mf = ow.moveFrame;
+        let bx = ow.x - ow.facing * 138;
+        let by = ow.y - 118;
+        let bsc = 0.62;
+        let jitter = 0;
+        if (mf < 182) {
+          // Straining gripping barrel inside open suitcase (shaking hard!)
+          const t = Math.max(0, (mf - 152) / 30);
+          by = ow.y - (104 + t * 28);
+          bsc = 0.56 + t * 0.14;
+          jitter = 2 + t * 5;
+        } else {
+          // Rising straight up from suitcase into Paul's raised hands overhead (04[0..6])!
+          const t = Math.max(0, Math.min(1, (mf - 182) / 22));
+          bx = ow.x + ow.facing * (-132 + t * 150);
+          by = ow.y - (132 + t * 265);
+          bsc = 0.72 + t * 0.28;
+          jitter = (1 - t) * 4;
+        }
+        const jx = jitter ? (Math.random() - 0.5) * jitter * 2 : 0;
+        const jy = jitter ? (Math.random() - 0.5) * jitter * 1.6 : 0;
+        const sz = 166 * bsc;
+        ctx.translate(bx + jx, by + jy);
+        ctx.scale(ow.facing, 1);
+        ctx.filter = 'drop-shadow(0 10px 20px rgba(245, 158, 11, 0.5))';
+        ctx.drawImage(strip, 0, 0, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+      }
+    } else if (fx.kind === 'paulBarrelImpact') {
+      const strip = assets.getSfxImage('paulBarrelImpact');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 22px rgba(251, 191, 36, 0.8))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -240, -240, 480, 480);
       }
     } else if (fx.kind === 'poochonPopup') {
       ctx.translate(fx.x, fx.y);

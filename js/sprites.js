@@ -20,6 +20,16 @@ const ANDREW_SFX_IMAGES = [
   ['andrewLegoEruption', 'assets/sfx/ultimates/andrew_lego_eruption.webp'],
 ];
 
+const PAUL_SFX_IMAGES = [
+  ['paulSportsCluster', 'assets/sfx/ultimates/paul_sports_cluster.webp'],
+  ['paulSportsArc', 'assets/sfx/ultimates/paul_sports_arc.webp'],
+  ['paulNostalgiaCluster', 'assets/sfx/ultimates/paul_nostalgia_cluster.webp'],
+  ['paulNostalgiaArc', 'assets/sfx/ultimates/paul_nostalgia_arc.webp'],
+  ['paulBeerBarrel', 'assets/sfx/ultimates/paul_beer_barrel.webp'],
+  ['paulFlingSwoosh', 'assets/sfx/ultimates/paul_fling_swoosh.webp'],
+  ['paulBarrelImpact', 'assets/sfx/ultimates/paul_barrel_impact.webp'],
+];
+
 class AssetManager {
   constructor() {
     this.fighters = {};       // id -> { manifest, images: { animKey: HTMLImageElement }, portrait, fullLoaded }
@@ -36,6 +46,7 @@ class AssetManager {
     this._stagePromises = new Map();
     this._hwLoaded = false;
     this._andrewLoaded = false;
+    this._paulLoaded = false;
   }
 
   loadImage(src) {
@@ -242,12 +253,31 @@ class AssetManager {
     });
   }
 
+  loadPaulProps(onStep) {
+    if (this._paulLoaded) return Promise.resolve();
+    return Promise.all(
+      PAUL_SFX_IMAGES.map(([key, src]) => {
+        if (this.sfxImages[key]) {
+          onStep?.();
+          return Promise.resolve();
+        }
+        return this.loadImage(src).then((img) => {
+          this.sfxImages[key] = img;
+          onStep?.();
+        });
+      })
+    ).then(() => {
+      this._paulLoaded = true;
+    });
+  }
+
   // Load ONLY what the upcoming match needs (huge speedup over loading entire roster + stages!)
   async loadMatch(p1Id, p2Id, stageId, onProgress) {
     await this.loadBoot();
     const fIds = [...new Set([p1Id, p2Id])];
     const needHW = fIds.includes('robin');
     const needAndrew = fIds.includes('andrew');
+    const needPaul = fIds.includes('paul');
     const st = STAGES.find((s) => s.id === stageId);
 
     let total = 0;
@@ -265,6 +295,7 @@ class AssetManager {
     }
     if (needHW && !this._hwLoaded) total += HW_SFX_IMAGES.length;
     if (needAndrew && !this._andrewLoaded) total += ANDREW_SFX_IMAGES.length;
+    if (needPaul && !this._paulLoaded) total += PAUL_SFX_IMAGES.length;
 
     if (total === 0) {
       onProgress?.(1);
@@ -281,6 +312,7 @@ class AssetManager {
     jobs.push(this.loadStage(stageId, step));
     if (needHW) jobs.push(this.loadHotWheelsProps(step));
     if (needAndrew) jobs.push(this.loadAndrewProps(step));
+    if (needPaul) jobs.push(this.loadPaulProps(step));
     await Promise.all(jobs);
     onProgress?.(1);
   }
@@ -297,6 +329,7 @@ class AssetManager {
       ...STAGES.map((st) => this.loadStage(st.id)),
       this.loadHotWheelsProps(),
       this.loadAndrewProps(),
+      this.loadPaulProps(),
     ];
     await Promise.all(jobs);
     this.loaded = true;
