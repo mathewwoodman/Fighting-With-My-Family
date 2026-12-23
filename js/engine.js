@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223j';
-import { assets } from './sprites.js?v=20261223j';
-import { sound } from './audio.js?v=20261223j';
-import { FighterAI } from './ai.js?v=20261223j';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223k';
+import { assets } from './sprites.js?v=20261223k';
+import { sound } from './audio.js?v=20261223k';
+import { FighterAI } from './ai.js?v=20261223k';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -175,6 +175,8 @@ class Fighter {
     this.spawnedProjectile2 = false;
     this.spawnedHazard = false;
     this.gear2Triggered = false;
+    this.cannonballPhase2 = false;
+    this.cannonballSplashed = false;
     this.chargeFrames = 0;
     this.chargeLevel = 0;
     this.chargeDir = chargeDir || 'fwd';
@@ -1335,6 +1337,17 @@ export class FightingEngine {
         }
         if (m.sound) sound.play(m.sound);
       }
+      // Dale 2S Cannonball Dive! 2-hit leap up -> pool cannonball crash down! (Landing splash triggers in updateFighterPhysics!)
+      if (m.id === 'cannonballDive') {
+        if (!f.grounded && f.vy > 35 && !f.cannonballPhase2) {
+          f.cannonballPhase2 = true;
+          f.hasHitCurrentMove = false; // Second hit! Cannonball crash impact!
+          f.vy = 620;
+        }
+        if (f.cannonballPhase2 && !f.grounded) {
+          f.vy += 42; // Crisp cannonball pool-dive acceleration!
+        }
+      }
       // Golden Overdrive ghost after-image echoes during EX specials!
       if (m.isEX && f.moveFrame % 3 === 0) {
         if (!f.afterImages) f.afterImages = [];
@@ -2408,6 +2421,29 @@ export class FightingEngine {
       f.vy = 0;
       f.grounded = true;
       if (wasAir) {
+        if (f.state === 'attack' && f.currentMove?.id === 'cannonballDive' && !f.cannonballSplashed) {
+          f.cannonballSplashed = true;
+          const isEX = !!f.currentMove.isEX;
+          this.spawnDust(f.x, this.stage.floorY, 16);
+          this.spawnCallout(f.x, this.stage.floorY - 255, isEX ? 'MEGA SPLASH!' : 'SPLASH!', '#38bdf8', 1.15);
+          this.particles.push({ kind: 'ring', x: f.x, y: this.stage.floorY - 12, r: 44, vr: isEX ? 20 : 16, life: 20, maxLife: 20, color: '#38bdf8' });
+          this.particles.push({ kind: 'ring', x: f.x, y: this.stage.floorY - 12, r: 28, vr: 12, life: 16, maxLife: 16, color: '#e0f2fe' });
+          const waterCols = ['#38bdf8', '#7dd3fc', '#bae6fd', '#ffffff', '#0284c7'];
+          for (let k = 0; k < (isEX ? 22 : 16); k++) {
+            this.particles.push({
+              x: f.x + (Math.random() - 0.5) * 64,
+              y: this.stage.floorY - 10,
+              vx: (Math.random() - 0.5) * 520,
+              vy: -220 - Math.random() * 340,
+              r: 5 + Math.random() * 6,
+              life: 24 + Math.floor(Math.random() * 10),
+              maxLife: 34,
+              color: waterCols[k % waterCols.length],
+            });
+          }
+          this.triggerShake(isEX ? 13 : 10, isEX ? 14 : 11);
+          sound.play('knockdownSlam');
+        }
         this.spawnDust(f.x, f.y, 6);
         if (f.state === 'hit' || (f.state === 'knockdown' && f.hp <= 0)) {
           const isKO = f.hp <= 0;

@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223j';
+import { GAME_CONFIG } from './data.js?v=20261223k';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -425,11 +425,11 @@ export class FighterAI {
     // 7) Okizeme / knockdown awareness: OTG low punish, traps (2S LEGO Spill / Luggage), charged meaty pressure!
     if (opp.state === 'knockdown' || opp.state === 'thrown') {
       if (opp.state === 'knockdown' && !opp.otgHitUsed && me.grounded && this.attackCooldown === 0) {
-        if (id === 'dale' && dist < 152 && Math.random() < 0.22) {
-          // Threaten unblockable 2S Landing Net Command Grab on wakeup!
+        if (id === 'dale' && dist < 210 && Math.random() < 0.24) {
+          // Threaten armored 2-hit 2S Cannonball Dive on wakeup!
           out.dirs.down = true;
           out.action = 's1';
-          this.attackCooldown = 46;
+          this.attackCooldown = 44;
           return out;
         } else if (id === 'andrew' && dist > 180 && dist < 380 && Math.random() < 0.20) {
           out.dirs.down = true;
