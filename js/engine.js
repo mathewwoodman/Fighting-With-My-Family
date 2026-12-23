@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223i';
-import { assets } from './sprites.js?v=20261223i';
-import { sound } from './audio.js?v=20261223i';
-import { FighterAI } from './ai.js?v=20261223i';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223j';
+import { assets } from './sprites.js?v=20261223j';
+import { sound } from './audio.js?v=20261223j';
+import { FighterAI } from './ai.js?v=20261223j';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1279,7 +1279,7 @@ export class FightingEngine {
         f.spawnedHazard = true;
         this.spawnHazard(f, m.spawnHazard, f.x + f.facing * (m.spawnHazard === 'luggage' ? 120 : 195), m.hazardDuration || 240, m.isEX);
       }
-      // Mat 2S Gear 2! Steam Pump install buff (+15% speed, x1.12 damage, billowing steam!)
+      // Mat 2S Gear 2! Steam Pump install buff (+15% speed, +8% damage, billowing steam!)
       if (m.buffDuration && !f.gear2Triggered && f.moveFrame >= (m.startup || 10)) {
         f.gear2Triggered = true;
         f.gear2Timer = m.buffDuration;
@@ -1305,6 +1305,35 @@ export class FightingEngine {
         }
         this.triggerShake(m.isEX ? 9 : 6, m.isEX ? 10 : 7);
         sound.play('dash');
+      }
+      // Paul 5S Bogey Tantrum! Golf-bag slam exploding dirt, turf & shockwave!
+      if (m.id === 'bogeyTantrum' && !f.spawnedHazard && f.moveFrame >= (m.startup || 14)) {
+        f.spawnedHazard = true;
+        const gx = f.x + f.facing * 128;
+        const gy = this.stage.floorY;
+        this.spawnDust(gx, gy, m.isEX ? 18 : 13);
+        this.particles.push({ kind: 'ring', x: gx, y: gy - 12, r: 34, vr: m.isEX ? 16 : 12, life: 18, maxLife: 18, color: m.isEX ? '#fde047' : '#f59e0b' });
+        const turfColors = ['#78350f', '#92400e', '#4d7c0f', '#65a30d', '#facc15', '#d6d3d1'];
+        for (let k = 0; k < (m.isEX ? 18 : 13); k++) {
+          this.particles.push({
+            x: gx + (Math.random() - 0.5) * 44,
+            y: gy - 8,
+            vx: (Math.random() - 0.5) * 420 + f.facing * 80,
+            vy: -180 - Math.random() * 290,
+            r: 4 + Math.random() * 5,
+            life: 22 + Math.floor(Math.random() * 10),
+            maxLife: 32,
+            color: turfColors[k % turfColors.length],
+          });
+        }
+        this.triggerShake(m.isEX ? 11 : 8, m.isEX ? 12 : 9);
+        if (m.projectile) {
+          this.spawnProjectile(f, m.projectile);
+          if (m.isEX) {
+            this.spawnProjectile(f, { ...m.projectile, vy: -340, vx: Math.round(m.projectile.vx * 0.88), offsetY: -54 });
+          }
+        }
+        if (m.sound) sound.play(m.sound);
       }
       // Golden Overdrive ghost after-image echoes during EX specials!
       if (m.isEX && f.moveFrame % 3 === 0) {
@@ -2525,10 +2554,10 @@ export class FightingEngine {
       pr.y += pr.vy * dt;
       if (pr.def.gravity) pr.vy += pr.def.gravity * dt;
 
-      // Pokéball, Football & Cricket Ball lively ground bounce!
-      if ((pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall') && pr.y > this.stage.floorY - pr.radius) {
+      // Pokéball, Football, Cricket Ball & Stray Golf Ball lively ground bounce!
+      if ((pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall' || pr.kind === 'golfBall') && pr.y > this.stage.floorY - pr.radius) {
         pr.y = this.stage.floorY - pr.radius;
-        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'cricketBall' ? 0.62 : 0.68);
+        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'golfBall' ? 0.78 : pr.kind === 'cricketBall' ? 0.62 : 0.68);
         if (pr.kind === 'cricketBall') {
           // Real seam-bouncer skid: accelerates slightly off the pitch with a lower bounce!
           const maxSpd = 1090;
@@ -5050,6 +5079,26 @@ export class FightingEngine {
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(-r * 0.32, -r * 0.25, r * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pr.kind === 'golfBall') {
+      // Bouncing stray golf ball bursting out of Paul's slammed golf bag!
+      ctx.rotate(pr.rot * 1.6);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      for (const [dx, dy] of [[-5, -4], [4, -5], [0, 2], [-4, 6], [6, 4]]) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.3, -r * 0.3, r * 0.25, 0, Math.PI * 2);
       ctx.fill();
     } else if (pr.kind === 'cork') {
       ctx.rotate(pr.rot * 1.4);

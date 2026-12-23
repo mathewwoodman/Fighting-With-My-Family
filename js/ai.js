@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223i';
+import { GAME_CONFIG } from './data.js?v=20261223j';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -94,7 +94,7 @@ export class FighterAI {
   getProjectileAction(id) {
     if (id === 'britt') return 's1'; // Anchor Toss
     if (id === 'janice') return null; // Rushdown mixup specialist — no projectile!
-    return 's2'; // Mat Pokéball, Robin Football, Dale Hook, Andrew Bouncer, Paul Briefcase
+    return 's2'; // Mat Pokéball, Robin Football, Dale Hook, Andrew Bouncer, Paul Bogey Tantrum golf ball
   }
 
   // Returns distance to the wall behind me (corner check)
@@ -497,7 +497,7 @@ export class FighterAI {
     const myZoneBias = id === 'andrew'
       ? Math.min(0.80, p.zoneBias + 0.12)
       : id === 'paul'
-        ? Math.min(0.75, p.zoneBias + 0.08)
+        ? Math.min(0.68, p.zoneBias + 0.04)
         : id === 'janice'
           ? 0
           : p.zoneBias;

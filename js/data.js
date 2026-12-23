@@ -1379,39 +1379,56 @@ export const FIGHTERS = [
         otg: true,
       },
       special2: {
-        id: 'briefcaseToss',
-        name: 'BRIEFCASE HURL',
+        id: 'bogeyTantrum',
+        name: 'BOGEY TANTRUM!',
         anim: 'special2',
-        type: 'projectile',
-        startup: 13,
-        active: 4,
-        recovery: 18,
-        spawnFrame: 15,
-        meterGain: 13,
+        type: 'attack',
+        height: 'high',
+        startup: 15,
+        active: 11,
+        recovery: 25,
+        lungeX: 360,
+        slideFriction: 0.90,
+        damage: 98,
+        chip: 13,
+        hitstun: 30,
+        blockstun: 14,
+        hitstop: 9,
+        pushback: 36,
+        knockback: 300,
+        launchY: -510,
+        knockdown: true,
+        meterGain: 14,
+        guardDmg: 24,
+        hitbox: { x: 10, y: -275, w: 230, h: 275 },
+        spark: 'heavy',
         sound: 'briefcaseThud',
+        trailColor: '#f59e0b',
+        otg: true,
         projectile: {
-          name: 'BRIEFCASE',
-          kind: 'briefcase',
-          height: 'mid',
-          startup: 13,
+          name: 'STRAY GOLF BALL',
+          kind: 'golfBall',
+          height: 'low',
+          startup: 15,
           active: 4,
-          recovery: 18,
-          speed: 920,
-          vx: 920,
-          vy: -32,
-          gravity: 140,
-          radius: 28,
-          damage: 102,
-          chip: 15,
-          hitstun: 24,
-          blockstun: 14,
-          hitstop: 7,
-          knockback: 390,
-          guardDmg: 20,
-          offsetX: 118,
-          offsetY: -165,
-          life: 115,
+          recovery: 25,
+          speed: 790,
+          vx: 790,
+          vy: -165,
+          gravity: 1420,
+          radius: 17,
+          damage: 58,
+          chip: 8,
+          hitstun: 20,
+          blockstun: 12,
+          hitstop: 5,
+          knockback: 310,
+          guardDmg: 12,
+          offsetX: 128,
+          offsetY: -36,
+          life: 92,
           maxHits: 1,
+          otg: false,
         },
         canCancelInto: ['super'],
       },
@@ -1612,9 +1629,17 @@ export function getExMoveData(fighterDef, moveKey) {
     ex.otg = true;
   } else if (id === 'paul' && moveKey === 'special2') {
     ex.startup = 11;
-    ex.recovery = 16;
-    ex.doubleProjectileDelay = 11;
-    ex.projectile = { ...ex.projectile, vx: 1020, speed: 1020, damage: 85, chip: 16, guardDmg: 18, isEX: true };
+    ex.recovery = 19;
+    ex.armorFrames = [3, 13];
+    ex.lungeX = 560;
+    ex.hitbox = { x: 8, y: -285, w: 280, h: 285 };
+    ex.damage = 148;
+    ex.chip = 22;
+    ex.guardDmg = 40;
+    ex.knockback = 540;
+    ex.launchY = -600;
+    ex.wallBounce = true;
+    ex.otg = true;
   }
   return ex;
 }
@@ -1699,7 +1724,7 @@ const PHASE3_KITS = {
   paul: {
     archetype: 'ALL-ROUNDER',
     archetypeColor: '#f59e0b',
-    neutralSpecial: 'special2', // 5S Briefcase Hurl
+    neutralSpecial: 'special2', // 5S Bogey Tantrum!
     sideSpecial: 'special1',    // 6S Nine-Iron Crater
     specialUp: {
       id: 'chipShotDrive',
@@ -1764,7 +1789,7 @@ const PHASE3_KITS = {
       down: { id: 'craterStomp', name: 'CRATER STOMP',  color: '#f59e0b', otg: true, quake: true, extraGuardDmg: 22 },
     },
     moveList: [
-      { name: 'Briefcase Hurl', input: '5S (Neutral)', desc: 'Flat snapping suitcase toss' },
+      { name: 'Bogey Tantrum!', input: '5S (Neutral)', desc: 'Golf-bag slam & bouncing golf ball!' },
       { name: 'Nine-Iron Crater', input: '6S/4S (Side)', desc: 'Overhead OTG golf smash' },
       { name: 'Chip Shot Sky-Drive', input: '8S (Up)', desc: 'Rising anti-air golf launcher' },
       { name: 'Luggage Drop', input: '2S (Down)', desc: 'Low suitcase shockwave & ground trap' },
