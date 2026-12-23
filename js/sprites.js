@@ -28,6 +28,7 @@ const PAUL_SFX_IMAGES = [
   ['paulBeerBarrel', 'assets/sfx/ultimates/paul_beer_barrel.webp'],
   ['paulFlingSwoosh', 'assets/sfx/ultimates/paul_fling_swoosh.webp'],
   ['paulBarrelImpact', 'assets/sfx/ultimates/paul_barrel_impact.webp'],
+  ['paulItems', 'assets/sfx/ultimates/paul_items.webp'],
 ];
 
 class AssetManager {

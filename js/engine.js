@@ -1473,67 +1473,58 @@ export class FightingEngine {
           });
         }
 
-        // SUPP 06b: Sports Props Arc erupting straight out from INSIDE the open suitcase! (mf 68 & 92)
-        if (mf === 68 || mf === 92) {
+        // SUPP 06b/07b: Quick burst flashes right at suitcase mouth as the relentless stream erupts
+        if (mf === 66 || mf === 116) {
           sound.play('suitcaseFling');
           this.superEffects.push({
-            kind: 'paulSportsArc',
-            x: suitX + f.facing * 72,
-            y: suitY - 122,
+            kind: mf === 66 ? 'paulSportsArc' : 'paulNostalgiaArc',
+            x: suitX + f.facing * 52,
+            y: suitY - 96,
             facing: f.facing,
-            life: 34,
-            maxLife: 34,
-          });
-        }
-        // SUPP 06a: Dense spinning Sports Cluster projectiles soaring from suitcase right into opponent!
-        if (mf === 72 || mf === 96) {
-          this.projectiles.push({
-            owner: f.slot,
-            def: {
-              name: 'SPORTS BARRAGE', kind: 'paulSpriteProp', propKind: 'sportsCluster',
-              isSuperProp: true, meterGain: 0,
-              height: mf === 72 ? 'mid' : 'low', gravity: 640,
-              damage: 42, chip: 6, hitstun: 28, blockstun: 12, hitstop: 5,
-              knockback: 110, launchY: -310, guardDmg: 10, otg: true,
-            },
-            kind: 'paulSpriteProp', propKind: 'sportsCluster',
-            x: suitX + f.facing * 18, y: suitY - 12,
-            vx: f.facing * (mf === 72 ? 640 : 720),
-            vy: mf === 72 ? -340 : -240,
-            facing: f.facing, radius: 52, life: 95, maxLife: 95,
-            rot: 0, hitsLeft: 1, hitCooldown: 0, returning: false,
+            life: 24,
+            maxLife: 24,
           });
         }
 
-        // SUPP 07b: Nostalgia/Music Props Arc erupting from INSIDE the open suitcase! (mf 116 & 132)
-        if (mf === 116 || mf === 132) {
-          sound.play('suitcaseFling');
-          this.superEffects.push({
-            kind: 'paulNostalgiaArc',
-            x: suitX + f.facing * 72,
-            y: suitY - 122,
-            facing: f.facing,
-            life: 34,
-            maxLife: 34,
-          });
-        }
-        // SUPP 07a: Dense spinning Nostalgia/Music Cluster projectiles soaring from suitcase!
-        if (mf === 120 || mf === 136) {
+        // RELENTLESS MACHINE-GUN BARRAGE: 21 individual spinning items fired straight from Paul's suitcase across the ENTIRE screen!
+        // Sports wave (mf 66..110, every 4F = 12 items from indices 0..8)
+        // Nostalgia wave (mf 116..148, every 4F = 9 items from indices 9..15)
+        const inSportsWave = mf >= 66 && mf <= 110 && (mf - 66) % 4 === 0;
+        const inNostalgiaWave = mf >= 116 && mf <= 148 && (mf - 116) % 4 === 0;
+        if (inSportsWave || inNostalgiaWave) {
+          const waveIdx = inSportsWave ? Math.floor((mf - 66) / 4) : Math.floor((mf - 116) / 4);
+          const itemIdx = inSportsWave ? (waveIdx % 9) : (9 + (waveIdx % 7));
+          // Vertical fan spread so low/mid/high items relentlessly pummel standing, crouching & airborne foes!
+          const lane = waveIdx % 3; // 0 = low, 1 = mid, 2 = high
+          const spawnY = suitY - 10 - lane * 26;
+          const speedBase = inSportsWave ? 1120 : 1220;
+          const speed = speedBase + (waveIdx % 4) * 75;
+          const targetY = opp
+            ? (opp.grounded ? (opp.y - 90 - lane * 60) : Math.min(this.stage.floorY - 70, opp.y - 95 - (lane - 1) * 35))
+            : (this.stage.floorY - 95 - lane * 55);
+          const dxEst = opp ? Math.max(220, Math.abs(opp.x - (suitX + f.facing * 20))) : 560;
+          const estT = Math.max(0.20, Math.min(0.75, dxEst / speed));
+          const grav = 190 + (waveIdx % 3) * 45;
+          const aimVy = Math.max(-340, Math.min(180, (targetY - spawnY - 0.5 * grav * estT * estT) / estT));
+          const sz = (itemIdx === 7 || itemIdx === 13 || itemIdx === 2) ? 74 : 60; // bike/guitar/shirt slightly bigger!
+          if (waveIdx % 2 === 0 && this.mode !== 'demo') sound.play('suitcaseFling');
           this.projectiles.push({
             owner: f.slot,
             def: {
-              name: 'NOSTALGIA BARRAGE', kind: 'paulSpriteProp', propKind: 'nostalgiaCluster',
+              name: 'SUITCASE BARRAGE', kind: 'paulItem', propKind: 'paulItem',
               isSuperProp: true, meterGain: 0,
-              height: 'mid', gravity: 620,
-              damage: 42, chip: 6, hitstun: 28, blockstun: 12, hitstop: 5,
-              knockback: 115, launchY: -320, guardDmg: 10, otg: true,
+              height: lane === 0 ? 'low' : 'mid', gravity: grav,
+              damage: 11, chip: 2, hitstun: 22, blockstun: 8, hitstop: 2,
+              knockback: 28, launchY: -210, guardDmg: 3, otg: true,
             },
-            kind: 'paulSpriteProp', propKind: 'nostalgiaCluster',
-            x: suitX + f.facing * 18, y: suitY - 16,
-            vx: f.facing * (mf === 120 ? 680 : 760),
-            vy: mf === 120 ? -360 : -280,
-            facing: f.facing, radius: 52, life: 95, maxLife: 95,
-            rot: 0, hitsLeft: 1, hitCooldown: 0, returning: false,
+            kind: 'paulItem', propKind: 'paulItem', itemIdx, itemSize: sz,
+            x: suitX + f.facing * 20, y: spawnY,
+            vx: f.facing * speed,
+            vy: aimVy,
+            facing: f.facing, radius: 34, life: 160, maxLife: 160,
+            rot: (Math.random() - 0.5) * 1.4,
+            spinVel: (inSportsWave ? 1 : -1) * (0.28 + (waveIdx % 3) * 0.11),
+            hitsLeft: 1, hitCooldown: 0, returning: false,
           });
         }
 
@@ -1552,7 +1543,7 @@ export class FightingEngine {
             maxLife: 90,
           });
         }
-        // SUPP 08: EXPLOSIVE LAUNCH of the Giant Oak Beer Barrel straight from Paul's overhead hands (mf 204)!
+        // SUPP 08: EXACT BALLISTIC INTERCEPT launch of the Giant Oak Beer Barrel straight at the opponent (mf 204)!
         if (mf === 204) {
           this.superEffects = this.superEffects.filter((e) => e.kind !== 'paulHeldBarrel');
           this.triggerShake(14, 14);
@@ -1560,23 +1551,35 @@ export class FightingEngine {
           this.spawnCallout(f.x + f.facing * 90, f.y - 310, 'LAST CALL!!', '#fb923c', 1.38);
           const launchX = f.x + f.facing * 26;
           const launchY = f.y - 275;
-          const targetX = opp ? opp.x : (f.x + f.facing * 460);
-          const dist = Math.max(180, Math.abs(targetX - launchX));
-          const flightVx = Math.min(820, Math.max(460, dist * 1.9));
+          const gravity = 820;
+          if (opp && opp.state === 'knockdown') {
+            opp.knockdownTimer = Math.max(opp.knockdownTimer, 42);
+          }
+          const rawTargetX = opp ? (opp.x + (opp.vx || 0) * 0.12) : (f.x + f.facing * 520);
+          const targetY = opp
+            ? (opp.state === 'knockdown'
+                ? opp.y - 52
+                : (opp.grounded ? opp.y - 120 : Math.min(this.stage.floorY - 85, Math.max(this.stage.floorY - 340, opp.y - 105))))
+            : (this.stage.floorY - 120);
+          const dx = rawTargetX - launchX;
+          const dist = Math.max(110, Math.abs(dx));
+          const flightT = Math.max(0.20, Math.min(0.48, dist / 1280));
+          const flightVx = Math.max(-1550, Math.min(1550, dx / flightT));
+          const flightVy = (targetY - launchY - 0.5 * gravity * flightT * flightT) / flightT;
           this.projectiles.push({
             owner: f.slot,
             def: {
               name: 'GIANT BEER BARREL!', kind: 'paulSpriteProp', propKind: 'beerBarrelSprite',
               isSuperProp: true, meterGain: 0,
-              height: 'mid', gravity: 960,
-              damage: 94, chip: 18, hitstun: 36, blockstun: 18, hitstop: 12,
-              knockback: 720, launchY: -680, knockdown: true, guardDmg: 30, otg: true,
+              height: 'mid', gravity,
+              damage: 98, chip: 18, hitstun: 38, blockstun: 18, hitstop: 12,
+              knockback: 740, launchY: -680, knockdown: true, guardDmg: 30, otg: true,
             },
             kind: 'paulSpriteProp', propKind: 'beerBarrelSprite',
             x: launchX, y: launchY,
-            vx: f.facing * flightVx,
-            vy: -310,
-            facing: f.facing, radius: 56, life: 110, maxLife: 110,
+            vx: flightVx,
+            vy: flightVy,
+            facing: flightVx >= 0 ? 1 : -1, radius: 78, life: 160, maxLife: 160,
             rot: 0, hitsLeft: 1, hitCooldown: 0, returning: false,
           });
         }
@@ -2230,7 +2233,7 @@ export class FightingEngine {
       const pr = this.projectiles[i];
       pr.life--;
       if (pr.hitCooldown > 0) pr.hitCooldown--;
-      pr.rot += 0.34 * pr.facing;
+      pr.rot += (pr.spinVel !== undefined ? pr.spinVel : 0.34) * pr.facing;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       if (pr.def.gravity) pr.vy += pr.def.gravity * dt;
@@ -2303,7 +2306,8 @@ export class FightingEngine {
       const attacker = pr.owner === 1 ? this.p1 : this.p2;
       const defender = pr.owner === 1 ? this.p2 : this.p1;
       const allowOTG = this.canHitOTG(pr.def, pr);
-      const hurt = defender.getHurtbox(allowOTG);
+      const isPaulSuperProp = pr.kind === 'paulItem' || pr.propKind === 'beerBarrelSprite';
+      const hurt = defender.getHurtbox(allowOTG, isPaulSuperProp);
       if (hurt && pr.hitsLeft > 0 && pr.hitCooldown <= 0 && pr.life > 0) {
         const prBox = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 };
         if (rectsOverlap(prBox, hurt)) {
@@ -4213,6 +4217,27 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.roundRect(-10, -26, 20, 9, 4);
       ctx.stroke();
+    } else if (pr.kind === 'paulItem') {
+      const strip = assets.getSfxImage('paulItems');
+      if (strip) {
+        const sz = pr.itemSize || 64;
+        // Subtle crisp motion streak tail so fast items read like a relentless volley!
+        ctx.save();
+        const trailGrad = ctx.createLinearGradient(0, 0, -pr.facing * 72, 0);
+        trailGrad.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+        trailGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = trailGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 0.24);
+        ctx.lineTo(-pr.facing * 72, 0);
+        ctx.lineTo(0, sz * 0.24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.rotate(pr.rot || 0);
+        ctx.filter = 'drop-shadow(0 4px 8px rgba(15, 23, 42, 0.45))';
+        ctx.drawImage(strip, (pr.itemIdx || 0) * 128, 0, 128, 128, -sz * 0.5, -sz * 0.5, sz, sz);
+      }
     } else if (pr.kind === 'paulSpriteProp') {
       const keyMap = {
         sportsCluster: 'paulSportsCluster',

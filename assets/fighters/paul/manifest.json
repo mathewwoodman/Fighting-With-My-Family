@@ -195,21 +195,21 @@
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.401
     },
     "hitAirFront": {
       "src": "assets/fighters/paul/hitAirFront.webp",
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.507
+      "scaleApplied": 0.431
     },
     "hitAirBack": {
       "src": "assets/fighters/paul/hitAirBack.webp",
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.508
+      "scaleApplied": 0.437
     },
     "guardBreak": {
       "src": "assets/fighters/paul/guardBreak.webp",
