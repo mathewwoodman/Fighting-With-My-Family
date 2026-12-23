@@ -1149,7 +1149,7 @@ export class FightingEngine {
             f.facing = p.dir;
             // Smooth forward tumbling spin (accelerates across passes 1 -> 4!)
             f.snowRollAngle = (f.snowRollAngle || 0) + (0.24 + p.idx * 0.068);
-            f.snowScale = 0.90 + p.idx * 0.12;
+            f.snowScale = 0.96 + p.idx * 0.05;
             if (f.moveFrame === p.s) {
               this.triggerShake(8 + p.idx * 3, 10 + p.idx * 2);
               sound.play('avalancheRoll');
@@ -1663,11 +1663,25 @@ export class FightingEngine {
           });
         }
       }
-      // Friction on lunge moves (long slick slide for Robin's slide tackles!)
+      // Friction on lunge moves (long slick slide for Robin's slide tackles & Janice's ski-skid!)
       if (f.grounded && m.lungeX) {
         f.vx *= (m.slideFriction || 0.87);
-        if (m.slideFriction && f.moveFrame >= 4 && f.moveFrame % 2 === 0) {
-          this.spawnDust(f.x - f.facing * 18, f.y, 1);
+        if (m.slideFriction && f.moveFrame >= 2 && f.moveFrame % 2 === 0) {
+          if (f.def.id === 'janice' && f.currentMoveKey === 'special2') {
+            for (let s = 0; s < 3; s++) {
+              this.particles.push({
+                x: f.x - f.facing * (22 + Math.random() * 24),
+                y: f.y - 6 - Math.random() * 24,
+                vx: -f.facing * (140 + Math.random() * 220),
+                vy: -45 - Math.random() * 140,
+                r: 4 + Math.random() * 4.5,
+                life: 16, maxLife: 16,
+                color: Math.random() < 0.45 ? '#ffffff' : '#bae6fd',
+              });
+            }
+          } else if (f.moveFrame >= 4) {
+            this.spawnDust(f.x - f.facing * 18, f.y, 1);
+          }
         }
       }
       const total = m.startup + m.active + m.recovery;
@@ -3683,10 +3697,11 @@ export class FightingEngine {
       && (f.anim === 'super_2' || f.anim === 'super_3');
     if (inSnowRoll) {
       const ss = f.snowScale || 1;
+      const pv = f.anim === 'super_3' ? 91 : 85;
       ctx.scale(ss, ss);
-      ctx.translate(0, -119);
+      ctx.translate(0, -pv);
       ctx.rotate(f.snowRollAngle || 0);
-      ctx.translate(0, 119);
+      ctx.translate(0, pv);
     }
 
     // Subtle mirror hue shift if P1 & P2 pick same fighter

@@ -387,9 +387,11 @@ function launchMatch(mode, p1Id, p2Id, stageId, difficulty = state.difficulty) {
 
   if (mode === 'demo' || mode === 'training') {
     showScreen('loading');
-    $('loading-fill').style.width = '10%';
-    $('loading-pct').textContent = 'Loading match…';
+    $('loading-fill').style.width = '0%';
+    $('loading-pct').textContent = '0%';
     loadPromise.then(() => {
+      $('loading-fill').style.width = '100%';
+      $('loading-pct').textContent = '100%';
       if (mySeq === _launchSeq && state.screen === 'loading') beginFight();
     }).catch((err) => {
       console.error(err);

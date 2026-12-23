@@ -121,8 +121,18 @@ html, body {
   z-index: 80;
 }
 .loading-box {
-  width: 52cqw;
+  width: 58cqw;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.loading-logo-img {
+  width: min(44cqw, 560px);
+  height: auto;
+  display: block;
+  margin-bottom: 1.4cqw;
+  filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 22px rgba(250, 204, 21, 0.25));
 }
 .loading-title {
   font-family: var(--font-display);
@@ -132,30 +142,34 @@ html, body {
   text-shadow: 0 4px 0 #7c2d12, 0 8px 24px rgba(0, 0, 0, 0.7);
 }
 .loading-sub {
-  margin: 1cqw 0 1.8cqw;
+  margin: 0.4cqw 0 1.4cqw;
   font-family: var(--font-pixel);
   font-size: 0.9cqw;
   color: #fed7aa;
 }
 .loading-track {
-  height: 1.5cqw;
+  width: 82%;
+  height: 1.6cqw;
   background: #1f2937;
   border: 2px solid var(--gold);
-  border-radius: 4px;
+  border-radius: 6px;
   overflow: hidden;
   padding: 2px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
 }
 .loading-fill {
   height: 100%;
   width: 0%;
+  border-radius: 3px;
   background: linear-gradient(90deg, #dc2626, #f59e0b, #facc15);
-  transition: width 0.15s;
+  transition: width 0.08s linear;
 }
 .loading-pct {
   margin-top: 0.8cqw;
   font-family: var(--font-pixel);
-  font-size: 0.9cqw;
+  font-size: 1.0cqw;
   color: var(--cream);
+  letter-spacing: 0.06em;
 }
 
 /* ============ TITLE SCREEN ============ */

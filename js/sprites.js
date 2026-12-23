@@ -60,10 +60,15 @@ class AssetManager {
       return;
     }
 
+    let done = 0;
+    const estTotal = FIGHTERS.length + 2 + FIGHTERS.length + 2; // manifests + title + portraits + 2 idles
+    onProgress?.(0);
     const manifests = await Promise.all(
       FIGHTERS.map(async (f) => {
         const res = await fetch(f.manifestSrc);
         const manifest = await res.json();
+        done++;
+        onProgress?.(Math.min(1, done / estTotal));
         return [f.id, manifest];
       })
     );
@@ -95,8 +100,7 @@ class AssetManager {
       }
     }
 
-    let done = 0;
-    const total = Math.max(1, tasks.length);
+    const total = Math.max(1, done + tasks.length);
     await Promise.all(
       tasks.map((fn) =>
         fn().then(() => {

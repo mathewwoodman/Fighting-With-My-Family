@@ -69,14 +69,14 @@
       "frames": 6,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.561
+      "scaleApplied": 0.507
     },
     "crouch": {
       "src": "assets/fighters/andrew/crouch.webp",
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.561
+      "scaleApplied": 0.492
     },
     "jump": {
       "src": "assets/fighters/andrew/jump.webp",
@@ -174,7 +174,7 @@
       "frames": 6,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.5
     },
     "hitStand": {
       "src": "assets/fighters/andrew/hitStand.webp",
@@ -188,14 +188,14 @@
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.429
     },
     "hitAir": {
       "src": "assets/fighters/andrew/hitAir.webp",
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.556
+      "scaleApplied": 0.511
     },
     "hitAirFront": {
       "src": "assets/fighters/andrew/hitAirFront.webp",
