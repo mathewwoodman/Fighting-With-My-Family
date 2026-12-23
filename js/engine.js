@@ -1342,43 +1342,51 @@ export class FightingEngine {
             kind: 'ring', x: sx, y: sy, r: 42, vr: 15, life: 14, maxLife: 14, color: '#38bdf8',
           });
         }
-        // SUPP 08: Fullscreen Horizontal Warp Speed Streak Flash — Sheet 04 Frame 02 (mf = 148)!
+        // SUPP 08: Directed Warp Speed Streak Flash — rockets straight from Enterprise into the opponent (mf = 148)!
         if (f.moveFrame === 148) {
           // Clear any lingering phaser beam & Enterprise right as the warp streak cuts in razor clean!
           this.superEffects = this.superEffects.filter((e) => e.kind !== 'andrewPhaserBeam' && e.kind !== 'andrewEntAssembly');
+          const sx = f.entX ?? shipBaseX;
+          const sy = f.entY ?? shipBaseY;
+          const tx = opp ? opp.x : (f.x + f.facing * 420);
+          const ty = opp ? Math.max(this.stage.floorY - 260, Math.min(this.stage.floorY - 120, opp.y - 140)) : (this.stage.floorY - 150);
+          f.warpTargetX = tx;
+          f.warpTargetY = ty;
           sound.play('warpSnap');
           this.triggerShake(24, 22);
           this.spawnCallout(this.cameraX, 168, 'ENGAGE!', '#e0f2fe', 1.52);
           this.superEffects.push({
             kind: 'andrewWarpStreak',
-            x: this.cameraX,
-            y: 230,
+            x: sx,
+            y: sy,
+            ex: tx,
+            ey: ty,
             facing: f.facing,
             life: 26,
             maxLife: 26,
           });
         }
-        // SUPP 09: LEGO Cloud Eruption — Sheet 04 Frame 10 (mf = 164) overlaid cleanly above Andrew's cap!
+        // SUPP 09: LEGO Cloud Eruption — impacts directly on the opponent at the end of the warp streak (mf = 164)!
         if (f.moveFrame === 164) {
-          const sx = f.entX ?? shipBaseX;
-          const sy = (f.entY ?? shipBaseY) - 48;
+          const tx = f.warpTargetX ?? (opp ? opp.x : (f.x + f.facing * 420));
+          const ty = f.warpTargetY ?? (opp ? opp.y - 140 : (this.stage.floorY - 150));
           this.superEffects.push({
             kind: 'andrewLegoEruption',
-            x: sx,
-            y: sy,
+            x: tx,
+            y: ty,
             facing: f.facing,
             life: 44,
             maxLife: 44,
           });
-          this.triggerShake(16, 16);
+          this.triggerShake(18, 18);
           const brickCols = ['#ef4444', '#facc15', '#2563eb', '#22c55e', '#f97316', '#ffffff', '#cbd5e1', '#38bdf8'];
           for (let b = 0; b < 44; b++) {
             const ang = Math.random() * Math.PI * 2;
             const spd = 160 + Math.random() * 640;
             this.particles.push({
               kind: 'lego',
-              x: sx + (Math.random() - 0.5) * 160,
-              y: sy + (Math.random() - 0.5) * 90,
+              x: tx + (Math.random() - 0.5) * 140,
+              y: ty + (Math.random() - 0.5) * 90,
               vx: Math.cos(ang) * spd + f.facing * 120,
               vy: Math.sin(ang) * spd * 0.85 - 120,
               grav: 720,
@@ -4948,10 +4956,21 @@ export class FightingEngine {
       if (strip) {
         const p = Math.max(0, 1 - fx.life / fx.maxLife);
         const fi = Math.min(15, Math.floor(p * 16));
-        ctx.translate(fx.x, fx.y);
-        ctx.scale(fx.facing, 1);
+        const tx = fx.ex ?? (fx.x + (fx.facing || 1) * 420);
+        const ty = fx.ey ?? (fx.y + 220);
+        const dx = tx - fx.x;
+        const dy = ty - fx.y;
+        const dist = Math.max(220, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
+        const midX = (fx.x + tx) * 0.5;
+        const midY = (fx.y + ty) * 0.5;
+        // Raw strip naturally points LEFT -> RIGHT (+X), so rotating directly by atan2(dy, dx) points straight at the opponent!
+        const drawW = Math.max(680, dist * 1.95);
+        const drawH = drawW * (223 / 300) * 0.62;
+        ctx.translate(midX, midY);
+        ctx.rotate(ang);
         ctx.filter = 'brightness(1.2) drop-shadow(0 0 32px rgba(56, 189, 248, 0.95))';
-        ctx.drawImage(strip, fi * 300, 0, 300, 223, -720, -290, 1440, 580);
+        ctx.drawImage(strip, fi * 300, 0, 300, 223, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
       }
     } else if (fx.kind === 'andrewLegoEruption') {
       const strip = assets.getSfxImage('andrewLegoEruption');
