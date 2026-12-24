@@ -145,44 +145,52 @@
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.543,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "dashBack": {
       "src": "assets/fighters/robin/dashBack.png",
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.556,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "crouch": {
       "src": "assets/fighters/robin/crouch.png",
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.536,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "jump": {
       "src": "assets/fighters/robin/jump.png",
       "frames": 16,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.562,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "flipForward": {
       "src": "assets/fighters/robin/flipForward.png",
@@ -288,22 +296,26 @@
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.536,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "crouchKick": {
       "src": "assets/fighters/robin/crouchKick.png",
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.53,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "block": {
       "src": "assets/fighters/robin/block.png",
@@ -321,11 +333,13 @@
       "frames": 16,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.53,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "hitStand": {
       "src": "assets/fighters/robin/hitStand.png",
@@ -343,11 +357,13 @@
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.53,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "hitAir": {
       "src": "assets/fighters/robin/hitAir.png",
@@ -431,11 +447,13 @@
       "frames": 16,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.543,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "throw": {
       "src": "assets/fighters/robin/throw.png",
@@ -510,7 +528,7 @@
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.711,
+      "scaleApplied": 0.583,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
@@ -523,11 +541,13 @@
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.581,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "special2": {
       "src": "assets/fighters/robin/special2.png",

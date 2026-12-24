@@ -76,14 +76,18 @@
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.443
+      "scaleApplied": 0.39,
+      "cols": 6,
+      "rows": 1
     },
     "jump": {
       "src": "assets/fighters/paul/jump.webp",
       "frames": 12,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.625
+      "scaleApplied": 0.737,
+      "cols": 12,
+      "rows": 1
     },
     "flipForward": {
       "src": "assets/fighters/paul/flipForward.webp",
@@ -160,7 +164,9 @@
       "frames": 8,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.453,
+      "cols": 8,
+      "rows": 1
     },
     "block": {
       "src": "assets/fighters/paul/block.webp",
@@ -174,7 +180,9 @@
       "frames": 6,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.366
+      "scaleApplied": 0.315,
+      "cols": 6,
+      "rows": 1
     },
     "hitStand": {
       "src": "assets/fighters/paul/hitStand.webp",
@@ -188,7 +196,9 @@
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.374
+      "scaleApplied": 0.322,
+      "cols": 6,
+      "rows": 1
     },
     "hitAir": {
       "src": "assets/fighters/paul/hitAir.webp",
@@ -223,14 +233,18 @@
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.571
+      "scaleApplied": 0.697,
+      "cols": 12,
+      "rows": 1
     },
     "ko": {
       "src": "assets/fighters/paul/ko.webp",
       "frames": 12,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.667,
+      "cols": 12,
+      "rows": 1
     },
     "wakeup": {
       "src": "assets/fighters/paul/wakeup.webp",

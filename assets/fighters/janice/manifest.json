@@ -176,7 +176,9 @@
       "frames": 6,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.41
+      "scaleApplied": 0.365,
+      "cols": 6,
+      "rows": 1
     },
     "hitStand": {
       "src": "assets/fighters/janice/hitStand.webp",
@@ -225,21 +227,27 @@
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.631,
+      "cols": 12,
+      "rows": 1
     },
     "ko": {
       "src": "assets/fighters/janice/ko.webp",
       "frames": 12,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.706,
+      "cols": 12,
+      "rows": 1
     },
     "wakeup": {
       "src": "assets/fighters/janice/wakeup.webp",
       "frames": 12,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.642,
+      "cols": 12,
+      "rows": 1
     },
     "throw": {
       "src": "assets/fighters/janice/throw.webp",
@@ -342,7 +350,7 @@
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.599,
+      "scaleApplied": 0.479,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
