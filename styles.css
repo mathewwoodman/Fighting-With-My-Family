@@ -1061,23 +1061,6 @@ html, body {
 }
 .mini-hud-btn:hover { background: #d97706; color: #fff; }
 
-.demo-bar {
-  position: absolute;
-  bottom: 5.2cqw;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 1.2cqw;
-  background: rgba(15, 23, 42, 0.84);
-  border: 2px solid var(--gold);
-  padding: 0.55cqw 1.2cqw;
-  font-family: var(--font-pixel);
-  font-size: 0.85cqw;
-  color: #fef08a;
-}
-
 .training-panel {
   position: absolute;
   top: 8.8cqw;

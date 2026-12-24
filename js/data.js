@@ -7,6 +7,7 @@ export const GAME_CONFIG = {
   stageLeft: 64,
   stageRight: 1216,
   fixedDt: 1 / 60,
+  timeScale: 0.82,       // Subtle pacing (~22% longer per frame) so move details read clearly
   gravity: 2250,         // Snappy Street Fighter jump arc
   roundTime: 99,
   maxWins: 2,            // Best of 3 rounds

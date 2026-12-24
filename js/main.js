@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261223t';
-import { assets } from './sprites.js?v=20261223t';
-import { sound } from './audio.js?v=20261223t';
-import { InputManager } from './input.js?v=20261223t';
-import { FightingEngine } from './engine.js?v=20261223t';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261223u';
+import { assets } from './sprites.js?v=20261223u';
+import { sound } from './audio.js?v=20261223u';
+import { InputManager } from './input.js?v=20261223u';
+import { FightingEngine } from './engine.js?v=20261223u';
 
 const $ = (id) => document.getElementById(id);
 
@@ -49,7 +49,6 @@ function showScreen(name) {
   const inFight = name === 'fight';
   $('viewport').classList.toggle('in-fight', inFight);
   $('fight-hud').classList.toggle('hidden', !inFight);
-  $('demo-bar').classList.toggle('hidden', !(inFight && state.mode === 'demo'));
   $('training-panel').classList.toggle('hidden', !(inFight && state.mode === 'training'));
 }
 
@@ -599,7 +598,12 @@ $('btn-pause-menu').addEventListener('click', () => {
   closeControlsModal();
   enterMenu();
 });
-$('btn-exit-demo').addEventListener('click', enterMenu);
+canvas.addEventListener('pointerdown', () => {
+  if (state.screen === 'fight' && state.mode === 'demo') {
+    sound.unlock();
+    enterMenu();
+  }
+});
 
 // Training panel bindings
 $('tr-dummy').addEventListener('change', (e) => (engine.training.dummyMode = e.target.value));
@@ -754,7 +758,7 @@ function loop(now) {
     drawPreviewSprite(selP1Ctx, p1.id, state.p1Locked ? 'selectConfirm' : p1Idle, state.p1Locked ? state.previewTick - p1ConfirmTick : state.previewTick);
     drawPreviewSprite(selP2Ctx, p2.id, state.p2Locked && bothPick ? 'selectConfirm' : p2Idle, state.p2Locked ? state.previewTick - p2ConfirmTick : state.previewTick);
   } else if (state.screen === 'fight') {
-    accum += dt;
+    accum += dt * (GAME_CONFIG.timeScale || 1);
     while (accum >= GAME_CONFIG.fixedDt) {
       engine.step();
       accum -= GAME_CONFIG.fixedDt;
