@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223s';
+import { GAME_CONFIG } from './data.js?v=20261223t';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -17,6 +17,8 @@ export class FighterAI {
     this.comboStep = 0;
     this.chargeTimer = 0;
     this.chargeAction = null;
+    this.movesUsed = new Set();
+    this.showcaseCooldown = 0;
   }
 
   getParams() {
@@ -88,6 +90,120 @@ export class FighterAI {
     this.comboStep = 0;
     this.chargeTimer = 0;
     this.chargeAction = null;
+    this.showcaseCooldown = 0;
+    if (!this.movesUsed) this.movesUsed = new Set();
+  }
+
+  recordMove(out, me) {
+    if (!this.movesUsed) this.movesUsed = new Set();
+    if (out.action === 'super' && me.meter >= GAME_CONFIG.maxSuper) {
+      this.movesUsed.add('super');
+    } else if (out.action === 'throw') {
+      this.movesUsed.add('throw');
+    } else if (out.dash === 1) {
+      this.movesUsed.add('dash_fwd');
+    } else if (out.dash === -1) {
+      this.movesUsed.add('dash_back');
+    } else if (out.action === 's1') {
+      if (out.dirs.up) this.movesUsed.add('sp_up');
+      else if (out.dirs.down) this.movesUsed.add('sp_down');
+      else if (out.dirs.forward || out.dirs.back) this.movesUsed.add('sp_side');
+      else this.movesUsed.add('sp_neutral');
+    } else if (!me.grounded && (out.action === 'hp' || out.action === 'hk' || out.action === 'lp' || out.action === 'lk')) {
+      this.movesUsed.add('air_atk');
+    } else if (me.grounded && out.holdHeavy && this.chargeTimer >= 54 && (out.action === 'hp' || out.action === 'hk')) {
+      if (out.dirs.up) this.movesUsed.add('chg_up');
+      else if (out.dirs.down) this.movesUsed.add('chg_down');
+      else this.movesUsed.add('chg_fwd');
+    }
+  }
+
+  pickShowcaseMove(me, opp, dist, iAmCornered, projectiles) {
+    if (!this.movesUsed) this.movesUsed = new Set();
+    const want = (k) => !this.movesUsed.has(k);
+    const myProjActive = projectiles.some((pr) => pr.owner === me.slot);
+    const out = {
+      dirs: { up: false, down: false, forward: false, back: false },
+      action: null,
+      dash: 0,
+      holdHeavy: false,
+      ex: false,
+      upTap: false,
+    };
+    const isNeutralSpecial = (wantKey) => me.def.neutralSpecial === wantKey;
+    const isSideSpecial = (wantKey) => me.def.sideSpecial === wantKey;
+
+    if (want('super') && me.meter >= GAME_CONFIG.maxSuper && dist < 560) {
+      out.action = 'super';
+      this.attackCooldown = 48;
+      return out;
+    }
+    if (want('throw') && me.grounded && opp.grounded && dist < 126) {
+      out.action = 'throw';
+      this.attackCooldown = 30;
+      return out;
+    }
+    if (want('dash_fwd') && me.grounded && dist > 235) {
+      out.dash = 1;
+      this.attackCooldown = 22;
+      return out;
+    }
+    if (want('dash_back') && me.grounded && !iAmCornered && dist < 340) {
+      out.dash = -1;
+      this.attackCooldown = 22;
+      return out;
+    }
+    if (want('air_atk') && me.grounded && this.jumpCooldown === 0 && dist > 140 && dist < 410) {
+      out.dirs.up = true;
+      out.dirs.forward = dist > 180;
+      this.jumpCooldown = 38;
+      this.attackCooldown = 0;
+      return out;
+    }
+    if (!me.grounded) return null;
+
+    const candidates = [];
+    if (want('sp_up') && dist < 320) candidates.push('sp_up');
+    if (want('sp_down') && dist < 380) candidates.push('sp_down');
+    if (want('sp_side') && dist < (isSideSpecial('special2') ? 540 : 420) && (!myProjActive || !isSideSpecial('special2'))) {
+      candidates.push('sp_side');
+    }
+    if (want('sp_neutral') && dist < (isNeutralSpecial('special2') ? 560 : 320) && (!myProjActive || !isNeutralSpecial('special2'))) {
+      candidates.push('sp_neutral');
+    }
+    if (want('chg_fwd') && dist >= 100 && dist < 340) candidates.push('chg_fwd');
+    if (want('chg_up') && dist >= 85 && dist < 310) candidates.push('chg_up');
+    if (want('chg_down') && dist >= 95 && dist < 310) candidates.push('chg_down');
+
+    if (!candidates.length) return null;
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    if (pick === 'sp_up') {
+      out.dirs.up = true;
+      out.action = 's1';
+      this.attackCooldown = 34;
+    } else if (pick === 'sp_down') {
+      out.dirs.down = true;
+      out.action = 's1';
+      this.attackCooldown = 38;
+    } else if (pick === 'sp_side') {
+      out.dirs.forward = true;
+      out.action = me.def.sideSpecial === 'special2' ? 's2' : 's1';
+      this.attackCooldown = 36;
+    } else if (pick === 'sp_neutral') {
+      out.action = me.def.neutralSpecial === 'special2' ? 's2' : 's1';
+      this.attackCooldown = 36;
+    } else if (pick === 'chg_fwd' || pick === 'chg_up' || pick === 'chg_down') {
+      const mv = pick === 'chg_fwd' ? 'hk' : 'hp';
+      if (pick === 'chg_up') out.dirs.up = true;
+      else if (pick === 'chg_down') out.dirs.down = true;
+      else out.dirs.forward = true;
+      out.action = mv;
+      out.holdHeavy = true;
+      this.chargeTimer = 56;
+      this.chargeAction = mv;
+      this.attackCooldown = 66;
+    }
+    return out;
   }
 
   // Returns the fighter's primary ranged projectile action ('s1' | 's2' | 'down' | null)
@@ -133,6 +249,9 @@ export class FighterAI {
         }
       }
       out.action = 's1';
+    }
+    if (!dummyMode || dummyMode === 'cpu') {
+      this.recordMove(out, me);
     }
     return out;
   }
@@ -182,6 +301,7 @@ export class FighterAI {
     if (this.attackCooldown > 0) this.attackCooldown--;
     if (this.projCooldown > 0) this.projCooldown--;
     if (this.decisionTimer > 0) this.decisionTimer--;
+    if (this.showcaseCooldown > 0) this.showcaseCooldown--;
 
     // 0) Active Charged Heavy Attack maintenance!
     // Hold hp/hk cleanly until chargeTimer completes, or release early on incoming danger/spacing shift!
@@ -193,8 +313,9 @@ export class FighterAI {
       const incomingDangerProj = projectiles.some(
         (pr) => pr.owner !== me.slot && Math.abs(pr.x - me.x) < 250 && ((pr.x - me.x) * pr.vx < 0)
       );
+      const isFullShowcaseCharge = this.chargeTimer >= 44 && !incomingDangerProj;
       const shouldAbortRelease =
-        (!opp.grounded && dist > 185) ||
+        (!isFullShowcaseCharge && !opp.grounded && dist > 185) ||
         incomingDangerProj ||
         (dist < 90 && opp.isAttacking && opp.currentMove?.type === 'throw');
 
@@ -498,6 +619,17 @@ export class FighterAI {
         out.dirs.forward = true;
       }
       return out;
+    }
+
+    // 7b) Full-moveset showcase checklist: naturally weave in every unused move at least once per match!
+    if ((!dummyMode || dummyMode === 'cpu') && this.attackCooldown === 0 && this.showcaseCooldown === 0 && this.movesUsed && this.movesUsed.size < 12) {
+      if (Math.random() < (this.movesUsed.size < 8 ? 0.52 : 0.68)) {
+        const pick = this.pickShowcaseMove(me, opp, dist, iAmCornered, projectiles);
+        if (pick) {
+          this.showcaseCooldown = 36 + Math.floor(Math.random() * 26);
+          return pick;
+        }
+      }
     }
 
     // 8) Tactical Intent Selector (Pro spacing & archetype-specific gameplan!)

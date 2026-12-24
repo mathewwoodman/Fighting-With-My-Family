@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223s';
-import { assets } from './sprites.js?v=20261223s';
-import { sound } from './audio.js?v=20261223s';
-import { FighterAI } from './ai.js?v=20261223s';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223t';
+import { assets } from './sprites.js?v=20261223t';
+import { sound } from './audio.js?v=20261223t';
+import { FighterAI } from './ai.js?v=20261223t';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -144,6 +144,14 @@ class Fighter {
     }
     if (!hb) return null;
     if (this.moveFrame < m.startup || this.moveFrame >= m.startup + m.active) return null;
+    if ((this.currentMoveKey === 'heavyPunch' || this.currentMoveKey === 'heavyKick') && this.chargeLevel >= 0.35) {
+      hb = {
+        x: hb.x - 20,
+        y: hb.y - 40,
+        w: hb.w + 115,
+        h: hb.h + 95,
+      };
+    }
     const x = this.facing === 1 ? this.x + hb.x : this.x - hb.x - hb.w;
     return { x, y: this.y + hb.y, w: hb.w, h: hb.h };
   }
@@ -183,6 +191,7 @@ class Fighter {
     this.chargeLevel = 0;
     this.chargeDir = chargeDir || 'fwd';
     this.isCharging = false;
+    this._chargeLungeActive = false;
     this.superHitsDone = new Set();
     this.spawnedVehicles = new Set();
     this.saberTrail = [];
@@ -1270,6 +1279,11 @@ export class FightingEngine {
           const isMax = f.chargeLevel >= 0.85;
           const relCol = isMax ? '#f97316' : '#fde047';
           f.flashTimer = 5;
+          f.vx = f.facing * (isMax ? 540 : 420);
+          f._chargeLungeActive = true;
+          if (isMax && !m.armorFrames) {
+            f.currentMove = { ...m, armorFrames: [0, 14] };
+          }
           this.triggerShake(isMax ? 10 : 6, isMax ? 10 : 7);
           // Over-the-top snappy release shockwave rings + forward blast streaks!
           this.particles.push({
@@ -1294,16 +1308,40 @@ export class FightingEngine {
               color: s % 3 === 0 ? '#ffffff' : relCol,
             });
           }
+          const isBrittChg = f.def.id === 'britt';
+          const isJaniceChg = f.def.id === 'janice';
+          const maskOffX = isJaniceChg ? 158 : isBrittChg ? 152 : 48;
+          const maskOffY = isJaniceChg ? -150 : isBrittChg ? -148 : -152;
+          const maskSize = (isBrittChg || isJaniceChg) ? (isMax ? 430 : 365) : (isMax ? 430 : 340);
+          const maskHue = f.def.id === 'dale' ? 205 : isBrittChg ? 315 : isJaniceChg ? 335 : f.def.id === 'mat' ? 130 : f.def.id === 'paul' ? 40 : 195;
           this.superEffects.push({
             kind: 'powerAuraBurst',
             trackFighter: f,
-            offX: 48, offY: -152,
-            x: f.x + f.facing * 48, y: f.y - 152,
+            offX: maskOffX, offY: maskOffY,
+            x: f.x + f.facing * maskOffX, y: f.y + maskOffY,
             facing: f.facing,
-            size: isMax ? 430 : 340,
-            hue: f.def.id === 'dale' ? 205 : f.def.id === 'britt' ? 320 : f.def.id === 'mat' ? 130 : f.def.id === 'paul' ? 40 : 195,
-            life: 18, maxLife: 18,
+            size: maskSize,
+            hue: maskHue,
+            alphaScale: (isBrittChg || isJaniceChg) ? 0.62 : 0.9,
+            life: (isBrittChg || isJaniceChg) ? 22 : 18,
+            maxLife: (isBrittChg || isJaniceChg) ? 22 : 18,
           });
+          // Unclipped additive sonic boom overlay masks feathered right-edge crops on Britt & Janice charge sheets!
+          if (isBrittChg || isJaniceChg) {
+            this.superEffects.push({
+              kind: 'sonicBoomWave',
+              trackFighter: f,
+              offX: isJaniceChg ? 168 : 162,
+              offY: isJaniceChg ? -156 : -148,
+              x: f.x + f.facing * (isJaniceChg ? 168 : 162),
+              y: f.y + (isJaniceChg ? -156 : -148),
+              facing: f.facing,
+              size: isMax ? 420 : 350,
+              hue: isJaniceChg ? 340 : 315,
+              alphaScale: 0.65,
+              life: 22, maxLife: 22,
+            });
+          }
           if (this.mode !== 'demo') {
             sound.play('chargeRelease');
             if (f.def.id === 'paul' && f.chargeDir === 'up') {
@@ -1323,7 +1361,7 @@ export class FightingEngine {
         }
       }
       // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
-      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick') {
+      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates') {
         f._superPaceTick = (f._superPaceTick || 0) + 1;
         if (f._superPaceTick % 5 === 0) {
           f.vx = 0;
@@ -1463,6 +1501,31 @@ export class FightingEngine {
           size: m.isEX ? 490 : 410,
           hue: 205,
           life: 24, maxLife: 24,
+        });
+      }
+      // Janice Turbo Vacuum (special1) — unclipped pink vortex & sonic wave blends cleanly over feathered tornado edge!
+      if (m.id === 'dysonSweep' && (f.moveFrame === 6 || f.moveFrame === 10)) {
+        this.superEffects.push({
+          kind: 'sonicBoomWave',
+          trackFighter: f,
+          offX: 148, offY: -175,
+          x: f.x + f.facing * 148, y: f.y - 175,
+          facing: f.facing,
+          size: m.isEX ? 430 : 390,
+          hue: 340,
+          alphaScale: 0.55,
+          life: 20, maxLife: 20,
+        });
+        this.superEffects.push({
+          kind: 'powerAuraBurst',
+          trackFighter: f,
+          offX: 142, offY: -188,
+          x: f.x + f.facing * 142, y: f.y - 188,
+          facing: f.facing,
+          size: m.isEX ? 380 : 340,
+          hue: 340,
+          alphaScale: 0.5,
+          life: 18, maxLife: 18,
         });
       }
       // Paul 5S Passport Stamp! Giant BOARDED! / DELAYED! (EX: DENIED!) circular ink seal!
@@ -2048,63 +2111,66 @@ export class FightingEngine {
           this.spawnCallout(f.x, f.y - 355, 'PACKED LIGHT!', '#fde047', 1.18);
         }
       }
-      // Relentless fast striding slow-shutter barrage for Mat's Duel of the Fates!
+      // Relentless fast striding 6-stage east-heading choreography for Mat's Duel of the Fates!
       if (m.superKind === 'duelOfFates') {
         const mf = f.moveFrame;
         if (mf >= m.startup && mf < m.startup + m.active) {
-          f.vx = f.facing * (m.steadyWalkX || 245);
+          f.vx = f.facing * (m.steadyWalkX || 220);
         } else {
           f.vx *= 0.78;
         }
-        // Opening crimson ignition flare right as both blades ignite!
-        if (mf === 14) {
+        // Opening crimson ignition flare right as both blades ignite in super_1!
+        if (mf === 4) {
           this.superEffects.push({
             kind: 'matIgnitionFlare',
             trackFighter: f,
-            offX: 12, offY: -172,
-            x: f.x + f.facing * 12, y: f.y - 172,
+            offX: 16, offY: -172,
+            x: f.x + f.facing * 16, y: f.y - 172,
             facing: f.facing,
             life: 24, maxLife: 24,
           });
           this.triggerShake(8, 8);
           if (this.mode !== 'demo') sound.play('saber');
         }
-        // Continuous slow-shutter long-exposure saber barrage! (Twin overlapping Nano Banana light-streak vortexes!)
-        if (mf === 20 || mf === 50 || mf === 76) {
+        // Subtle overlapping crimson light-ribbon glow accentuating the loop transitions without obscuring Mat's hand-drawn art!
+        if (mf === 22 || mf === 88) {
           this.superEffects.push({
             kind: 'matSaberRibbons',
             trackFighter: f,
-            offX: 24, offY: -175,
-            x: f.x + f.facing * 24, y: f.y - 175,
+            offX: 28, offY: -172,
+            x: f.x + f.facing * 28, y: f.y - 172,
             facing: f.facing,
-            life: 32, maxLife: 32,
+            alphaScale: 0.34,
+            life: 24, maxLife: 24,
           });
         }
-        if (mf >= 20 && mf <= 94 && mf % 4 === 0) {
+        // Subtle additive saber streaks layered lightly over the choreography for blistering speed!
+        if (mf >= 22 && mf <= 150 && mf % 7 === 0) {
           this.superEffects.push({
             kind: 'saberBarrage',
             trackFighter: f,
-            offX: 44, offY: -165,
-            x: f.x + f.facing * 44, y: f.y - 165,
-            facing: (mf % 8 === 0) ? f.facing : -f.facing,
+            offX: 48, offY: -165,
+            x: f.x + f.facing * 48, y: f.y - 165,
+            facing: (mf % 14 === 0) ? f.facing : -f.facing,
             angle: ((mf * 0.67) % 1.1) - 0.55,
-            size: 460 + (mf % 12) * 8,
-            life: 14, maxLife: 14,
+            size: 460 + (mf % 15) * 8,
+            alphaScale: 0.26,
+            life: 11, maxLife: 11,
           });
         }
-        // Heavy finale shockwave flash at mf=80!
-        if (mf === 80) {
+        // Heavy leaping finale shockwave flash at mf=140!
+        if (mf === 140) {
           this.superEffects.push({
             kind: 'powerAuraBurst',
             trackFighter: f,
-            offX: 78, offY: -165,
-            x: f.x + f.facing * 78, y: f.y - 165,
+            offX: 82, offY: -165,
+            x: f.x + f.facing * 82, y: f.y - 165,
             facing: f.facing,
-            size: 440,
+            size: 480,
             hue: 355,
-            life: 18, maxLife: 18,
+            life: 20, maxLife: 20,
           });
-          this.triggerShake(12, 11);
+          this.triggerShake(13, 12);
         }
       } else if (m.steadyWalkX && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
         f.vx = f.facing * m.steadyWalkX;
@@ -2112,7 +2178,7 @@ export class FightingEngine {
         f.vx *= 0.8;
       }
       // Dense crimson ghost after-image echoes for blinding speed!
-      if (m.superKind === 'duelOfFates' && f.moveFrame >= 18 && f.moveFrame < 98) {
+      if (m.superKind === 'duelOfFates' && f.moveFrame >= 18 && f.moveFrame < 156) {
         if (!f.afterImages) f.afterImages = [];
         if (f.moveFrame % 2 === 0) {
           f.afterImages.push({
@@ -2361,10 +2427,19 @@ export class FightingEngine {
           }
         }
       }
+      // Friction on charged-attack forward release lunge so it snaps into range without sliding forever
+      if (f._chargeLungeActive && f.grounded) {
+        f.vx *= 0.86;
+        if (Math.abs(f.vx) < 12) {
+          f.vx = 0;
+          f._chargeLungeActive = false;
+        }
+      }
       const total = m.startup + m.active + m.recovery;
       if (f.moveFrame >= total) {
         f.currentMove = null;
         f.currentMoveKey = null;
+        f._chargeLungeActive = false;
         f.saberTrail = [];
         f.afterImages = [];
         f.hideOffscreen = false;
@@ -5033,9 +5108,11 @@ export class FightingEngine {
       const usingBespokeSpiral = f.anim === 'flyingSpiral' && !!fAssets.images.flyingSpiral;
       if (usingBespokeSpiral) {
         // Sheet is already drawn spinning horizontally flying RIGHT (head right, wind rings trailing left)!
+        // Scale 1.24x so horizontal tube silhouettes + wind rings match each fighter's standing body size.
+        const spS = scale * 1.24;
         ctx.translate(0, -148);
         ctx.rotate(tilt * 0.5);
-        ctx.scale(dir * scale, scale);
+        ctx.scale(dir * spS, spS);
         ctx.translate(0, 104); // places sprite center (y = 120-224 = -104) right at -148!
       } else {
         // Fallback: rotate hitAir horizontally along flight axis + longitudinal barrel-roll spin!
@@ -6369,7 +6446,7 @@ export class FightingEngine {
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing || 1, 1);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.86;
+        ctx.globalAlpha = 0.86 * (fx.alphaScale ?? 1);
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -205, -205, 410, 410);
       }
     } else if (fx.kind === 'matDiveStreaks') {
@@ -6403,7 +6480,7 @@ export class FightingEngine {
         ctx.scale(fx.facing || 1, 1);
         ctx.rotate((fx.angle || 0) + p * 0.14);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.max(0, (1 - p) * 0.92);
+        ctx.globalAlpha = Math.max(0, (1 - p) * 0.92 * (fx.alphaScale ?? 1));
         ctx.drawImage(img, -sz * 0.5, -h * 0.5, sz, h);
       }
     } else if (fx.kind === 'powerAuraBurst') {
@@ -6414,7 +6491,7 @@ export class FightingEngine {
         ctx.translate(fx.x, fx.y);
         ctx.rotate(p * 0.25);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.max(0, (1 - p) * 0.92);
+        ctx.globalAlpha = Math.max(0, (1 - p) * 0.92 * (fx.alphaScale ?? 1));
         if (fx.hue !== undefined) {
           ctx.filter = `hue-rotate(${Math.round(fx.hue - 195)}deg) saturate(2.2) brightness(1.12)`;
         }
@@ -6429,7 +6506,7 @@ export class FightingEngine {
         ctx.translate(fx.x + (fx.facing || 1) * (p * 70), fx.y);
         ctx.scale(fx.facing || 1, 1);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.max(0, (1 - p) * 0.95);
+        ctx.globalAlpha = Math.max(0, (1 - p) * 0.95 * (fx.alphaScale ?? 1));
         if (fx.hue !== undefined) {
           ctx.filter = `hue-rotate(${Math.round(fx.hue - 205)}deg) saturate(1.9) brightness(1.15)`;
         }
