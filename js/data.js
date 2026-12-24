@@ -216,15 +216,15 @@ export const COMMON_MOVES = {
     knockdown: true,
     startup: 11,
     active: 7,
-    recovery: 24,
+    recovery: 16,
     damage: 90,
     chip: 11,
-    hitstun: 28,
+    hitstun: 42,
     blockstun: 14,
     hitstop: 7,
-    pushback: 38,
-    knockback: 420,
-    launchY: -460,
+    pushback: 30,
+    knockback: 165,
+    launchY: -690,
     meterGain: 10,
     guardDmg: 15,
     canCancelInto: ['special1', 'special2', 'super'],
@@ -920,11 +920,11 @@ export const FIGHTERS = [
         ...COMMON_MOVES.crouchKick,
         startup: 11,
         active: 7,
-        recovery: 23,
+        recovery: 17,
         damage: 90,
         knockdown: true,
-        launchY: -360,
-        knockback: 280,
+        launchY: -680,
+        knockback: 175,
         meterGain: 10,
         hitbox: { x: 36, y: -102, w: 168, h: 88 },
       },
@@ -1362,23 +1362,59 @@ export const FIGHTERS = [
         fallbackAnim: 'heavyKick',
         type: 'attack',
         height: 'mid',
-        startup: 9,
-        active: 12,
-        recovery: 16,
-        lungeX: 640,
+        startup: 5,
+        active: 25,
+        recovery: 15,
+        lungeX: 0,
         slideFriction: 0.91,
-        damage: 130,
+        damage: 95,
         chip: 18,
         hitstun: 34,
         blockstun: 14,
         hitstop: 9,
-        pushback: 38,
-        knockback: 460,
-        launchY: -380,
+        pushback: 34,
+        knockback: 520,
+        launchY: -440,
         knockdown: true,
         meterGain: 16,
         guardDmg: 28,
-        hitbox: { x: 12, y: -245, w: 220, h: 205 },
+        hitbox: { x: 12, y: -260, w: 225, h: 220 },
+        multiHits: [
+          {
+            frames: [5, 11],
+            hitbox: { x: -95, y: -275, w: 245, h: 255 },
+            damage: 45,
+            chip: 8,
+            knockback: 185,
+            launchY: -380,
+            hitstun: 36,
+            blockstun: 14,
+            hitstop: 6,
+            knockdown: false,
+            guardDmg: 14,
+            spark: 'flash',
+            sound: 'exFlash',
+            callout: 'HULKAMANIA!',
+            calloutColor: '#facc15',
+          },
+          {
+            frames: [20, 29],
+            hitbox: { x: 12, y: -260, w: 225, h: 220 },
+            damage: 95,
+            chip: 14,
+            knockback: 520,
+            launchY: -440,
+            hitstun: 34,
+            blockstun: 14,
+            hitstop: 9,
+            knockdown: true,
+            guardDmg: 22,
+            spark: 'heavy',
+            sound: 'punchHeavy',
+            callout: 'BIG BOOT!',
+            calloutColor: '#ef4444',
+          },
+        ],
         spark: 'heavy',
         sound: 'punchHeavy',
         trailColor: '#fde047',
@@ -1599,17 +1635,55 @@ export function getExMoveData(fighterDef, moveKey) {
     ex.recovery = 15;
     ex.projectile = { ...ex.projectile, vx: 1180, speed: 1180, damage: 118, chip: 26, guardDmg: 28, isEX: true };
   } else if (id === 'paul' && moveKey === 'special1') {
-    ex.startup = 10;
-    ex.recovery = 18;
-    ex.armorFrames = [2, 12];
-    ex.lungeX = 600;
-    ex.hitbox = { x: 10, y: -255, w: 270, h: 215 };
-    ex.damage = 146;
+    ex.startup = 5;
+    ex.active = 25;
+    ex.recovery = 16;
+    ex.armorFrames = [2, 18];
+    ex.lungeX = 0;
+    ex.hitbox = { x: 10, y: -265, w: 255, h: 225 };
+    ex.damage = 112;
     ex.chip = 22;
     ex.knockback = 660;
-    ex.launchY = -440;
+    ex.launchY = -460;
     ex.guardDmg = 36;
     ex.wallBounce = true;
+    ex.multiHits = [
+      {
+        frames: [5, 11],
+        hitbox: { x: -105, y: -285, w: 270, h: 265 },
+        damage: 58,
+        chip: 12,
+        knockback: 205,
+        launchY: -400,
+        hitstun: 38,
+        blockstun: 16,
+        hitstop: 7,
+        knockdown: false,
+        guardDmg: 18,
+        spark: 'flash',
+        sound: 'exFlash',
+        callout: 'WHATCHA GONNA DO?!',
+        calloutColor: '#fde047',
+      },
+      {
+        frames: [20, 29],
+        hitbox: { x: 10, y: -265, w: 255, h: 225 },
+        damage: 112,
+        chip: 18,
+        knockback: 660,
+        launchY: -460,
+        hitstun: 38,
+        blockstun: 16,
+        hitstop: 10,
+        knockdown: true,
+        wallBounce: true,
+        guardDmg: 28,
+        spark: 'heavy',
+        sound: 'punchHeavy',
+        callout: 'EX BIG BOOT!',
+        calloutColor: '#facc15',
+      },
+    ];
   } else if (id === 'paul' && moveKey === 'special2') {
     ex.startup = 9;
     ex.recovery = 16;
@@ -2076,11 +2150,11 @@ const PHASE3_KITS = {
       projInvulnFrames: [3, 14], // Low-profile dodge ducks right under high/mid projectiles & pressure!
       damage: 124,
       chip: 14,
-      hitstun: 34,
+      hitstun: 42,
       blockstun: 16,
       hitstop: 7,
-      knockback: 260,
-      launchY: -460,
+      knockback: 160,
+      launchY: -680,
       knockdown: true,
       otg: true,
       meterGain: 14,

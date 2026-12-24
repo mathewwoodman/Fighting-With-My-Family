@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224b';
-import { assets } from './sprites.js?v=20261224b';
-import { sound } from './audio.js?v=20261224b';
-import { FighterAI } from './ai.js?v=20261224b';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224c';
+import { assets } from './sprites.js?v=20261224c';
+import { sound } from './audio.js?v=20261224c';
+import { FighterAI } from './ai.js?v=20261224c';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -61,6 +61,7 @@ class Fighter {
     this.holdHeavy = false;
     this.spiralTimer = 0;
     this.spiralAngle = 0;
+    this.spiralMode = 'horizontal';
     this.otgHitUsed = false;
   }
 
@@ -198,6 +199,7 @@ class Fighter {
     this._chargeReleased = false;
     this.specialPending = null;
     this.superHitsDone = new Set();
+    this.multiHitsDone = new Set();
     this.spawnedVehicles = new Set();
     this.saberTrail = [];
     this.afterImages = [];
@@ -444,6 +446,8 @@ export class FightingEngine {
       f.bigBootTriggered = false;
       f.chargeHoldFrames = 0;
       f.specialPending = null;
+      f.spiralMode = 'horizontal';
+      f.multiHitsDone = new Set();
       f.paniniQueue = null;
       f.throwData = null;
       f.saberTrail = [];
@@ -1565,22 +1569,20 @@ export class FightingEngine {
         this.triggerShake(m.isEX ? 10 : 8, m.isEX ? 11 : 9);
         if (m.sound) sound.play(m.sound);
       }
-      // Paul Hulkamania Big Boot! Pure dash-forward boot to the face — bandana flare + golden dash afterimages (no projectile!)
-      if (m.id === 'hulkamaniaBigBoot' && !f.bigBootTriggered && f.moveFrame >= 2) {
+      // Paul Hulkamania Big Boot! Flaming powerup pop (mf 5..11 -> Hit 1) into dash-forward flying boot (mf 20..29 -> Hit 2)!
+      if (m.id === 'hulkamaniaBigBoot' && !f.bigBootTriggered && f.moveFrame >= 5) {
         f.bigBootTriggered = true;
-        f.flashTimer = 7;
+        f.flashTimer = 8;
         f.flashColor = '#fde047';
-        if (this.mode !== 'demo') {
-          this.spawnCallout(f.x, f.y - 310, m.isEX ? 'WHATCHA GONNA DO?!' : 'BIG BOOT!', m.isEX ? '#facc15' : '#ef4444', m.isEX ? 1.18 : 1.05);
-        }
-        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 210, r: 30, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
-        for (let b = 0; b < 12; b++) {
-          const ang = (Math.PI * 2 * b) / 12;
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 160, r: 36, vr: 18, life: 16, maxLife: 16, color: '#facc15' });
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 160, r: 22, vr: 12, life: 14, maxLife: 14, color: '#ef4444' });
+        for (let b = 0; b < 14; b++) {
+          const ang = (Math.PI * 2 * b) / 14;
           this.particles.push({
             x: f.x,
-            y: f.y - 205,
-            vx: Math.cos(ang) * (160 + Math.random() * 140),
-            vy: Math.sin(ang) * (140 + Math.random() * 120),
+            y: f.y - 165,
+            vx: Math.cos(ang) * (180 + Math.random() * 150),
+            vy: Math.sin(ang) * (160 + Math.random() * 130) - 40,
             r: 4 + Math.random() * 4,
             life: 16,
             maxLife: 16,
@@ -1588,8 +1590,8 @@ export class FightingEngine {
           });
         }
       }
-      if (m.id === 'hulkamaniaBigBoot' && f.moveFrame >= 5 && f.moveFrame <= 15) {
-        f.vx = f.facing * (m.isEX ? 720 : 620);
+      if (m.id === 'hulkamaniaBigBoot' && f.moveFrame >= 11 && f.moveFrame <= 22) {
+        f.vx = f.facing * (m.isEX ? 640 : 560);
         if (f.moveFrame % 2 === 0) {
           f.afterImages.push({
             x: f.x, y: f.y, facing: f.facing,
@@ -2804,31 +2806,54 @@ export class FightingEngine {
         f.vy += GAME_CONFIG.gravity * dt;
       }
     }
-    // Spiraling horizontal bullet / American-football launch spin & wind-vortex trails!
+    // Spiraling launch spin & wind-vortex trails (both horizontal bullet & vertical sky-rocket up/down!)
     if (f.spiralTimer > 0 && !f.grounded) {
       f.spiralTimer--;
-      f.spiralAngle += 0.56 * (f.vx >= 0 ? 1 : -1);
-      const dir = f.vx >= 0 ? 1 : -1;
-      if (f.spiralTimer % 3 === 0) {
-        this.particles.push({
-          kind: 'ring', x: f.x - dir * 24, y: f.y - 135, r: 28 + (f.spiralTimer % 6) * 4,
-          vr: 7, life: 11, maxLife: 11, color: '#fef08a',
-        });
-      }
-      if (f.spiralTimer % 2 === 0) {
-        this.particles.push({
-          x: f.x - dir * (40 + Math.random() * 55),
-          y: f.y - 135 + (Math.random() - 0.5) * 68,
-          vx: -f.vx * 0.35 + (Math.random() - 0.5) * 40,
-          vy: (Math.random() - 0.5) * 60,
-          r: 5 + Math.random() * 4, streak: true,
-          life: 11, maxLife: 11,
-          color: Math.random() < 0.45 ? '#f97316' : '#fef08a',
-        });
+      if (f.spiralMode === 'vertical') {
+        f.spiralAngle += 0.68;
+        const vdir = f.vy < 0 ? -1 : 1; // trailing below going UP, above spiraling DOWN!
+        if (f.spiralTimer % 3 === 0) {
+          this.particles.push({
+            kind: 'ring', x: f.x, y: f.y - 135 - vdir * 42, r: 32 + (f.spiralTimer % 6) * 4,
+            vr: 6, life: 11, maxLife: 11, color: '#38bdf8',
+          });
+        }
+        if (f.spiralTimer % 2 === 0) {
+          this.particles.push({
+            x: f.x + (Math.random() - 0.5) * 64,
+            y: f.y - 135 - vdir * (38 + Math.random() * 48),
+            vx: (Math.random() - 0.5) * 85,
+            vy: -f.vy * 0.28 + (Math.random() - 0.5) * 40,
+            r: 5 + Math.random() * 3.5, streak: true,
+            life: 11, maxLife: 11,
+            color: Math.random() < 0.45 ? '#38bdf8' : '#fef08a',
+          });
+        }
+      } else {
+        f.spiralAngle += 0.56 * (f.vx >= 0 ? 1 : -1);
+        const dir = f.vx >= 0 ? 1 : -1;
+        if (f.spiralTimer % 3 === 0) {
+          this.particles.push({
+            kind: 'ring', x: f.x - dir * 24, y: f.y - 135, r: 28 + (f.spiralTimer % 6) * 4,
+            vr: 7, life: 11, maxLife: 11, color: '#fef08a',
+          });
+        }
+        if (f.spiralTimer % 2 === 0) {
+          this.particles.push({
+            x: f.x - dir * (40 + Math.random() * 55),
+            y: f.y - 135 + (Math.random() - 0.5) * 68,
+            vx: -f.vx * 0.35 + (Math.random() - 0.5) * 40,
+            vy: (Math.random() - 0.5) * 60,
+            r: 5 + Math.random() * 4, streak: true,
+            life: 11, maxLife: 11,
+            color: Math.random() < 0.45 ? '#f97316' : '#fef08a',
+          });
+        }
       }
     } else if (f.grounded && f.spiralTimer > 0) {
       f.spiralTimer = 0;
       f.spiralAngle = 0;
+      f.spiralMode = 'horizontal';
     }
 
     // Stage floor landing (skip while Dale is in his millwallSuper sky-launch/meteor-dive arc!)
@@ -3543,6 +3568,35 @@ export class FightingEngine {
       }
       return;
     }
+    if (attacker.state === 'attack' && m && Array.isArray(m.multiHits)) {
+      if (!attacker.multiHitsDone) attacker.multiHitsDone = new Set();
+      const continueMulti = attacker.multiHitsDone.size > 0;
+      const hurt = defender.getHurtbox(this.canHitOTG(m), continueMulti);
+      if (!hurt) return;
+      for (let i = 0; i < m.multiHits.length; i++) {
+        if (attacker.multiHitsDone.has(i)) continue;
+        const entry = m.multiHits[i];
+        const [startF, endF] = entry.frames || [m.startup, m.startup + m.active];
+        if (attacker.moveFrame < startF || attacker.moveFrame > endF) continue;
+        const hb = entry.hitbox || m.hitbox;
+        if (!hb) continue;
+        const x = attacker.facing === 1 ? attacker.x + hb.x : attacker.x - hb.x - hb.w;
+        const hit = { x, y: attacker.y + hb.y, w: hb.w, h: hb.h };
+        if (rectsOverlap(hit, hurt)) {
+          attacker.multiHitsDone.add(i);
+          attacker.hasHitCurrentMove = true;
+          const hitMove = { ...m, ...entry, multiHits: undefined };
+          const ix = (Math.max(hit.x, hurt.x) + Math.min(hit.x + hit.w, hurt.x + hurt.w)) * 0.5;
+          const iy = (Math.max(hit.y, hurt.y) + Math.min(hit.y + hit.h, hurt.y + hurt.h)) * 0.5;
+          if (entry.callout && this.mode !== 'demo') {
+            this.spawnCallout(ix, iy - 125, entry.callout, entry.calloutColor || '#fde047', i > 0 ? 1.18 : 1.04);
+          }
+          this.resolveHit(attacker, defender, hitMove, ix, iy, entry.spark || m.spark || 'heavy');
+          break;
+        }
+      }
+      return;
+    }
     if (attacker.hasHitCurrentMove) return;
     const hit = attacker.getHitbox();
     const hurt = defender.getHurtbox(this.canHitOTG(attacker.currentMove));
@@ -3775,14 +3829,17 @@ export class FightingEngine {
     // Hit reaction & knockback + ALL 21 unique directional charged attack flavors!
     const atWall = defender.x <= this.stageLeft + 18 || defender.x >= this.stageRight - 18;
     const isSpiral = charge >= 0.35;
+    const isVerticalSpiral = isSpiral && attacker.chargeDir === 'up';
     const cFlavor = isSpiral ? getChargeFlavor(attacker.def, attacker.chargeDir || 'fwd') : null;
-    if ((isSpiral || move.wallBounce || cFlavor?.wallBounce) && !defender.wallBounceUsed && cFlavor?.suctionKb === undefined) {
+    if ((isSpiral || move.wallBounce || cFlavor?.wallBounce) && !isVerticalSpiral && !defender.wallBounceUsed && cFlavor?.suctionKb === undefined) {
       defender.pendingWallBounce = true;
     }
-    let kb = isSpiral ? Math.round(780 + charge * 320) : (move.knockback ?? 260);
+    let kb = isVerticalSpiral
+      ? Math.round(55 + charge * 45)
+      : (isSpiral ? Math.round(780 + charge * 320) : (move.knockback ?? 260));
     if (cFlavor) {
       if (cFlavor.suctionKb !== undefined) kb = cFlavor.suctionKb;
-      else if (cFlavor.extraKb) kb += cFlavor.extraKb;
+      else if (cFlavor.extraKb && !isVerticalSpiral) kb += cFlavor.extraKb;
       if (cFlavor.extraGuardDmg) defender.guard = Math.max(0, defender.guard - cFlavor.extraGuardDmg);
       if (cFlavor.burstLunge && attacker.grounded) attacker.vx = attacker.facing * cFlavor.burstLunge;
       if (cFlavor.selfRise && attacker.grounded) { attacker.vy = cFlavor.selfRise; attacker.grounded = false; }
@@ -3798,7 +3855,7 @@ export class FightingEngine {
       this.spawnCallout(impactX, impactY - 138, cFlavor.name + '!', cFlavor.color || '#f97316', 1.0);
     }
 
-    if (atWall && attacker.grounded && kb > 0 && !defender.pendingWallBounce) {
+    if (atWall && attacker.grounded && kb > 0 && !defender.pendingWallBounce && !isVerticalSpiral) {
       attacker.vx = -attacker.facing * kb * 0.45;
     } else {
       defender.vx = attacker.facing * kb;
@@ -3810,25 +3867,36 @@ export class FightingEngine {
     defender.chargeLevel = 0;
     defender.usingBespokeChargeAnim = false;
     defender._chargeLungeActive = false;
-    defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0) + (isSpiral ? 26 : 0) + (cFlavor?.extraHitstun || 0);
+    defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0) + (isVerticalSpiral ? 48 : isSpiral ? 26 : 0) + (cFlavor?.extraHitstun || 0);
 
     if (isSpiral) {
-      defender.vy = cFlavor?.extraLaunchY || (-530 - charge * 130);
-      defender.grounded = false;
-      if (!cFlavor?.extraLaunchY && cFlavor?.suctionKb === undefined) {
-        defender.spiralTimer = 46 + Math.round(charge * 22);
+      if (isVerticalSpiral) {
+        defender.vy = Math.min(cFlavor?.extraLaunchY || -980, -960 - charge * 180);
+        defender.grounded = false;
+        defender.spiralMode = 'vertical';
+        defender.spiralTimer = 140;
         defender.spiralAngle = 0;
         const defAssets = assets.getFighterAssets(defender.def.id);
         defender.setAnim(defAssets?.images?.flyingSpiral ? 'flyingSpiral' : 'hitAir', true);
       } else {
-        defender.setAnim('hitAir', true);
+        defender.vy = cFlavor?.extraLaunchY || (-530 - charge * 130);
+        defender.grounded = false;
+        defender.spiralMode = 'horizontal';
+        if (!cFlavor?.extraLaunchY && cFlavor?.suctionKb === undefined) {
+          defender.spiralTimer = 46 + Math.round(charge * 22);
+          defender.spiralAngle = 0;
+          const defAssets = assets.getFighterAssets(defender.def.id);
+          defender.setAnim(defAssets?.images?.flyingSpiral ? 'flyingSpiral' : 'hitAir', true);
+        } else {
+          defender.setAnim('hitAir', true);
+        }
       }
       if (!cFlavor) {
-        this.spawnCallout(impactX, impactY - 110, charge >= 0.85 ? 'SPIRAL BLAST!' : 'LAUNCH!', '#f97316', 1.25);
+        this.spawnCallout(impactX, impactY - 110, isVerticalSpiral ? 'SKY SPIRAL!' : (charge >= 0.85 ? 'SPIRAL BLAST!' : 'LAUNCH!'), isVerticalSpiral ? '#38bdf8' : '#f97316', 1.25);
       }
       this.particles.push({
         kind: 'ring', x: impactX, y: impactY, r: 52,
-        vr: 12, life: 16, maxLife: 16, color: cFlavor?.color || '#f97316',
+        vr: 12, life: 16, maxLife: 16, color: cFlavor?.color || (isVerticalSpiral ? '#38bdf8' : '#f97316'),
       });
     } else if (isOTG || move.launchY || !defender.grounded || move.knockdown) {
       let launchVel = move.launchY || -360;
@@ -5245,34 +5313,45 @@ export class FightingEngine {
       ctx.restore();
     }
 
-    // Horizontal bullet / American-football spiral launch with blazing trailing damage aura!
+    // Spiral launch rendering (horizontal bullet OR vertical sky-rocket straight up & spiraling down!)
     const isHorizontalSpiral = f.spiralTimer > 0 && !f.grounded;
     if (isHorizontalSpiral) {
+      const isVert = f.spiralMode === 'vertical';
       const dir = f.vx >= 0 ? 1 : -1;
-      const tilt = Math.max(-0.20, Math.min(0.20, f.vy / 2100)) * dir;
+      const tilt = isVert
+        ? Math.atan2(f.vy, 140)
+        : Math.max(-0.20, Math.min(0.20, f.vy / 2100)) * dir;
       // Trailing damage-aura cone & helical wind vortex bands behind the airborne projectile body!
       ctx.save();
       ctx.translate(0, -168);
       ctx.rotate(tilt);
+      const axisDir = isVert ? 1 : dir;
       const coneLen = 280;
-      const cg = ctx.createLinearGradient(dir * 75, 0, -dir * coneLen, 0);
-      cg.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
-      cg.addColorStop(0.28, 'rgba(250, 204, 21, 0.72)');
-      cg.addColorStop(0.65, 'rgba(249, 115, 22, 0.44)');
-      cg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      const cg = ctx.createLinearGradient(axisDir * 75, 0, -axisDir * coneLen, 0);
+      if (isVert) {
+        cg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+        cg.addColorStop(0.28, 'rgba(56, 189, 248, 0.72)');
+        cg.addColorStop(0.65, 'rgba(254, 240, 138, 0.42)');
+        cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      } else {
+        cg.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+        cg.addColorStop(0.28, 'rgba(250, 204, 21, 0.72)');
+        cg.addColorStop(0.65, 'rgba(249, 115, 22, 0.44)');
+        cg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      }
       ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.moveTo(dir * 102, -16);
-      ctx.lineTo(-dir * coneLen, -78);
-      ctx.lineTo(-dir * coneLen, 78);
-      ctx.lineTo(dir * 102, 16);
+      ctx.moveTo(axisDir * 102, -16);
+      ctx.lineTo(-axisDir * coneLen, -78);
+      ctx.lineTo(-axisDir * coneLen, 78);
+      ctx.lineTo(axisDir * 102, 16);
       ctx.closePath();
       ctx.fill();
       // 3 crisp spiraling bullet shock rings trailing along the flight axis
       for (let r = 0; r < 3; r++) {
-        const off = -dir * (38 + r * 58 + ((this.frameCount * 9) % 24));
+        const off = -axisDir * (38 + r * 58 + ((this.frameCount * 9) % 24));
         const ry = 36 + r * 15;
-        ctx.strokeStyle = r === 0 ? 'rgba(255, 255, 255, 0.9)' : 'rgba(253, 224, 71, 0.65)';
+        ctx.strokeStyle = r === 0 ? 'rgba(255, 255, 255, 0.9)' : (isVert ? 'rgba(56, 189, 248, 0.72)' : 'rgba(253, 224, 71, 0.65)');
         ctx.lineWidth = 4.5 - r * 0.8;
         ctx.beginPath();
         ctx.ellipse(off, 0, 12 + r * 2, ry, 0, 0, Math.PI * 2);
@@ -5282,17 +5361,24 @@ export class FightingEngine {
 
       const usingBespokeSpiral = f.anim === 'flyingSpiral' && !!fAssets.images.flyingSpiral;
       if (usingBespokeSpiral) {
-        // Sheet is already drawn spinning horizontally flying RIGHT (head right, wind rings trailing left)!
-        // Scale 1.24x so horizontal tube silhouettes + wind rings match each fighter's standing body size.
         const spS = scale * 1.24;
-        ctx.translate(0, -148);
-        ctx.rotate(tilt * 0.5);
-        ctx.scale(dir * spS, spS);
-        ctx.translate(0, 104); // places sprite center (y = 120-224 = -104) right at -148!
+        if (isVert) {
+          // Point head straight along flight vector (UP rising, flipping at apex, DOWN falling!) + corkscrew roll
+          const rc = Math.cos(f.spiralAngle * 2.4);
+          const rollY = (rc >= 0 ? 1 : -1) * Math.max(0.42, Math.abs(rc));
+          ctx.translate(0, -148);
+          ctx.rotate(tilt);
+          ctx.scale(spS, spS * rollY);
+          ctx.translate(0, 104);
+        } else {
+          ctx.translate(0, -148);
+          ctx.rotate(tilt * 0.5);
+          ctx.scale(dir * spS, spS);
+          ctx.translate(0, 104);
+        }
       } else {
-        // Fallback: rotate hitAir horizontally along flight axis + longitudinal barrel-roll spin!
         ctx.translate(0, -168);
-        ctx.rotate(dir * Math.PI * 0.5 + tilt);
+        ctx.rotate(isVert ? tilt + Math.PI * 0.5 : dir * Math.PI * 0.5 + tilt);
         const rc = Math.cos(f.spiralAngle * 2.8);
         const roll = (rc >= 0 ? 1 : -1) * Math.max(0.26, Math.abs(rc));
         ctx.scale(f.facing * scale * roll, scale);
@@ -5321,7 +5407,9 @@ export class FightingEngine {
     if (f.isMirror) {
       ctx.filter = 'hue-rotate(140deg) saturate(1.15)';
     } else if (isHorizontalSpiral) {
-      ctx.filter = 'brightness(1.22) drop-shadow(0 0 14px rgba(249, 115, 22, 0.85))';
+      ctx.filter = f.spiralMode === 'vertical'
+        ? 'brightness(1.24) drop-shadow(0 0 16px rgba(56, 189, 248, 0.9))'
+        : 'brightness(1.22) drop-shadow(0 0 14px rgba(249, 115, 22, 0.85))';
     } else if (f.isCharging && f.chargeLevel > 0.08) {
       const br = 1.05 + f.chargeLevel * 0.45 + Math.sin(this.frameCount * 0.65) * 0.14;
       ctx.filter = `brightness(${br.toFixed(2)}) saturate(1.4) drop-shadow(0 0 ${Math.round(8 + f.chargeLevel * 12)}px ${f.chargeLevel >= 0.85 ? '#f97316' : '#fde047'})`;
