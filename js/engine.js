@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223v';
-import { assets } from './sprites.js?v=20261223v';
-import { sound } from './audio.js?v=20261223v';
-import { FighterAI } from './ai.js?v=20261223v';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223w';
+import { assets } from './sprites.js?v=20261223w';
+import { sound } from './audio.js?v=20261223w';
+import { FighterAI } from './ai.js?v=20261223w';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -426,6 +426,7 @@ export class FightingEngine {
       f.airJumpsLeft = f.def.doubleJump ? 1 : 0;
       f.airDashLeft = f.def.airDash ? 1 : 0;
       f.upGraceTimer = 0;
+      f.slowTimer = 0;
       f.gear2Timer = 0;
       f.gear2Max = 360;
       f.gear2Triggered = false;
@@ -935,14 +936,15 @@ export class FightingEngine {
     }
     f.crouching = false;
 
-    // Walk forward / back (boosted +15% during Gear 2!)
+    // Walk forward / back (boosted +15% during Gear 2, slowed 24% after stepping on LEGO!)
     const g2Spd = f.gear2Timer > 0 ? 1.15 : 1;
+    const slowMult = f.slowTimer > 0 ? 0.76 : 1;
     if (dirs.forward) {
-      f.vx = f.facing * f.def.walkForwardSpeed * g2Spd;
+      f.vx = f.facing * f.def.walkForwardSpeed * g2Spd * slowMult;
       f.state = 'walkForward';
       f.setAnim('walkForward');
     } else if (dirs.back) {
-      f.vx = -f.facing * f.def.walkBackSpeed * g2Spd;
+      f.vx = -f.facing * f.def.walkBackSpeed * g2Spd * slowMult;
       f.state = 'walkBack';
       f.setAnim('walkBack');
     } else {
@@ -1148,6 +1150,9 @@ export class FightingEngine {
       f.chargeLevel = 0;
       f.usingBespokeChargeAnim = false;
       f._chargeLungeActive = false;
+    }
+    if (f.slowTimer > 0) {
+      f.slowTimer--;
     }
     if (f.gear2Timer > 0) {
       f.gear2Timer--;
@@ -2893,8 +2898,8 @@ export class FightingEngine {
       pr.y += pr.vy * dt;
       if (pr.def.gravity) pr.vy += pr.def.gravity * dt;
 
-      // Pokéball, Football, Cricket Ball & Stray Golf Ball lively ground bounce!
-      if ((pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall' || pr.kind === 'golfBall') && pr.y > this.stage.floorY - pr.radius) {
+      // Pokéball, Football, Cricket Ball & Stray Golf Ball lively ground bounce (skip on noGroundBounce Rainbow Lob!)
+      if (!pr.def.noGroundBounce && (pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall' || pr.kind === 'golfBall') && pr.y > this.stage.floorY - pr.radius) {
         pr.y = this.stage.floorY - pr.radius;
         pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'golfBall' ? 0.78 : pr.kind === 'cricketBall' ? 0.62 : 0.68);
         if (pr.kind === 'cricketBall') {
@@ -2903,6 +2908,10 @@ export class FightingEngine {
           pr.vx = Math.sign(pr.vx) * Math.min(maxSpd, Math.abs(pr.vx) * 1.04);
         }
         this.spawnDust(pr.x, this.stage.floorY, pr.kind === 'football' ? 6 : 4);
+      } else if (pr.def.noGroundBounce && pr.y > this.stage.floorY - pr.radius) {
+        this.spawnDust(pr.x, this.stage.floorY, 6);
+        this.projectiles.splice(i, 1);
+        continue;
       }
       // Record glowing after-image trail & dynamically switch high/low block height for Robin's Football!
       if (pr.kind === 'football') {
@@ -3314,6 +3323,7 @@ export class FightingEngine {
             this.applyDamage(atk, opp, dmg, 6, false, 'OW! LEGO!');
             opp.state = 'hit';
             opp.stunTimer = 30;
+            opp.slowTimer = 105; // Sore foot slows walk speed for ~1.75s!
             opp.vx = (opp.x >= h.x ? 1 : -1) * 125;
             opp.vy = -560;
             opp.grounded = false;
@@ -3552,11 +3562,13 @@ export class FightingEngine {
     if (defCounter) {
       defender.counterTriggered = true;
       defender.hasHitCurrentMove = true;
+      const cLabel = defMove.counterLabel || 'SHAKE IT OFF!';
+      const cColor = defMove.counterColor || '#f472b6';
       defender.flashTimer = 10;
-      defender.flashColor = '#f472b6';
+      defender.flashColor = cColor;
       defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 12);
       const cDmg = defMove.damage || 105;
-      this.applyDamage(defender, attacker, cDmg, 10, false, 'SHAKE IT OFF!');
+      this.applyDamage(defender, attacker, cDmg, 10, false, cLabel);
       attacker.state = 'hit';
       attacker.stunTimer = defMove.hitstun || 36;
       attacker.vx = -attacker.facing * 260;
@@ -3564,12 +3576,14 @@ export class FightingEngine {
       attacker.grounded = false;
       attacker.setAnim('hitAir', true);
       this.spawnSpark(impactX, impactY, 'flash');
-      const erasColors = ['#f472b6', '#fde047', '#c084fc', '#f9a8d4', '#fff'];
+      const burstColors = defMove.id === 'gear2Pump'
+        ? ['#ffffff', '#fda4af', '#fb7185', '#fef08a']
+        : ['#f472b6', '#fde047', '#c084fc', '#f9a8d4', '#fff'];
       for (let s = 0; s < 14; s++) {
         const ang = (Math.PI * 2 * s) / 14 + Math.random() * 0.25;
         const spd = 190 + Math.random() * 240;
         this.particles.push({
-          kind: 'star',
+          kind: defMove.id === 'gear2Pump' ? 'dot' : 'star',
           x: defender.x,
           y: defender.y - 175,
           vx: Math.cos(ang) * spd,
@@ -3577,19 +3591,19 @@ export class FightingEngine {
           r: 6 + Math.random() * 5,
           life: 24,
           maxLife: 24,
-          color: erasColors[s % erasColors.length],
+          color: burstColors[s % burstColors.length],
         });
       }
-      this.particles.push({ kind: 'ring', x: defender.x, y: defender.y - 175, r: 72, vr: 20, life: 18, maxLife: 18, color: '#f472b6' });
+      this.particles.push({ kind: 'ring', x: defender.x, y: defender.y - 175, r: 72, vr: 20, life: 18, maxLife: 18, color: cColor });
       this.triggerShake(11, 12);
-      sound.play('cameraFlash');
+      sound.play(defMove.id === 'gear2Pump' ? 'dash' : 'cameraFlash');
       return;
     }
 
-    // 1-hit super armor check (Dale 'MILL!!!', Pint Uppercut, EX armor moves & ALL 3 Dale charged attacks!)
+    // 1-hit super armor check (EX specials & armorBreak moves like Janice 6S pierce straight through armor!)
     const defChargeFlavor = defender.isCharging ? getChargeFlavor(defender.def, defender.chargeDir || 'fwd') : null;
     const defHasChargeArmor = !!(defChargeFlavor && defChargeFlavor.armor && defender.isCharging);
-    const defArmor =
+    const hasArmorState =
       ((defMove?.armorFrames &&
         defender.state === 'attack' &&
         defender.moveFrame >= defMove.armorFrames[0] &&
@@ -3598,6 +3612,13 @@ export class FightingEngine {
       !isSuperMove &&
       move.type !== 'throw' &&
       move.type !== 'commandGrab';
+    const piercesArmor = !!(move.isEX || move.armorBreak);
+    if (hasArmorState && piercesArmor) {
+      defender.armorHitsUsed = 1;
+      this.spawnCallout(defender.x, defender.y - 300, 'ARMOR BREAK!', '#f97316', 1.15);
+      this.particles.push({ kind: 'ring', x: impactX, y: impactY, r: 44, vr: 16, life: 14, maxLife: 14, color: '#f97316' });
+    }
+    const defArmor = hasArmorState && !piercesArmor;
     if (defArmor) {
       defender.armorHitsUsed = 1;
       const armorDmg = Math.max(1, Math.round((move.damage || 50) * (1 + charge * 0.75) * 0.45));
@@ -3701,7 +3722,14 @@ export class FightingEngine {
         vr: 12, life: 16, maxLife: 16, color: cFlavor?.color || '#f97316',
       });
     } else if (isOTG || move.launchY || !defender.grounded || move.knockdown) {
-      defender.vy = move.launchY || -360;
+      let launchVel = move.launchY || -360;
+      // True juggle gravity decay on long non-super combos (keeps 4-8 hit combos crisp & curbs infinite corner loops!)
+      if (!isSuperMove && !defender.grounded && attacker.comboCount >= 4) {
+        const excess = Math.min(8, attacker.comboCount - 3);
+        launchVel = Math.min(-140, launchVel + excess * 42);
+        defender.stunTimer = Math.max(10, defender.stunTimer - excess * 2);
+      }
+      defender.vy = launchVel;
       defender.grounded = false;
       defender.setAnim('hitAir', true);
     } else if (defender.crouching) {
