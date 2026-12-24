@@ -5,13 +5,10 @@ export const P1_KEYS = {
   down: ['KeyS'],
   left: ['KeyA'],
   right: ['KeyD'],
-  lp: ['KeyF'],
-  hp: ['KeyG'],
-  lk: ['KeyR'],
-  hk: ['KeyT'],
-  s1: ['KeyH'],
-  super: ['KeyV', 'KeyQ'],
-  throw: ['KeyE'],
+  atk: ['Digit1', 'KeyF'],
+  s1: ['Digit2', 'KeyH'],
+  throw: ['Digit3', 'KeyE'],
+  super: ['Space', 'KeyV', 'KeyQ'],
   ex: ['ShiftLeft', 'KeyX'],
 };
 
@@ -20,33 +17,27 @@ export const P2_KEYS = {
   down: ['ArrowDown'],
   left: ['ArrowLeft'],
   right: ['ArrowRight'],
-  lp: ['KeyJ', 'Numpad1'],
-  hp: ['KeyK', 'Numpad2'],
-  lk: ['KeyU', 'Numpad4'],
-  hk: ['KeyI', 'Numpad5'],
-  s1: ['KeyL', 'Numpad3'],
-  super: ['KeyP', 'Numpad0', 'Slash'],
-  throw: ['KeyN', 'NumpadDecimal', 'Semicolon'],
+  atk: ['Numpad1', 'KeyJ'],
+  s1: ['Numpad2', 'KeyL'],
+  throw: ['Numpad3', 'KeyN'],
+  super: ['Numpad0', 'KeyP', 'Slash'],
   ex: ['ShiftRight', 'KeyM', 'NumpadAdd'],
 };
 
-// In 1P modes (Arcade / Training), P1 can use EITHER WASD or Arrow keys seamlessly!
+// In 1P modes (Arcade / Training), P1 can use EITHER WASD or Arrow keys + 1/2/3/Space seamlessly!
 export const SOLO_P1_KEYS = {
   up: [...P1_KEYS.up, ...P2_KEYS.up],
   down: [...P1_KEYS.down, ...P2_KEYS.down],
   left: [...P1_KEYS.left, ...P2_KEYS.left],
   right: [...P1_KEYS.right, ...P2_KEYS.right],
-  lp: [...P1_KEYS.lp, ...P2_KEYS.lp],
-  hp: [...P1_KEYS.hp, ...P2_KEYS.hp],
-  lk: [...P1_KEYS.lk, ...P2_KEYS.lk],
-  hk: [...P1_KEYS.hk, ...P2_KEYS.hk],
+  atk: [...P1_KEYS.atk, ...P2_KEYS.atk],
   s1: [...P1_KEYS.s1, ...P2_KEYS.s1],
-  super: [...P1_KEYS.super, ...P2_KEYS.super],
   throw: [...P1_KEYS.throw, ...P2_KEYS.throw],
+  super: [...P1_KEYS.super, ...P2_KEYS.super],
   ex: [...P1_KEYS.ex, ...P2_KEYS.ex],
 };
 
-const ACTIONS = ['lp', 'hp', 'lk', 'hk', 's1', 'super', 'throw'];
+const ACTIONS = ['atk', 's1', 'super', 'throw'];
 
 export class PlayerInput {
   constructor() {
@@ -122,12 +113,7 @@ export class PlayerInput {
       const wasDown = !!this.pressed[act];
       this.pressed[act] = isDown;
       if ((isDown && !wasDown) || wasTapped) {
-        // Motion shortcut check: QCF/QCB still map cleanly to the unified Special button (S1)
-        if ((act === 'lp' || act === 'hp' || act === 'lk' || act === 'hk') && (this.hasMotion([2, 3, 6], 20) || this.hasMotion([2, 1, 4], 20))) {
-          this.buffer.push({ action: 's1', ttl: 12 });
-        } else {
-          this.buffer.push({ action: act, ttl: 12 });
-        }
+        this.buffer.push({ action: act, ttl: 12 });
       }
     }
   }

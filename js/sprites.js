@@ -3,7 +3,7 @@
 // Select screen: lazy-loads selectIdle / selectConfirm per hovered fighter.
 // Match launch: loads only the 2 selected fighters, 1 selected stage, and needed super props.
 
-import { FIGHTERS, STAGES } from './data.js?v=20261224a';
+import { FIGHTERS, STAGES } from './data.js?v=20261224b';
 
 const HW_SFX_IMAGES = [
   ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
@@ -73,7 +73,7 @@ class AssetManager {
         this._inFlight.delete(src);
         reject(new Error(`Failed to load ${src}`));
       };
-      img.src = src.includes('?') ? src : `${src}?v=20261224a`;
+      img.src = src.includes('?') ? src : `${src}?v=20261224b`;
     });
     this._inFlight.set(src, p);
     return p;
@@ -91,7 +91,7 @@ class AssetManager {
     onProgress?.(0);
     const manifests = await Promise.all(
       FIGHTERS.map(async (f) => {
-        const res = await fetch(`${f.manifestSrc}?v=20261224a`, { cache: 'no-store' });
+        const res = await fetch(`${f.manifestSrc}?v=20261224b`, { cache: 'no-store' });
         const manifest = await res.json();
         done++;
         onProgress?.(Math.min(1, done / estTotal));

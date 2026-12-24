@@ -1,13 +1,15 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224a';
-import { assets } from './sprites.js?v=20261224a';
-import { sound } from './audio.js?v=20261224a';
-import { FighterAI } from './ai.js?v=20261224a';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224b';
+import { assets } from './sprites.js?v=20261224b';
+import { sound } from './audio.js?v=20261224b';
+import { FighterAI } from './ai.js?v=20261224b';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
+
+const CHARGEABLE_KEYS = new Set(['lightPunch', 'lightKick', 'heavyPunch', 'heavyKick', 'crouchPunch', 'crouchKick']);
 
 class Fighter {
   constructor(def, slot, x, facing, isCpu, isMirror) {
@@ -144,7 +146,7 @@ class Fighter {
     }
     if (!hb) return null;
     if (this.moveFrame < m.startup || this.moveFrame >= m.startup + m.active) return null;
-    if ((this.currentMoveKey === 'heavyPunch' || this.currentMoveKey === 'heavyKick') && this.chargeLevel >= 0.35) {
+    if (CHARGEABLE_KEYS.has(this.currentMoveKey) && this.chargeLevel >= 0.35) {
       hb = {
         x: hb.x - 20,
         y: hb.y - 40,
@@ -188,10 +190,13 @@ class Fighter {
     this.bigBootTriggered = false;
     this.passportStamped = false;
     this.chargeFrames = 0;
+    this.chargeHoldFrames = 0;
     this.chargeLevel = 0;
     this.chargeDir = chargeDir || 'fwd';
     this.isCharging = false;
     this._chargeLungeActive = false;
+    this._chargeReleased = false;
+    this.specialPending = null;
     this.superHitsDone = new Set();
     this.spawnedVehicles = new Set();
     this.saberTrail = [];
@@ -242,7 +247,13 @@ class Fighter {
 
     // For attacks, map anim progress directly to frame data duration so hit frames match sprites!
     if (this.state === 'attack' && this.currentMove) {
+      if (this.isCharging) return;
       const total = this.currentMove.startup + this.currentMove.active + this.currentMove.recovery;
+      if (this._chargeReleased && meta.frames > 6) {
+        const pct = Math.min(0.999, Math.max(0, (this.moveFrame - 2) / Math.max(1, total - 2)));
+        this.animFrame = 6 + Math.floor(pct * (meta.frames - 6));
+        return;
+      }
       const pct = Math.min(0.999, this.moveFrame / Math.max(1, total));
       this.animFrame = Math.floor(pct * meta.frames);
       return;
@@ -431,6 +442,8 @@ export class FightingEngine {
       f.gear2Max = 360;
       f.gear2Triggered = false;
       f.bigBootTriggered = false;
+      f.chargeHoldFrames = 0;
+      f.specialPending = null;
       f.paniniQueue = null;
       f.throwData = null;
       f.saberTrail = [];
@@ -718,8 +731,8 @@ export class FightingEngine {
     const dash = inp.consumeDash();
     let action = null;
 
-    // Priority order for buffered actions (single unified Special button s1!)
-    const tryList = ['super', 's1', 'throw', 'hp', 'hk', 'lp', 'lk'];
+    // Unified arcade controls: Space = Super, 2 = Special (hold = EX), 3 = Throw, 1 = Attack (dir mix, hold = Charge!)
+    const tryList = ['super', 's1', 'throw', 'atk'];
     for (const a of tryList) {
       if (inp.peek(a)) {
         // Don't prematurely consume if we're strictly unable to act/cancel
@@ -734,9 +747,11 @@ export class FightingEngine {
       dirs,
       action,
       dash,
-      holdHeavy: !!(inp.pressed.hp || inp.pressed.hk),
-      ex: !!(inp.exHeld || inp.pressed.lp || inp.pressed.hp),
+      holdHeavy: !!inp.pressed.atk,
+      holdSpecial: !!inp.pressed.s1,
+      ex: !!inp.exHeld,
       upTap: !!inp.upJustPressed,
+      fromHuman: true,
     };
   }
 
@@ -753,6 +768,22 @@ export class FightingEngine {
     if (action === 's2') return 'special2'; // Internal AI fallback alias if ever passed
     if (action === 'throw') return 'throw';
     if (!f.grounded) return 'airAttack';
+    if (action === 'atk') {
+      const chaining = f.state === 'attack' && f.hasHitCurrentMove;
+      if (dirs.down) {
+        return (chaining && f.currentMoveKey === 'crouchPunch') ? 'crouchKick' : 'crouchPunch';
+      }
+      if (dirs.forward || dirs.back) {
+        return (chaining && f.currentMoveKey === 'lightKick') ? 'heavyKick' : 'lightKick';
+      }
+      // Neutral 1-button mixup chain: LP -> LK -> HP -> HK!
+      if (chaining) {
+        if (f.currentMoveKey === 'lightPunch') return 'lightKick';
+        if (f.currentMoveKey === 'lightKick') return 'heavyPunch';
+        if (f.currentMoveKey === 'heavyPunch') return 'heavyKick';
+      }
+      return 'lightPunch';
+    }
     if (dirs.down) {
       if (action === 'lp' || action === 'hp') return 'crouchPunch';
       if (action === 'lk' || action === 'hk') return 'crouchKick';
@@ -769,8 +800,42 @@ export class FightingEngine {
     const wantEX = !!ctrl.ex;
     const chargeDir = dirs.up ? 'up' : dirs.down ? 'down' : 'fwd';
     f.holdHeavy = !!ctrl.holdHeavy;
+    f._fromHuman = !!ctrl.fromHuman;
+    f._liveChargeDir = chargeDir;
     f.isBlocking = false;
     f.blockLow = false;
+
+    // Button 2 tap-vs-hold EX resolver (human players holding 2 past 9F unleash Golden EX Special!)
+    if (f.specialPending) {
+      const canFire = f.canAct || (f.state === 'attack' && f.hasHitCurrentMove);
+      if (!canFire) {
+        f.specialPending = null;
+      } else {
+        f.specialPending.dirKey = getDirectionalSpecialKey(f.def, dirs);
+        f.specialPending.chargeDir = chargeDir;
+        if (!ctrl.holdSpecial) {
+          const sp = f.specialPending;
+          f.specialPending = null;
+          if (f.startMove(sp.dirKey, false, sp.chargeDir)) {
+            return;
+          }
+        } else {
+          f.specialPending.frames++;
+          if (f.specialPending.frames === 4) {
+            this.particles.push({ kind: 'ring', x: f.x, y: f.y - 140, r: 24, vr: 10, life: 10, maxLife: 10, color: '#fde047' });
+          }
+          if (f.specialPending.frames >= 9) {
+            const sp = f.specialPending;
+            f.specialPending = null;
+            if (f.startMove(sp.dirKey, true, sp.chargeDir)) {
+              if (f.currentMove?.isEX) this.triggerExBurst(f);
+              return;
+            }
+          }
+          return;
+        }
+      }
+    }
 
     // Street Fighter III / 6 Just-Parry window: crisp 4-frame Perfect Block on fresh Back tap (anti-mash cooldown)
     if (f.parryCooldown > 0) f.parryCooldown--;
@@ -789,6 +854,10 @@ export class FightingEngine {
       const isDirSpecial = moveKey === 'specialUp' || moveKey === 'specialDown';
       const allowCancel = canCancel.includes(moveKey) || (isDirSpecial && (canCancel.includes('special1') || canCancel.includes('special2')));
       if (moveKey && allowCancel) {
+        if (action === 's1' && ctrl.fromHuman && !wantEX && f.meter >= GAME_CONFIG.exCost) {
+          f.specialPending = { frames: 0, dirKey: moveKey, chargeDir };
+          return;
+        }
         if (f.startMove(moveKey, wantEX, chargeDir)) {
           if (moveKey === 'super') this.triggerSuperFlash(f);
           else if (f.currentMove?.isEX) this.triggerExBurst(f);
@@ -871,7 +940,7 @@ export class FightingEngine {
       return;
     }
 
-    // Attack inputs (checked BEFORE Jump so Up+HP/HK or Up+S never accidentally jumps!)
+    // Attack inputs (checked BEFORE Jump so Up+1 or Up+2 never accidentally jumps!)
     if (action) {
       f.upGraceTimer = 0;
       const moveKey = this.resolveActionKey(f, action, dirs);
@@ -884,6 +953,10 @@ export class FightingEngine {
           f.startMove('lightPunch');
           return;
         }
+      }
+      if (action === 's1' && ctrl.fromHuman && !wantEX && f.meter >= GAME_CONFIG.exCost) {
+        f.specialPending = { frames: 0, dirKey: moveKey, chargeDir };
+        return;
       }
       if (moveKey && f.startMove(moveKey, wantEX, chargeDir)) {
         if (moveKey === 'super') {
@@ -1144,9 +1217,10 @@ export class FightingEngine {
 
   updateFighterState(f, opp) {
     // Guarantee charge VFX/state NEVER lingers after being hit, thrown, knocked down, cancelled, or KO'd!
-    if (f.isCharging && (f.state !== 'attack' || (f.currentMoveKey !== 'heavyPunch' && f.currentMoveKey !== 'heavyKick'))) {
+    if (f.isCharging && (f.state !== 'attack' || !CHARGEABLE_KEYS.has(f.currentMoveKey))) {
       f.isCharging = false;
       f.chargeFrames = 0;
+      f.chargeHoldFrames = 0;
       f.chargeLevel = 0;
       f.usingBespokeChargeAnim = false;
       f._chargeLungeActive = false;
@@ -1231,12 +1305,20 @@ export class FightingEngine {
 
     if (f.state === 'attack' && f.currentMove) {
       const m = f.currentMove;
-      // Seamless Charged Heavy Attack (hold Heavy Punch or Heavy Kick past frame 2 up to 54F!)
-      const isChargeable = (f.currentMoveKey === 'heavyPunch' || f.currentMoveKey === 'heavyKick') && f.grounded;
+      // Seamless Charged Attack on ANY grounded normal (Hold Button 1 + Neutral/Forward/Up/Down!)
+      const isChargeable = CHARGEABLE_KEYS.has(f.currentMoveKey) && f.grounded;
       if (isChargeable && f.moveFrame === 2 && f.holdHeavy && f.chargeFrames < 54) {
+        if (!f.isCharging && f._fromHuman) {
+          f.chargeHoldFrames = (f.chargeHoldFrames || 0) + 1;
+          if (f._liveChargeDir) f.chargeDir = f._liveChargeDir;
+          if (f.chargeHoldFrames < 7) {
+            return; // Wait ~115ms before committing to charge so quick taps stay crisp!
+          }
+        }
         if (!f.isCharging) {
           const fAssetsC = assets.getFighterAssets(f.def.id);
           const manAnims = fAssetsC?.manifest?.animations || {};
+          if (f._liveChargeDir && f._fromHuman) f.chargeDir = f._liveChargeDir;
           const cKey = f.chargeDir === 'up' ? 'chargeUp'
             : f.chargeDir === 'down' ? 'chargeDown'
             : (f.chargeDir === 'fwd' ? (manAnims.chargeFwd ? 'chargeFwd' : 'chargeNeutral') : (manAnims.chargeNeutral ? 'chargeNeutral' : 'chargeFwd'));
@@ -1289,8 +1371,10 @@ export class FightingEngine {
       }
       if (f.isCharging) {
         f.isCharging = false;
+        f.chargeHoldFrames = 0;
         if (f.usingBespokeChargeAnim) {
           f.animFrame = 6; // Snap straight into the explosive release frames (6..15)!
+          f._chargeReleased = true;
           f.usingBespokeChargeAnim = false;
         }
         if (f.chargeLevel >= 0.35) {
@@ -1299,9 +1383,21 @@ export class FightingEngine {
           f.flashTimer = 5;
           f.vx = f.facing * (isMax ? 540 : 420);
           f._chargeLungeActive = true;
-          if (isMax && !m.armorFrames) {
-            f.currentMove = { ...m, armorFrames: [0, 14] };
-          }
+          // Upgrade light/crouch charge starts to full heavy-charge potency (Down Charge stays low!)
+          const hpRef = getMoveData(f.def, 'heavyPunch');
+          const upgraded = {
+            ...m,
+            damage: Math.max(m.damage || 0, hpRef?.damage || 95),
+            chip: Math.max(m.chip || 0, hpRef?.chip || 12),
+            hitstun: Math.max(m.hitstun || 0, hpRef?.hitstun || 24),
+            blockstun: Math.max(m.blockstun || 0, hpRef?.blockstun || 16),
+            guardDmg: Math.max(m.guardDmg || 0, hpRef?.guardDmg || 15),
+            hitstop: Math.max(m.hitstop || 0, hpRef?.hitstop || 7),
+            height: f.chargeDir === 'down' ? 'low' : (m.height || 'mid'),
+            spark: 'heavy',
+            ...(isMax && !m.armorFrames ? { armorFrames: [0, 14] } : {}),
+          };
+          f.currentMove = upgraded;
           this.triggerShake(isMax ? 10 : 6, isMax ? 10 : 7);
           // Over-the-top snappy release shockwave rings + forward blast streaks!
           this.particles.push({
@@ -1469,7 +1565,7 @@ export class FightingEngine {
         this.triggerShake(m.isEX ? 10 : 8, m.isEX ? 11 : 9);
         if (m.sound) sound.play(m.sound);
       }
-      // Paul 6S/4S Hulkamania Big Boot! Bandana + shades flare & unclipped golden shockwave!
+      // Paul Hulkamania Big Boot! Pure dash-forward boot to the face — bandana flare + golden dash afterimages (no projectile!)
       if (m.id === 'hulkamaniaBigBoot' && !f.bigBootTriggered && f.moveFrame >= 2) {
         f.bigBootTriggered = true;
         f.flashTimer = 7;
@@ -1477,16 +1573,6 @@ export class FightingEngine {
         if (this.mode !== 'demo') {
           this.spawnCallout(f.x, f.y - 310, m.isEX ? 'WHATCHA GONNA DO?!' : 'BIG BOOT!', m.isEX ? '#facc15' : '#ef4444', m.isEX ? 1.18 : 1.05);
         }
-        this.superEffects.push({
-          kind: 'sonicBoomWave',
-          trackFighter: f,
-          offX: 112, offY: -135,
-          x: f.x + f.facing * 112, y: f.y - 135,
-          facing: f.facing,
-          size: m.isEX ? 430 : 350,
-          hue: 42,
-          life: 20, maxLife: 20,
-        });
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 210, r: 30, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
         for (let b = 0; b < 12; b++) {
           const ang = (Math.PI * 2 * b) / 12;
@@ -1500,6 +1586,19 @@ export class FightingEngine {
             maxLife: 16,
             color: b % 2 === 0 ? '#fde047' : '#dc2626',
           });
+        }
+      }
+      if (m.id === 'hulkamaniaBigBoot' && f.moveFrame >= 5 && f.moveFrame <= 15) {
+        f.vx = f.facing * (m.isEX ? 720 : 620);
+        if (f.moveFrame % 2 === 0) {
+          f.afterImages.push({
+            x: f.x, y: f.y, facing: f.facing,
+            anim: f.anim, animFrame: f.animFrame,
+            life: 10, maxLife: 10, color: '#fde047',
+          });
+        }
+        if (f.moveFrame % 3 === 0) {
+          this.spawnDust(f.x - f.facing * 20, this.stage.floorY, 2);
         }
       }
       // Dale 5S 'MILL!!!' Roar — unclipped electric-blue sonic boom shockwave!
@@ -5108,7 +5207,7 @@ export class FightingEngine {
     ctx.translate(f.x + jx, f.y + jy);
 
     // Growing organic body-shaped glowing aura behind the charging fighter (never lingers when interrupted!)
-    const showChargeAura = f.isCharging && f.state === 'attack' && (f.currentMoveKey === 'heavyPunch' || f.currentMoveKey === 'heavyKick') && f.chargeLevel > 0.06;
+    const showChargeAura = f.isCharging && f.state === 'attack' && CHARGEABLE_KEYS.has(f.currentMoveKey) && f.chargeLevel > 0.06;
     if (showChargeAura) {
       const isMax = f.chargeLevel >= 0.85;
       const lvl = f.chargeLevel;
