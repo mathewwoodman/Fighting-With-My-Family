@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223u';
-import { assets } from './sprites.js?v=20261223u';
-import { sound } from './audio.js?v=20261223u';
-import { FighterAI } from './ai.js?v=20261223u';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223v';
+import { assets } from './sprites.js?v=20261223v';
+import { sound } from './audio.js?v=20261223v';
+import { FighterAI } from './ai.js?v=20261223v';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1141,6 +1141,14 @@ export class FightingEngine {
   }
 
   updateFighterState(f, opp) {
+    // Guarantee charge VFX/state NEVER lingers after being hit, thrown, knocked down, cancelled, or KO'd!
+    if (f.isCharging && (f.state !== 'attack' || (f.currentMoveKey !== 'heavyPunch' && f.currentMoveKey !== 'heavyKick'))) {
+      f.isCharging = false;
+      f.chargeFrames = 0;
+      f.chargeLevel = 0;
+      f.usingBespokeChargeAnim = false;
+      f._chargeLungeActive = false;
+    }
     if (f.gear2Timer > 0) {
       f.gear2Timer--;
       if (this.frameCount % 4 === 0) {
@@ -1260,11 +1268,16 @@ export class FightingEngine {
             color: f.chargeLevel >= 0.85 && Math.random() < 0.35 ? '#ffffff' : col,
           });
         }
-        if (f.chargeFrames % 10 === 0 && f.chargeLevel >= 0.35) {
+        if (f.chargeFrames % 3 === 0 && f.chargeLevel >= 0.2) {
           this.particles.push({
-            kind: 'ring', x: f.x, y: f.y - 140,
-            r: 36 + f.chargeLevel * 32, vr: 6 + f.chargeLevel * 5,
-            life: 11, maxLife: 11, color: col,
+            x: f.x + (Math.random() - 0.5) * (95 + f.chargeLevel * 45),
+            y: f.y - 12 - Math.random() * 140,
+            vx: (Math.random() - 0.5) * 45,
+            vy: -190 - Math.random() * (140 + f.chargeLevel * 120),
+            r: 3.5 + Math.random() * (3.5 + f.chargeLevel * 2.5),
+            streak: true,
+            life: 16, maxLife: 16,
+            color: f.chargeLevel >= 0.85 && Math.random() < 0.4 ? '#ffffff' : col,
           });
         }
         return; // Stay poised in windup pose until released or auto-max!
@@ -1427,33 +1440,28 @@ export class FightingEngine {
         this.triggerShake(m.isEX ? 9 : 6, m.isEX ? 10 : 7);
         sound.play('dash');
       }
-      // Paul 5S Bogey Tantrum! Golf-bag slam exploding dirt, turf & shockwave!
-      if (m.id === 'bogeyTantrum' && !f.spawnedHazard && f.moveFrame >= (m.startup || 14)) {
+      // Paul 2S Bogey Tantrum! Wide-radius golf-bag ground slam exploding dirt, turf & shockwaves (no projectile)!
+      if (m.id === 'bogeyTantrum' && !f.spawnedHazard && f.moveFrame >= (m.startup || 13)) {
         f.spawnedHazard = true;
-        const gx = f.x + f.facing * 128;
+        const gx = f.x + f.facing * 124;
         const gy = this.stage.floorY;
-        this.spawnDust(gx, gy, m.isEX ? 18 : 13);
-        this.particles.push({ kind: 'ring', x: gx, y: gy - 12, r: 34, vr: m.isEX ? 16 : 12, life: 18, maxLife: 18, color: m.isEX ? '#fde047' : '#f59e0b' });
+        this.spawnDust(gx, gy, m.isEX ? 22 : 16);
+        this.particles.push({ kind: 'ring', x: gx, y: gy - 12, r: 46, vr: m.isEX ? 19 : 15, life: 20, maxLife: 20, color: m.isEX ? '#fde047' : '#f59e0b' });
+        this.particles.push({ kind: 'ring', x: gx, y: gy - 8, r: 22, vr: m.isEX ? 14 : 11, life: 16, maxLife: 16, color: '#ffffff' });
         const turfColors = ['#78350f', '#92400e', '#4d7c0f', '#65a30d', '#facc15', '#d6d3d1'];
-        for (let k = 0; k < (m.isEX ? 18 : 13); k++) {
+        for (let k = 0; k < (m.isEX ? 22 : 16); k++) {
           this.particles.push({
-            x: gx + (Math.random() - 0.5) * 44,
+            x: gx + (Math.random() - 0.5) * 140,
             y: gy - 8,
-            vx: (Math.random() - 0.5) * 420 + f.facing * 80,
-            vy: -180 - Math.random() * 290,
+            vx: (Math.random() - 0.5) * 520 + f.facing * 60,
+            vy: -190 - Math.random() * 310,
             r: 4 + Math.random() * 5,
-            life: 22 + Math.floor(Math.random() * 10),
-            maxLife: 32,
+            life: 22 + Math.floor(Math.random() * 12),
+            maxLife: 34,
             color: turfColors[k % turfColors.length],
           });
         }
-        this.triggerShake(m.isEX ? 11 : 8, m.isEX ? 12 : 9);
-        if (m.projectile) {
-          this.spawnProjectile(f, m.projectile);
-          if (m.isEX) {
-            this.spawnProjectile(f, { ...m.projectile, vy: -340, vx: Math.round(m.projectile.vx * 0.88), offsetY: -54 });
-          }
-        }
+        this.triggerShake(m.isEX ? 10 : 8, m.isEX ? 11 : 9);
         if (m.sound) sound.play(m.sound);
       }
       // Paul 6S/4S Hulkamania Big Boot! Bandana + shades flare & unclipped golden shockwave!
@@ -3667,6 +3675,11 @@ export class FightingEngine {
     }
 
     defender.state = 'hit';
+    defender.isCharging = false;
+    defender.chargeFrames = 0;
+    defender.chargeLevel = 0;
+    defender.usingBespokeChargeAnim = false;
+    defender._chargeLungeActive = false;
     defender.stunTimer = (move.hitstun || 16) + (isCounter ? 4 : 0) + (isSpiral ? 26 : 0) + (cFlavor?.extraHitstun || 0);
 
     if (isSpiral) {
@@ -3827,8 +3840,10 @@ export class FightingEngine {
   }
 
   triggerShake(intensity, frames) {
-    this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
-    this.shakeTimer = Math.max(this.shakeTimer, frames);
+    const scaled = intensity * 0.65;
+    const scaledFrames = Math.max(1, Math.round(frames * 0.8));
+    this.shakeIntensity = Math.max(this.shakeIntensity, scaled);
+    this.shakeTimer = Math.max(this.shakeTimer, scaledFrames);
   }
 
   spawnSpark(x, y, type = 'light') {
@@ -5054,19 +5069,42 @@ export class FightingEngine {
     const jy = chargeShake ? (Math.random() - 0.5) * chargeShake * 1.4 : 0;
     ctx.translate(f.x + jx, f.y + jy);
 
-    // Growing soft pulsing energy glow halo behind the charging fighter
-    if (f.isCharging && f.chargeLevel > 0.08) {
+    // Growing organic body-shaped glowing aura behind the charging fighter (never lingers when interrupted!)
+    const showChargeAura = f.isCharging && f.state === 'attack' && (f.currentMoveKey === 'heavyPunch' || f.currentMoveKey === 'heavyKick') && f.chargeLevel > 0.06;
+    if (showChargeAura) {
       const isMax = f.chargeLevel >= 0.85;
-      const gRad = 78 + f.chargeLevel * 76 + Math.sin(this.frameCount * 0.55) * 10;
-      const aura = ctx.createRadialGradient(0, -140, 12, 0, -140, gRad);
-      aura.addColorStop(0, isMax ? 'rgba(255, 255, 255, 0.55)' : 'rgba(254, 240, 138, 0.42)');
-      aura.addColorStop(0.5, isMax ? 'rgba(249, 115, 22, 0.42)' : 'rgba(250, 204, 21, 0.28)');
-      aura.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      const lvl = f.chargeLevel;
+      const pulse = 1 + Math.sin(this.frameCount * 0.55) * 0.08;
       ctx.save();
-      ctx.fillStyle = aura;
+      ctx.globalCompositeOperation = 'lighter';
+      // Wide soft outer vertical aura enveloping full fighter height
+      ctx.save();
+      ctx.translate(0, -152);
+      ctx.scale(0.82, 1.38);
+      const outerR = (76 + lvl * 64) * pulse;
+      const outerAura = ctx.createRadialGradient(0, 0, 10, 0, 0, outerR);
+      outerAura.addColorStop(0, isMax ? 'rgba(255, 255, 255, 0.58)' : 'rgba(254, 240, 138, 0.48)');
+      outerAura.addColorStop(0.45, isMax ? 'rgba(249, 115, 22, 0.44)' : 'rgba(250, 204, 21, 0.30)');
+      outerAura.addColorStop(0.78, isMax ? 'rgba(234, 88, 12, 0.18)' : 'rgba(250, 204, 21, 0.12)');
+      outerAura.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = outerAura;
       ctx.beginPath();
-      ctx.arc(0, -140, gRad, 0, Math.PI * 2);
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+      // Ground bounce halo right beneath the fighter's feet
+      ctx.save();
+      ctx.scale(1.35, 0.34);
+      const gR = (58 + lvl * 48) * pulse;
+      const floorGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, gR);
+      floorGlow.addColorStop(0, isMax ? 'rgba(255, 247, 237, 0.6)' : 'rgba(254, 249, 195, 0.45)');
+      floorGlow.addColorStop(0.6, isMax ? 'rgba(249, 115, 22, 0.3)' : 'rgba(250, 204, 21, 0.22)');
+      floorGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = floorGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, gR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
       ctx.restore();
     }
 
@@ -5235,54 +5273,49 @@ export class FightingEngine {
     }
 
     ctx.restore();
-    // Dual-ring growing charge aura + crackling lightning arcs while holding Heavy Punch / Kick!
-    if (f.isCharging && f.chargeLevel > 0.05) {
+    // Organic rising glowing aura flames & crackling sparks hugging the charging fighter (no circle rings!)
+    if (showChargeAura) {
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       const cx = f.x + jx;
-      const cy = f.y + jy - 140;
-      const isMax = f.chargeLevel >= 0.85;
-      const col = isMax ? '#f97316' : '#fde047';
-      const pulse = 1 + Math.sin(this.frameCount * 0.6) * 0.11;
-      const innerR = (44 + f.chargeLevel * 50) * pulse;
-      const outerR = innerR + 22 + f.chargeLevel * 18;
-      // Inner solid glowing ring
-      ctx.strokeStyle = isMax ? '#fff7ed' : '#fef9c3';
-      ctx.lineWidth = 3 + f.chargeLevel * 3.5;
-      ctx.globalAlpha = 0.62 + f.chargeLevel * 0.34;
-      ctx.beginPath();
-      ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-      ctx.stroke();
-      // Outer spinning segmented arc ring
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(this.frameCount * (0.09 + f.chargeLevel * 0.16));
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 5 + f.chargeLevel * 4;
-      ctx.setLineDash([28, 18]);
-      ctx.beginPath();
-      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      // Radial charge completion arc meter right beneath outer ring
-      ctx.strokeStyle = isMax ? '#ffffff' : col;
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerR + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f.chargeLevel);
-      ctx.stroke();
-      // Crackling electric energy arcs once charged past 45%!
-      if (f.chargeLevel >= 0.45) {
-        const boltCount = isMax ? 6 : 3;
+      const baseY = f.y + jy - 8;
+      const lvl = f.chargeLevel;
+      const isMax = lvl >= 0.85;
+      const flameCount = isMax ? 10 : 7;
+      for (let i = 0; i < flameCount; i++) {
+        const phase = this.frameCount * 0.22 + i * 1.9;
+        const spreadX = Math.sin(i * 2.4 + this.frameCount * 0.08) * (46 + lvl * 34);
+        const h = (145 + lvl * 145) * (0.72 + Math.sin(phase) * 0.28);
+        const w = 18 + lvl * 20 + Math.cos(phase * 1.3) * 6;
+        const fx = cx + spreadX;
+        const fy = baseY - (i % 3) * 18;
+        const g = ctx.createLinearGradient(fx, fy, fx, fy - h);
+        g.addColorStop(0, 'rgba(254, 249, 195, 0)');
+        g.addColorStop(0.22, isMax ? 'rgba(255, 255, 255, 0.24)' : 'rgba(254, 249, 195, 0.20)');
+        g.addColorStop(0.55, isMax ? 'rgba(249, 115, 22, 0.22)' : 'rgba(250, 204, 21, 0.16)');
+        g.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy + 8);
+        ctx.quadraticCurveTo(fx - w * 1.15, fy - h * 0.25, fx + Math.sin(phase * 1.7) * 10, fy - h);
+        ctx.quadraticCurveTo(fx + w * 1.15, fy - h * 0.25, fx, fy + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Crackling vertical electric arcs hugging the body once charged past 45%!
+      if (lvl >= 0.45) {
+        const boltCount = isMax ? 5 : 3;
         ctx.strokeStyle = isMax ? '#ffffff' : '#fef08a';
-        ctx.lineWidth = isMax ? 3 : 2.2;
+        ctx.lineWidth = isMax ? 2.8 : 2.0;
+        ctx.globalAlpha = 0.72 + lvl * 0.24;
         for (let b = 0; b < boltCount; b++) {
-          const baseAng = (b / boltCount) * Math.PI * 2 + this.frameCount * 0.35;
+          const sx = cx + (Math.random() - 0.5) * (88 + lvl * 28);
+          const sy = baseY - 25 - Math.random() * 65;
+          const len = 65 + Math.random() * (85 + lvl * 55);
           ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(baseAng) * (innerR * 0.65), cy + Math.sin(baseAng) * (innerR * 0.65));
-          const midAng = baseAng + (Math.random() - 0.5) * 0.55;
-          ctx.lineTo(cx + Math.cos(midAng) * (innerR + 8), cy + Math.sin(midAng) * (innerR + 8));
-          ctx.lineTo(cx + Math.cos(baseAng + (Math.random() - 0.5) * 0.4) * (outerR + 12), cy + Math.sin(baseAng + (Math.random() - 0.5) * 0.4) * (outerR + 12));
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + (Math.random() - 0.5) * 28, sy - len * 0.45);
+          ctx.lineTo(sx + (Math.random() - 0.5) * 32, sy - len);
           ctx.stroke();
         }
       }

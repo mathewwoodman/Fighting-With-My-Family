@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261223u';
+import { GAME_CONFIG } from './data.js?v=20261223v';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -209,8 +209,7 @@ export class FighterAI {
   // Returns the fighter's primary ranged projectile action ('s1' | 's2' | 'down' | null)
   getProjectileAction(id) {
     if (id === 'britt') return 's1'; // Anchor Toss
-    if (id === 'paul') return 'down'; // 2S Bogey Tantrum golf-bag slam + bouncing golf ball!
-    if (id === 'janice') return null; // Rushdown mixup specialist — no projectile!
+    if (id === 'janice' || id === 'paul') return null; // Rushdown / brawler specialists — no neutral projectile!
     return 's2'; // Mat Pokéball, Robin Football, Dale Hook, Andrew Bouncer
   }
 
@@ -393,46 +392,88 @@ export class FighterAI {
       return out;
     }
 
-    // 2) Hit-confirm cancel combos! (Pro discipline: confirm hit before spending unsafe special/super!)
+    // 2) Hit-confirm cancel combos! Chains lights -> heavies -> character-specific 5S/6S/8S/2S -> EX / Super!
     if (me.hasHitCurrentMove && me.moveFrame > 3) {
-      if (me.meter >= 100 && (opp.hp < 290 || Math.random() < 0.62)) {
+      if (me.meter >= 100 && (opp.hp < 300 || Math.random() < 0.62)) {
         out.action = 'super';
         return out;
       }
       if (Math.random() < p.comboChance) {
+        const pickCancel = (routes) => routes[Math.floor(Math.random() * routes.length)];
+        const spendExIfGood = () => {
+          if (me.meter >= GAME_CONFIG.exCost && me.meter < 86 && Math.random() < (this.difficulty === 'hard' ? 0.36 : 0.22)) {
+            out.ex = true;
+          }
+        };
+        const applyDirSpecial = (dirKey) => {
+          if (dirKey === 'up') { out.dirs.up = true; out.action = 's1'; }
+          else if (dirKey === 'down') { out.dirs.down = true; out.action = 's1'; }
+          else if (dirKey === 'side') { out.dirs.forward = true; out.action = me.def.sideSpecial === 'special2' ? 's2' : 's1'; }
+          else { out.action = me.def.neutralSpecial === 'special2' ? 's2' : 's1'; }
+          spendExIfGood();
+        };
+
         if (me.currentMoveKey === 'lightPunch') {
-          out.action = Math.random() < 0.52 ? 'hp' : 'lk';
+          const r = Math.random();
+          if (r < 0.42) out.action = 'lk';
+          else if (r < 0.78) out.action = 'hp';
+          else { out.dirs.down = true; out.action = 'lp'; }
           return out;
         }
         if (me.currentMoveKey === 'lightKick') {
-          out.action = Math.random() < 0.48 ? 'hk' : (dist < 175 ? (id === 'britt' ? 's2' : 's1') : 'hp');
+          const r = Math.random();
+          if (r < 0.38) out.action = 'hk';
+          else if (r < 0.62) out.action = 'hp';
+          else if (dist < 225) {
+            if (id === 'mat') applyDirSpecial(pickCancel(['side', 'up']));
+            else if (id === 'britt') applyDirSpecial(pickCancel(['side', 'up']));
+            else if (id === 'robin') applyDirSpecial(pickCancel(['side', 'up']));
+            else if (id === 'dale') applyDirSpecial(pickCancel(['neutral', 'up', 'down']));
+            else if (id === 'janice') applyDirSpecial(pickCancel(['neutral', 'down', 'side']));
+            else if (id === 'andrew') applyDirSpecial(pickCancel(['neutral', 'up']));
+            else applyDirSpecial(pickCancel(['side', 'neutral', 'up', 'down'])); // Paul!
+          } else {
+            out.action = 'hk';
+          }
           return out;
         }
         if (me.currentMoveKey === 'crouchPunch') {
-          out.dirs.down = true;
-          out.action = 'hk';
+          if (Math.random() < 0.68) {
+            out.dirs.down = true;
+            out.action = 'hk';
+          } else {
+            out.action = 'hp';
+          }
+          return out;
+        }
+        if (me.currentMoveKey === 'crouchKick') {
+          // Stylish low confirm into each fighter's new 2S / 6S / 8S!
+          if (id === 'paul') applyDirSpecial(pickCancel(['down', 'side'])); // 2K -> Bogey Tantrum slam or Big Boot!
+          else if (id === 'dale') applyDirSpecial(pickCancel(['down', 'neutral'])); // 2K -> Cannonball Dive or MILL Roar!
+          else if (id === 'janice') applyDirSpecial(pickCancel(['down', 'neutral', 'side'])); // 2K -> Mop Spin / Vacuum / Ski!
+          else if (id === 'robin') applyDirSpecial(pickCancel(['side', 'down'])); // 2K -> Slide Tackle / Rainbow Flick!
+          else if (id === 'andrew') applyDirSpecial(pickCancel(['down', 'neutral'])); // 2K -> LEGO Spill / Toolbox!
+          else if (id === 'mat') applyDirSpecial(pickCancel(['side', 'up'])); // 2K -> Saber Slash / Rising Saber!
+          else applyDirSpecial(pickCancel(['side', 'up'])); // Britt: Camera Flash / Ribbon Spin!
           return out;
         }
         if (me.currentMoveKey === 'heavyPunch' || me.currentMoveKey === 'heavyKick') {
-          // Only cancel into close-range safe specials — NEVER raw projectile point blank unless pushing out!
-          if (id === 'britt') {
-            out.action = dist < 210 ? 's2' : 's1';
-          } else if (id === 'mat') {
-            out.action = dist < 245 ? 's1' : 's2';
-          } else if (id === 'paul') {
-            out.action = dist < 215 ? 's1' : 's2';
-          } else if (id === 'andrew') {
-            out.action = dist < 205 ? 's1' : 's2';
-          } else if (id === 'janice') {
-            out.action = dist < 235 ? 's1' : 's2';
+          if (id === 'mat') {
+            if (me.gear2Timer <= 0 && dist < 210 && Math.random() < 0.30) applyDirSpecial('down'); // Gear 2 confirm!
+            else applyDirSpecial(dist < 235 ? pickCancel(['side', 'up']) : 'side');
+          } else if (id === 'britt') {
+            applyDirSpecial(dist < 220 ? pickCancel(['side', 'up', 'side']) : 'neutral'); // Camera Flash / Ribbon Spin!
+          } else if (id === 'robin') {
+            applyDirSpecial(pickCancel(['side', 'up', 'down'])); // Slide Tackle / Bicycle Kick / Rainbow Flick!
           } else if (id === 'dale') {
-            out.action = dist < 235 ? 's1' : 's2';
+            applyDirSpecial(dist < 230 ? pickCancel(['neutral', 'up', 'down']) : 'side'); // MILL Roar / Pint Upper / Cannonball / Hook!
+          } else if (id === 'janice') {
+            applyDirSpecial(dist < 235 ? pickCancel(['neutral', 'up', 'down', 'side']) : 'side'); // Vacuum / Cork / Mop / Ski!
+          } else if (id === 'andrew') {
+            applyDirSpecial(dist < 220 ? pickCancel(['neutral', 'up', 'down']) : 'side'); // Toolbox / Wrench Upper / LEGO / Bouncer!
           } else {
-            // Robin loves confirming into Slide Tackle!
-            out.action = 's1';
-          }
-          if (me.meter >= GAME_CONFIG.exCost && me.meter < 86 && Math.random() < (this.difficulty === 'hard' ? 0.38 : 0.24)) {
-            out.ex = true;
+            // Paul brawler routes: Big Boot, Passport Stamp, European Cup Lift, or Bogey Bag Slam!
+            applyDirSpecial(dist < 245 ? pickCancel(['side', 'neutral', 'up', 'down']) : 'side');
           }
           return out;
         }
