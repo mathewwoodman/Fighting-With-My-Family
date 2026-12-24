@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223w';
-import { assets } from './sprites.js?v=20261223w';
-import { sound } from './audio.js?v=20261223w';
-import { FighterAI } from './ai.js?v=20261223w';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224a';
+import { assets } from './sprites.js?v=20261224a';
+import { sound } from './audio.js?v=20261224a';
+import { FighterAI } from './ai.js?v=20261224a';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1873,6 +1873,7 @@ export class FightingEngine {
         }
         // SUPP 08: Directed Warp Speed Streak Flash — rockets straight from Enterprise into the opponent (mf = 202)!
         if (mf === 202) {
+          f.legoErupted = false;
           this.superEffects = this.superEffects.filter((e) => e.kind !== 'andrewPhaserBeam' && e.kind !== 'andrewEntAssembly');
           const sx = f.entX ?? shipBaseX;
           const sy = f.entY ?? shipBaseY;
@@ -1890,14 +1891,23 @@ export class FightingEngine {
             ex: tx,
             ey: ty,
             facing: f.facing,
-            life: 32,
-            maxLife: 32,
+            life: 12,
+            maxLife: 12,
           });
         }
-        // SUPP 09: LEGO Cloud Eruption — explodes directly on the opponent right as super_5 begins (mf = 232)!
-        if (mf === 232) {
-          const tx = f.warpTargetX ?? (opp ? opp.x : (f.x + f.facing * 420));
-          const ty = f.warpTargetY ?? (opp ? opp.y - 140 : (this.stage.floorY - 150));
+        // SUPP 09: LEGO Cloud Eruption — explodes directly on the opponent at exact warp impact (hitSchedule[5] = mf 206)!
+        if (mf >= 206 && !f.legoErupted) {
+          f.legoErupted = true;
+          const tx = opp ? opp.x : (f.warpTargetX ?? (f.x + f.facing * 420));
+          const ty = opp ? Math.max(this.stage.floorY - 260, Math.min(this.stage.floorY - 120, opp.y - 140)) : (f.warpTargetY ?? (this.stage.floorY - 150));
+          f.warpTargetX = tx;
+          f.warpTargetY = ty;
+          for (const e of this.superEffects) {
+            if (e.kind === 'andrewWarpStreak') {
+              e.ex = tx;
+              e.ey = ty;
+            }
+          }
           this.superEffects.push({
             kind: 'andrewLegoEruption',
             x: tx,
