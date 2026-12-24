@@ -11,54 +11,50 @@
     "super_1": {
       "src": "assets/fighters/mat/super_1.webp",
       "frames": 16,
-      "cols": 16,
-      "rows": 1,
+      "cols": 4,
+      "rows": 4,
       "cellWidth": 380,
       "cellHeight": 260,
       "anchorX": 190,
       "baselineY": 240,
-      "fps": 14,
-      "loop": false,
-      "scaleApplied": 0.785
+      "fps": 18,
+      "loop": false
     },
     "super_2": {
       "src": "assets/fighters/mat/super_2.webp",
       "frames": 16,
-      "cols": 16,
-      "rows": 1,
+      "cols": 4,
+      "rows": 4,
       "cellWidth": 380,
       "cellHeight": 260,
       "anchorX": 190,
       "baselineY": 240,
-      "fps": 16,
-      "loop": false,
-      "scaleApplied": 0.785
+      "fps": 18,
+      "loop": false
     },
     "super_3": {
       "src": "assets/fighters/mat/super_3.webp",
       "frames": 16,
-      "cols": 16,
-      "rows": 1,
+      "cols": 4,
+      "rows": 4,
       "cellWidth": 380,
       "cellHeight": 260,
       "anchorX": 190,
       "baselineY": 240,
-      "fps": 16,
-      "loop": false,
-      "scaleApplied": 0.785
+      "fps": 18,
+      "loop": false
     },
     "super_4": {
       "src": "assets/fighters/mat/super_4.webp",
-      "frames": 15,
-      "cols": 15,
-      "rows": 1,
+      "frames": 16,
+      "cols": 4,
+      "rows": 4,
       "cellWidth": 380,
       "cellHeight": 260,
       "anchorX": 190,
       "baselineY": 240,
-      "fps": 15,
-      "loop": false,
-      "scaleApplied": 0.785
+      "fps": 18,
+      "loop": false
     },
     "idle": {
       "src": "assets/fighters/mat/idle.png",
@@ -532,19 +528,6 @@
       "baselineY": 224,
       "cellWidth": 280,
       "cellHeight": 240
-    },
-    "super_5": {
-      "src": "assets/fighters/mat/super_5.webp",
-      "frames": 8,
-      "cols": 8,
-      "rows": 1,
-      "cellWidth": 380,
-      "cellHeight": 260,
-      "anchorX": 190,
-      "baselineY": 240,
-      "fps": 12,
-      "loop": false,
-      "scaleApplied": 0.785
     }
   },
   "portrait": "assets/fighters/mat/portrait.png",

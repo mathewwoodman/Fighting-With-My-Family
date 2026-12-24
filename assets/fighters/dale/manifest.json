@@ -26,14 +26,18 @@
       "frames": 16,
       "fps": 8,
       "loop": true,
-      "scaleApplied": 0.703
+      "scaleApplied": 0.801,
+      "cols": 16,
+      "rows": 1
     },
     "selectConfirm": {
       "src": "assets/fighters/dale/selectConfirm.png",
       "frames": 9,
       "fps": 10,
       "loop": false,
-      "scaleApplied": 0.711
+      "scaleApplied": 0.782,
+      "cols": 9,
+      "rows": 1
     },
     "victory": {
       "src": "assets/fighters/dale/victory.png",

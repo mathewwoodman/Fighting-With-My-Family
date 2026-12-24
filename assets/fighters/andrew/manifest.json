@@ -62,7 +62,9 @@
       "frames": 6,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.517,
+      "cols": 6,
+      "rows": 1
     },
     "dashBack": {
       "src": "assets/fighters/andrew/dashBack.webp",
@@ -366,11 +368,13 @@
       "frames": 16,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.562,
+      "scaleApplied": 0.629,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "flyingSpiral": {
       "src": "assets/fighters/andrew/flyingSpiral.png",

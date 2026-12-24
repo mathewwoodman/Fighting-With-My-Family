@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223p';
-import { assets } from './sprites.js?v=20261223p';
-import { sound } from './audio.js?v=20261223p';
-import { FighterAI } from './ai.js?v=20261223p';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261223q';
+import { assets } from './sprites.js?v=20261223q';
+import { sound } from './audio.js?v=20261223q';
+import { FighterAI } from './ai.js?v=20261223q';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1294,6 +1294,16 @@ export class FightingEngine {
               color: s % 3 === 0 ? '#ffffff' : relCol,
             });
           }
+          this.superEffects.push({
+            kind: 'powerAuraBurst',
+            trackFighter: f,
+            offX: 48, offY: -152,
+            x: f.x + f.facing * 48, y: f.y - 152,
+            facing: f.facing,
+            size: isMax ? 430 : 340,
+            hue: f.def.id === 'dale' ? 205 : f.def.id === 'britt' ? 320 : f.def.id === 'mat' ? 130 : f.def.id === 'paul' ? 40 : 195,
+            life: 18, maxLife: 18,
+          });
           if (this.mode !== 'demo') {
             sound.play('chargeRelease');
             if (f.def.id === 'paul' && f.chargeDir === 'up') {
@@ -1408,7 +1418,7 @@ export class FightingEngine {
         }
         if (m.sound) sound.play(m.sound);
       }
-      // Paul 6S/4S Hulkamania Big Boot! Bandana + shades flare & wrestling crowd pop!
+      // Paul 6S/4S Hulkamania Big Boot! Bandana + shades flare & unclipped golden shockwave!
       if (m.id === 'hulkamaniaBigBoot' && !f.bigBootTriggered && f.moveFrame >= 2) {
         f.bigBootTriggered = true;
         f.flashTimer = 7;
@@ -1416,6 +1426,16 @@ export class FightingEngine {
         if (this.mode !== 'demo') {
           this.spawnCallout(f.x, f.y - 310, m.isEX ? 'WHATCHA GONNA DO?!' : 'BIG BOOT!', m.isEX ? '#facc15' : '#ef4444', m.isEX ? 1.18 : 1.05);
         }
+        this.superEffects.push({
+          kind: 'sonicBoomWave',
+          trackFighter: f,
+          offX: 112, offY: -135,
+          x: f.x + f.facing * 112, y: f.y - 135,
+          facing: f.facing,
+          size: m.isEX ? 430 : 350,
+          hue: 42,
+          life: 20, maxLife: 20,
+        });
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 210, r: 30, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
         for (let b = 0; b < 12; b++) {
           const ang = (Math.PI * 2 * b) / 12;
@@ -1430,6 +1450,20 @@ export class FightingEngine {
             color: b % 2 === 0 ? '#fde047' : '#dc2626',
           });
         }
+      }
+      // Dale 5S 'MILL!!!' Roar — unclipped electric-blue sonic boom shockwave!
+      if (m.id === 'millwallRoar' && !f.bigBootTriggered && f.moveFrame >= (m.startup || 10)) {
+        f.bigBootTriggered = true;
+        this.superEffects.push({
+          kind: 'sonicBoomWave',
+          trackFighter: f,
+          offX: 120, offY: -175,
+          x: f.x + f.facing * 120, y: f.y - 175,
+          facing: f.facing,
+          size: m.isEX ? 490 : 410,
+          hue: 205,
+          life: 24, maxLife: 24,
+        });
       }
       // Paul 5S Passport Stamp! Giant BOARDED! / DELAYED! (EX: DENIED!) circular ink seal!
       if (m.id === 'passportStamp' && !f.passportStamped && f.moveFrame >= (m.startup || 10)) {
@@ -2014,118 +2048,90 @@ export class FightingEngine {
           this.spawnCallout(f.x, f.y - 355, 'PACKED LIGHT!', '#fde047', 1.18);
         }
       }
-      // Steady menacing stride across the stage for Mat's Crimson Saber Overdrive (flurry + dive, plants feet for throw & flourish!)
+      // Relentless fast striding slow-shutter barrage for Mat's Duel of the Fates!
       if (m.superKind === 'duelOfFates') {
         const mf = f.moveFrame;
-        if (mf >= 38 && mf < 84) {
-          f.vx = f.facing * (m.steadyWalkX || 165);
-        } else if (mf >= 98 && mf < 120) {
-          f.vx = f.facing * 420; // High-speed helicopter saber dive forward!
+        if (mf >= m.startup && mf < m.startup + m.active) {
+          f.vx = f.facing * (m.steadyWalkX || 245);
         } else {
           f.vx *= 0.78;
         }
-        // SUPP 07: Crimson Blade Ignition Flare — Sheet01 Frame11 (additive at hilt center!)
-        if (mf === 26) {
+        // Opening crimson ignition flare right as both blades ignite!
+        if (mf === 14) {
           this.superEffects.push({
             kind: 'matIgnitionFlare',
             trackFighter: f,
-            offX: 10, offY: -172,
-            x: f.x + f.facing * 10, y: f.y - 172,
+            offX: 12, offY: -172,
+            x: f.x + f.facing * 12, y: f.y - 172,
             facing: f.facing,
-            life: 28, maxLife: 28,
+            life: 24, maxLife: 24,
           });
           this.triggerShake(8, 8);
           if (this.mode !== 'demo') sound.play('saber');
         }
-        // SUPP 08: Saber Flow Afterimage Ribbons — Sheet02 Frame01 (additive over weapon!)
-        if (mf === 38) {
+        // Continuous slow-shutter long-exposure saber barrage! (Twin overlapping Nano Banana light-streak vortexes!)
+        if (mf === 20 || mf === 50 || mf === 76) {
           this.superEffects.push({
             kind: 'matSaberRibbons',
             trackFighter: f,
-            offX: 20, offY: -178,
-            x: f.x + f.facing * 20, y: f.y - 178,
+            offX: 24, offY: -175,
+            x: f.x + f.facing * 24, y: f.y - 175,
             facing: f.facing,
-            life: 44, maxLife: 44,
+            life: 32, maxLife: 32,
           });
         }
-        // SUPP 09: Dive Speed Afterimage Streaks — Sheet03 Frame06 (behind character trailing left!)
-        if (mf === 100) {
+        if (mf >= 20 && mf <= 94 && mf % 4 === 0) {
           this.superEffects.push({
-            kind: 'matDiveStreaks',
-            behind: true,
+            kind: 'saberBarrage',
             trackFighter: f,
-            offX: -96, offY: -158,
-            x: f.x - f.facing * 96, y: f.y - 158,
-            facing: f.facing,
-            life: 28, maxLife: 28,
+            offX: 44, offY: -165,
+            x: f.x + f.facing * 44, y: f.y - 165,
+            facing: (mf % 8 === 0) ? f.facing : -f.facing,
+            angle: ((mf * 0.67) % 1.1) - 0.55,
+            size: 460 + (mf % 12) * 8,
+            life: 14, maxLife: 14,
           });
         }
-        // SUPP 10: Spinning Saber Projectile — Sheet04 Frame03 (boomerang throw & catch!)
-        if (mf === 136) {
-          this.spawnProjectile(f, {
-            name: 'CRIMSON SABER',
-            kind: 'matSpinningSaber',
-            height: 'mid',
-            vx: 820,
-            vy: 0,
-            speed: 820,
-            gravity: 0,
-            radius: 56,
-            damage: 56,
-            chip: 8,
-            hitstun: 30,
-            blockstun: 14,
-            hitstop: 6,
-            knockback: 260,
-            launchY: -460,
-            guardDmg: 14,
-            offsetX: 92,
-            offsetY: -165,
-            life: 44,
-            maxHits: 2,
-            boomerang: true,
-            otg: true,
-          });
-          if (this.mode !== 'demo') sound.play('saber');
-        }
-        // SUPP 11: Deactivation Smoke & Sparks — Sheet05 snap-off (additive at chest hilt!)
-        if (mf === 190) {
+        // Heavy finale shockwave flash at mf=80!
+        if (mf === 80) {
           this.superEffects.push({
-            kind: 'matDeactSmoke',
+            kind: 'powerAuraBurst',
             trackFighter: f,
-            offX: 8, offY: -155,
-            x: f.x + f.facing * 8, y: f.y - 155,
+            offX: 78, offY: -165,
+            x: f.x + f.facing * 78, y: f.y - 165,
             facing: f.facing,
-            life: 30, maxLife: 30,
+            size: 440,
+            hue: 355,
+            life: 18, maxLife: 18,
           });
-          if (this.mode !== 'demo') sound.play('dash');
+          this.triggerShake(12, 11);
         }
       } else if (m.steadyWalkX && f.moveFrame >= m.startup && f.moveFrame < m.startup + m.active) {
         f.vx = f.facing * m.steadyWalkX;
       } else if (m.steadyWalkX) {
         f.vx *= 0.8;
       }
-      // Record glowing crimson ghost after-image echoes for Mat's Crimson Saber Overdrive!
-      if (m.superKind === 'duelOfFates' && f.moveFrame >= 38 && f.moveFrame < 126) {
+      // Dense crimson ghost after-image echoes for blinding speed!
+      if (m.superKind === 'duelOfFates' && f.moveFrame >= 18 && f.moveFrame < 98) {
         if (!f.afterImages) f.afterImages = [];
-        if (f.moveFrame % 3 === 0) {
+        if (f.moveFrame % 2 === 0) {
           f.afterImages.push({
             x: f.x, y: f.y, facing: f.facing,
             anim: f.anim, animFrame: f.animFrame,
             life: 14, maxLife: 14, color: '#ef4444',
           });
         }
-        if (f.moveFrame % 2 === 0) {
-          // Flying Sith crimson floor fire sparks!
+        for (let sp = 0; sp < 2; sp++) {
           this.particles.push({
-            x: f.x + (Math.random() - 0.3) * f.facing * 120,
-            y: f.y - 10 - Math.random() * 180,
-            vx: -f.facing * (90 + Math.random() * 140),
-            vy: -40 - Math.random() * 120,
-            r: 4 + Math.random() * 4,
-            life: 18,
-            maxLife: 18,
-            color: Math.random() < 0.35 ? '#ffffff' : (Math.random() < 0.5 ? '#ef4444' : '#fca5a5'),
+            x: f.x + (Math.random() - 0.25) * f.facing * 170,
+            y: f.y - 15 - Math.random() * 220,
+            vx: -f.facing * (120 + Math.random() * 190),
+            vy: -70 + (Math.random() - 0.5) * 140,
+            r: 4 + Math.random() * 4.5,
+            streak: true,
+            life: 14,
+            maxLife: 14,
+            color: sp === 0 ? '#ffffff' : '#ef4444',
           });
         }
       }
@@ -5329,6 +5335,7 @@ export class FightingEngine {
       ctx.fill();
     } else if (pr.kind === 'golfBall') {
       // Bouncing stray golf ball bursting out of Paul's slammed golf bag!
+      const r = pr.radius;
       ctx.rotate(pr.rot * 1.6);
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#0f172a';
@@ -6385,6 +6392,48 @@ export class FightingEngine {
         ctx.scale(fx.facing || 1, 1);
         ctx.globalCompositeOperation = 'lighter';
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -155, -155, 310, 310);
+      }
+    } else if (fx.kind === 'saberBarrage') {
+      const img = assets.getSfxImage('saberBarrageSlash');
+      if (img) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const sz = (fx.size || 460) * (0.86 + p * 0.30);
+        const h = sz * (img.height / Math.max(1, img.width));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        ctx.rotate((fx.angle || 0) + p * 0.14);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.max(0, (1 - p) * 0.92);
+        ctx.drawImage(img, -sz * 0.5, -h * 0.5, sz, h);
+      }
+    } else if (fx.kind === 'powerAuraBurst') {
+      const img = assets.getSfxImage('powerAuraBurst');
+      if (img) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const sz = (fx.size || 380) * (0.62 + p * 0.58);
+        ctx.translate(fx.x, fx.y);
+        ctx.rotate(p * 0.25);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.max(0, (1 - p) * 0.92);
+        if (fx.hue !== undefined) {
+          ctx.filter = `hue-rotate(${Math.round(fx.hue - 195)}deg) saturate(2.2) brightness(1.12)`;
+        }
+        ctx.drawImage(img, -sz * 0.5, -sz * 0.5, sz, sz);
+      }
+    } else if (fx.kind === 'sonicBoomWave') {
+      const img = assets.getSfxImage('sonicBoomWave');
+      if (img) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const sz = (fx.size || 380) * (0.68 + p * 0.52);
+        const h = sz * (img.height / Math.max(1, img.width));
+        ctx.translate(fx.x + (fx.facing || 1) * (p * 70), fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.max(0, (1 - p) * 0.95);
+        if (fx.hue !== undefined) {
+          ctx.filter = `hue-rotate(${Math.round(fx.hue - 205)}deg) saturate(1.9) brightness(1.15)`;
+        }
+        ctx.drawImage(img, -sz * 0.45, -h * 0.5, sz, h);
       }
     }
     ctx.restore();

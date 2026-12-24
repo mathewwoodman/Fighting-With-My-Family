@@ -453,11 +453,13 @@
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.575,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "specialDown": {
       "src": "assets/fighters/robin/specialDown.png",
@@ -508,11 +510,13 @@
       "frames": 16,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.646,
+      "scaleApplied": 0.711,
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "cols": 16,
+      "rows": 1
     },
     "special1": {
       "src": "assets/fighters/robin/special1.png",

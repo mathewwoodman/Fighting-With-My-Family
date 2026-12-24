@@ -371,38 +371,38 @@ export const FIGHTERS = [
       },
       super: {
         id: 'duelOfFates',
-        name: 'CRIMSON SABER OVERDRIVE',
+        name: 'DUEL OF THE FATES',
         anim: 'super_1',
-        superSequence: ['super_1', 'super_2', 'super_3', 'super_4', 'super_5'],
-        superSeqSplits: [0, 38, 84, 128, 174, 200],
+        superSequence: ['super_1', 'super_2', 'super_3', 'super_4'],
+        superSeqSplits: [0, 20, 56, 94, 124],
         type: 'multiSuper',
         superKind: 'duelOfFates',
         height: 'mid',
-        startup: 38,
-        active: 136,
+        startup: 20,
+        active: 78,
         recovery: 26,
-        hitSchedule: [48, 66, 98, 114],
-        damage: 58,          // 4 melee hits + boomerang saber outbound & return!
+        hitSchedule: [24, 34, 44, 54, 66, 80],
+        damage: 56,          // 6 relentless slow-shutter hits!
         chip: 8,
         hitstun: 38,
         blockstun: 16,
-        hitstop: 5,
-        pushback: 18,
-        knockback: 75,       // Keeps juggled foes right in front of Mat's flurry!
-        launchY: -470,       // Floats cleanly into every spinning saber strike
-        finalKnockback: 460,
-        finalLaunchY: -500,
+        hitstop: 4,
+        pushback: 16,
+        knockback: 65,       // Keeps juggled foes right inside Mat's blazing streak vortex!
+        launchY: -475,
+        finalKnockback: 580,
+        finalLaunchY: -540,
         knockdown: true,
-        steadyWalkX: 165,    // Strides across stage during baton flurry (dives faster in stage 3!)
+        steadyWalkX: 245,    // Aggressive relentless striding barrage!
         meterGain: 0,
         guardDmg: 8,
-        hitbox: { x: -45, y: -355, w: 325, h: 300 },
+        hitbox: { x: -45, y: -355, w: 345, h: 310 },
         spark: 'saberRed',
         sound: 'duelOfFates',
         trailColor: '#ef4444',
         canCancelInto: [],
         uninterruptible: true,
-        invulnFrames: 200,
+        invulnFrames: 124,
       },
       // Overrides for authentic frame feels
       throw: {
