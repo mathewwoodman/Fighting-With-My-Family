@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224c';
-import { assets } from './sprites.js?v=20261224c';
-import { sound } from './audio.js?v=20261224c';
-import { FighterAI } from './ai.js?v=20261224c';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224d';
+import { assets } from './sprites.js?v=20261224d';
+import { sound } from './audio.js?v=20261224d';
+import { FighterAI } from './ai.js?v=20261224d';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1476,6 +1476,10 @@ export class FightingEngine {
               { delay: 22, label: 'SWAP!', cardColor: '#7c3aed', vx: 565, vy: -495 },
             ];
           }
+          if (f.chargeDir === 'down' && (f.def.id === 'paul' || f.def.id === 'dale')) {
+            const gx = f.x + f.facing * (f.def.id === 'paul' ? 116 : 108);
+            this.spawnImpactPlume(gx, this.stage.floorY, isMax ? 1.6 : 1.32, f.def.id === 'paul' ? '#f59e0b' : '#3b82f6', f.def.id === 'paul');
+          }
         }
       }
       // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
@@ -1545,28 +1549,13 @@ export class FightingEngine {
         this.triggerShake(m.isEX ? 9 : 6, m.isEX ? 10 : 7);
         sound.play('dash');
       }
-      // Paul 2S Bogey Tantrum! Wide-radius golf-bag ground slam exploding dirt, turf & shockwaves (no projectile)!
-      if (m.id === 'bogeyTantrum' && !f.spawnedHazard && f.moveFrame >= (m.startup || 13)) {
+      // Paul 2S Bogey Tantrum! Massive golf-bag ground slam synced to exact bag-impact frame (mf 20)!
+      if (m.id === 'bogeyTantrum' && !f.spawnedHazard && f.moveFrame >= 20) {
         f.spawnedHazard = true;
         const gx = f.x + f.facing * 124;
         const gy = this.stage.floorY;
-        this.spawnDust(gx, gy, m.isEX ? 22 : 16);
-        this.particles.push({ kind: 'ring', x: gx, y: gy - 12, r: 46, vr: m.isEX ? 19 : 15, life: 20, maxLife: 20, color: m.isEX ? '#fde047' : '#f59e0b' });
-        this.particles.push({ kind: 'ring', x: gx, y: gy - 8, r: 22, vr: m.isEX ? 14 : 11, life: 16, maxLife: 16, color: '#ffffff' });
-        const turfColors = ['#78350f', '#92400e', '#4d7c0f', '#65a30d', '#facc15', '#d6d3d1'];
-        for (let k = 0; k < (m.isEX ? 22 : 16); k++) {
-          this.particles.push({
-            x: gx + (Math.random() - 0.5) * 140,
-            y: gy - 8,
-            vx: (Math.random() - 0.5) * 520 + f.facing * 60,
-            vy: -190 - Math.random() * 310,
-            r: 4 + Math.random() * 5,
-            life: 22 + Math.floor(Math.random() * 12),
-            maxLife: 34,
-            color: turfColors[k % turfColors.length],
-          });
-        }
-        this.triggerShake(m.isEX ? 10 : 8, m.isEX ? 11 : 9);
+        this.spawnImpactPlume(gx, gy, m.isEX ? 1.65 : 1.38, m.isEX ? '#fde047' : '#f59e0b', true);
+        this.triggerShake(m.isEX ? 11 : 9, m.isEX ? 12 : 10);
         if (m.sound) sound.play(m.sound);
       }
       // Paul Hulkamania Big Boot! Flaming powerup pop (mf 5..11 -> Hit 1) into dash-forward flying boot (mf 20..29 -> Hit 2)!
@@ -2133,27 +2122,46 @@ export class FightingEngine {
           });
         }
 
-        // RELENTLESS MACHINE-GUN BARRAGE: 21 individual spinning items fired straight from Paul's suitcase across the ENTIRE screen!
-        // Sports wave (mf 66..110, every 4F = 12 items from indices 0..8)
-        // Nostalgia wave (mf 116..148, every 4F = 9 items from indices 9..15)
-        const inSportsWave = mf >= 66 && mf <= 110 && (mf - 66) % 4 === 0;
-        const inNostalgiaWave = mf >= 116 && mf <= 148 && (mf - 116) % 4 === 0;
+        // REAL-WORLD READABLE BARRAGE: individual spinning items scaled to Paul's height (188px) & slowed down so every prop reads cleanly!
+        // Sports wave (mf 66..111, every 5F = 10 items from indices 0..8)
+        // Nostalgia wave (mf 116..151, every 5F = 8 items from indices 9..15)
+        const inSportsWave = mf >= 66 && mf <= 111 && (mf - 66) % 5 === 0;
+        const inNostalgiaWave = mf >= 116 && mf <= 151 && (mf - 116) % 5 === 0;
         if (inSportsWave || inNostalgiaWave) {
-          const waveIdx = inSportsWave ? Math.floor((mf - 66) / 4) : Math.floor((mf - 116) / 4);
+          const PAUL_ITEM_SIZES = [
+            48,  // 0: Football
+            48,  // 1: Running shoe
+            86,  // 2: Aston Villa jersey
+            62,  // 3: Teal pickleball paddle
+            62,  // 4: Pink/teal pickleball paddle
+            50,  // 5: Medals
+            82,  // 6: Trophy
+            186, // 7: Full-size Bicycle!
+            128, // 8: Full-size Golf club + ball!
+            64,  // 9: Football sticker album
+            74,  // 10: Open sticker book
+            68,  // 11: Vinyl record
+            42,  // 12: Dog food tin
+            154, // 13: Full-size Acoustic guitar!
+            46,  // 14: Ticket
+            46,  // 15: Football stickers
+          ];
+          const waveIdx = inSportsWave ? Math.floor((mf - 66) / 5) : Math.floor((mf - 116) / 5);
           const itemIdx = inSportsWave ? (waveIdx % 9) : (9 + (waveIdx % 7));
-          // Vertical fan spread so low/mid/high items relentlessly pummel standing, crouching & airborne foes!
+          const sz = PAUL_ITEM_SIZES[itemIdx] || 64;
+          const isBig = sz >= 120;
+          // Vertical fan spread so low/mid/high items clearly sail across without clumping!
           const lane = waveIdx % 3; // 0 = low, 1 = mid, 2 = high
-          const spawnY = suitY - 10 - lane * 26;
-          const speedBase = inSportsWave ? 1120 : 1220;
-          const speed = speedBase + (waveIdx % 4) * 75;
+          const spawnY = suitY - 12 - lane * 30;
+          const speedBase = inSportsWave ? 520 : 570;
+          const speed = speedBase + (waveIdx % 3) * 45 + (isBig ? -40 : 15);
           const targetY = opp
-            ? (opp.grounded ? (opp.y - 90 - lane * 60) : Math.min(this.stage.floorY - 70, opp.y - 95 - (lane - 1) * 35))
-            : (this.stage.floorY - 95 - lane * 55);
+            ? (opp.grounded ? (opp.y - 95 - lane * 55) : Math.min(this.stage.floorY - 75, opp.y - 95 - (lane - 1) * 35))
+            : (this.stage.floorY - 100 - lane * 50);
           const dxEst = opp ? Math.max(220, Math.abs(opp.x - (suitX + f.facing * 20))) : 560;
-          const estT = Math.max(0.20, Math.min(0.75, dxEst / speed));
-          const grav = 190 + (waveIdx % 3) * 45;
-          const aimVy = Math.max(-340, Math.min(180, (targetY - spawnY - 0.5 * grav * estT * estT) / estT));
-          const sz = (itemIdx === 7 || itemIdx === 13 || itemIdx === 2) ? 74 : 60; // bike/guitar/shirt slightly bigger!
+          const estT = Math.max(0.32, Math.min(1.15, dxEst / speed));
+          const grav = 155 + (waveIdx % 3) * 35;
+          const aimVy = Math.max(-360, Math.min(160, (targetY - spawnY - 0.5 * grav * estT * estT) / estT));
           if (waveIdx % 2 === 0 && this.mode !== 'demo') sound.play('suitcaseFling');
           this.projectiles.push({
             owner: f.slot,
@@ -2161,16 +2169,16 @@ export class FightingEngine {
               name: 'SUITCASE BARRAGE', kind: 'paulItem', propKind: 'paulItem',
               isSuperProp: true, meterGain: 0,
               height: lane === 0 ? 'low' : 'mid', gravity: grav,
-              damage: 11, chip: 2, hitstun: 22, blockstun: 8, hitstop: 2,
-              knockback: 28, launchY: -210, guardDmg: 3, otg: true,
+              damage: isBig ? 18 : 11, chip: 2, hitstun: 24, blockstun: 8, hitstop: 2,
+              knockback: isBig ? 54 : 28, launchY: -220, guardDmg: isBig ? 5 : 3, otg: true,
             },
             kind: 'paulItem', propKind: 'paulItem', itemIdx, itemSize: sz,
             x: suitX + f.facing * 20, y: spawnY,
             vx: f.facing * speed,
             vy: aimVy,
-            facing: f.facing, radius: 34, life: 160, maxLife: 160,
-            rot: (Math.random() - 0.5) * 1.4,
-            spinVel: (inSportsWave ? 1 : -1) * (0.28 + (waveIdx % 3) * 0.11),
+            facing: f.facing, radius: Math.max(24, Math.min(64, Math.round(sz * 0.36))), life: 260, maxLife: 260,
+            rot: (Math.random() - 0.5) * 0.7,
+            spinVel: (inSportsWave ? 1 : -1) * (isBig ? 0.055 : 0.11 + (waveIdx % 3) * 0.03),
             hitsLeft: 1, hitCooldown: 0, returning: false,
           });
         }
@@ -3848,8 +3856,7 @@ export class FightingEngine {
         this.spawnHazard(attacker, cFlavor.spawnHazard, defender.x, 220, false);
       }
       if (cFlavor.quake) {
-        this.spawnDust(defender.x, this.stage.floorY, 16);
-        this.particles.push({ kind: 'ring', x: defender.x, y: this.stage.floorY - 12, r: 82, vr: 14, life: 16, maxLife: 16, color: cFlavor.color });
+        this.spawnImpactPlume(defender.x, this.stage.floorY, 1.32, cFlavor.color || '#f59e0b', attacker.def.id === 'paul');
       }
       if (cFlavor.flashSpark) this.spawnSpark(impactX, impactY, 'flash');
       this.spawnCallout(impactX, impactY - 138, cFlavor.name + '!', cFlavor.color || '#f97316', 1.0);
@@ -4099,6 +4106,50 @@ export class FightingEngine {
     }
   }
 
+  spawnImpactPlume(x, y, scale = 1.35, accentColor = '#f59e0b', withTurf = false) {
+    // 1. Wide ground-level shockwave ellipses
+    this.particles.push({ kind: 'groundRing', x, y: y - 4, r: 34 * scale, vr: 18 * scale, life: 22, maxLife: 22, color: accentColor });
+    this.particles.push({ kind: 'groundRing', x, y: y - 4, r: 18 * scale, vr: 12 * scale, life: 17, maxLife: 17, color: '#ffffff' });
+    // 2. Massive billowing cartoon dust plume clouds (left, center tower, right!)
+    const puffCols = ['rgba(246, 232, 206, 0.90)', 'rgba(218, 194, 158, 0.86)', 'rgba(182, 149, 108, 0.82)', 'rgba(255, 248, 235, 0.88)'];
+    const totalPuffs = Math.round(14 * scale);
+    for (let i = 0; i < totalPuffs; i++) {
+      const side = i < 4 ? (i % 2 === 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
+      const isTower = i >= Math.floor(totalPuffs * 0.55);
+      this.particles.push({
+        kind: 'plume',
+        x: x + (isTower ? (Math.random() - 0.5) * 75 : side * (25 + Math.random() * 95)) * scale,
+        y: y - (8 + Math.random() * (isTower ? 46 : 22)) * scale,
+        vx: (isTower ? (Math.random() - 0.5) * 140 : side * (160 + Math.random() * 240)) * scale,
+        vy: (isTower ? (-165 - Math.random() * 190) : (-45 - Math.random() * 110)) * scale,
+        r: (20 + Math.random() * 22) * scale,
+        vr: 0.95 * scale,
+        life: 28 + Math.floor(Math.random() * 18),
+        maxLife: 46,
+        color: puffCols[i % puffCols.length],
+        edgeColor: '#5c4632',
+      });
+    }
+    // 3. Flying dirt/turf clods with gravity
+    const clodCols = withTurf
+      ? ['#4d7c0f', '#65a30d', '#78350f', '#92400e', '#facc15', '#57534e']
+      : ['#78350f', '#92400e', '#a8a29e', '#d6d3d1', accentColor];
+    const clodCount = Math.round(16 * scale);
+    for (let k = 0; k < clodCount; k++) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 110 * scale,
+        y: y - 10,
+        vx: (Math.random() - 0.5) * 520 * scale,
+        vy: (-240 - Math.random() * 380) * scale,
+        grav: 940,
+        r: (4.5 + Math.random() * 5.5) * Math.min(1.25, scale),
+        life: 28 + Math.floor(Math.random() * 16),
+        maxLife: 44,
+        color: clodCols[k % clodCols.length],
+      });
+    }
+  }
+
   spawnCallout(x, y, text, color = '#ffd43b', scale = 1) {
     this.callouts.push({ x, y, text, color, scale, life: 42, maxLife: 42 });
   }
@@ -4108,8 +4159,14 @@ export class FightingEngine {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life--;
-      if (p.kind === 'ring') {
+      if (p.kind === 'ring' || p.kind === 'groundRing') {
         p.r += (p.vr ?? 6);
+      } else if (p.kind === 'plume') {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.91;
+        p.vy *= 0.93;
+        p.r += (p.vr ?? 0.9);
       } else {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
@@ -4947,7 +5004,22 @@ export class FightingEngine {
       const alpha = Math.max(0, p.life / p.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (p.kind === 'ring') {
+      if (p.kind === 'groundRing') {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(2, 6 * alpha);
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, p.r * 1.45, p.r * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.kind === 'plume') {
+        const g = ctx.createRadialGradient(p.x - p.r * 0.15, p.y - p.r * 0.18, p.r * 0.1, p.x, p.y, p.r);
+        g.addColorStop(0, `rgba(255, 248, 232, ${(alpha * 0.92).toFixed(2)})`);
+        g.addColorStop(0.55, `rgba(214, 188, 150, ${(alpha * 0.72).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(168, 136, 98, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 1.18, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'ring') {
         ctx.strokeStyle = p.color;
         ctx.lineWidth = 4 * alpha;
         ctx.beginPath();
@@ -5218,7 +5290,8 @@ export class FightingEngine {
     const ctx = this.ctx;
     const fAssets = assets.getFighterAssets(f.def.id);
     if (!fAssets) return;
-    const scale = GAME_CONFIG.drawScale;
+    const animMeta = fAssets?.manifest?.animations?.[f.anim];
+    const scale = GAME_CONFIG.drawScale * (animMeta?.drawScale || 1);
 
     // Draw crimson ghost after-image echoes behind Mat during DUEL OF THE FATES flurry!
     if (f.afterImages && f.afterImages.length > 0) {
@@ -5815,16 +5888,16 @@ export class FightingEngine {
       const strip = assets.getSfxImage('paulItems');
       if (strip) {
         const sz = pr.itemSize || 64;
-        // Subtle crisp motion streak tail so fast items read like a relentless volley!
+        const tailLen = Math.min(64, Math.max(32, sz * 0.48));
         ctx.save();
-        const trailGrad = ctx.createLinearGradient(0, 0, -pr.facing * 72, 0);
-        trailGrad.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+        const trailGrad = ctx.createLinearGradient(0, 0, -pr.facing * tailLen, 0);
+        trailGrad.addColorStop(0, 'rgba(253, 224, 71, 0.28)');
         trailGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
         ctx.fillStyle = trailGrad;
         ctx.beginPath();
-        ctx.moveTo(0, -sz * 0.24);
-        ctx.lineTo(-pr.facing * 72, 0);
-        ctx.lineTo(0, sz * 0.24);
+        ctx.moveTo(0, -sz * 0.16);
+        ctx.lineTo(-pr.facing * tailLen, 0);
+        ctx.lineTo(0, sz * 0.16);
         ctx.closePath();
         ctx.fill();
         ctx.restore();

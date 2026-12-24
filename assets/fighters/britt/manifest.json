@@ -123,7 +123,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.611
+      "scaleApplied": 0.611,
+      "drawScale": 1.05
     },
     "jump": {
       "src": "assets/fighters/britt/jump.webp",
@@ -227,7 +228,8 @@
       "baselineY": 224,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.611
+      "scaleApplied": 0.611,
+      "drawScale": 1.07
     },
     "crouchKick": {
       "src": "assets/fighters/britt/crouchKick.webp",
@@ -240,7 +242,8 @@
       "baselineY": 224,
       "fps": 15,
       "loop": false,
-      "scaleApplied": 0.618
+      "scaleApplied": 0.618,
+      "drawScale": 1.08
     },
     "airKickForward": {
       "src": "assets/fighters/britt/airKickForward.webp",
@@ -305,7 +308,8 @@
       "baselineY": 224,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.596
+      "scaleApplied": 0.596,
+      "drawScale": 1.02
     },
     "guardBreak": {
       "src": "assets/fighters/britt/guardBreak.webp",
@@ -344,7 +348,8 @@
       "baselineY": 224,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.611
+      "scaleApplied": 0.611,
+      "drawScale": 1.02
     },
     "hitAir": {
       "src": "assets/fighters/britt/hitAir.webp",

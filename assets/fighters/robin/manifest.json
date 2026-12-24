@@ -177,7 +177,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.0
     },
     "jump": {
       "src": "assets/fighters/robin/jump.png",
@@ -302,7 +303,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.04
     },
     "crouchKick": {
       "src": "assets/fighters/robin/crouchKick.png",
@@ -315,7 +317,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.15
     },
     "block": {
       "src": "assets/fighters/robin/block.png",
@@ -339,7 +342,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.0
     },
     "hitStand": {
       "src": "assets/fighters/robin/hitStand.png",
@@ -363,7 +367,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.02
     },
     "hitAir": {
       "src": "assets/fighters/robin/hitAir.png",

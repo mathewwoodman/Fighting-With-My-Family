@@ -78,7 +78,8 @@
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.467
+      "scaleApplied": 0.467,
+      "drawScale": 1.15
     },
     "jump": {
       "src": "assets/fighters/janice/jump.webp",
@@ -155,14 +156,16 @@
       "frames": 8,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.535,
+      "drawScale": 1.03
     },
     "crouchKick": {
       "src": "assets/fighters/janice/crouchKick.webp",
       "frames": 8,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.535
+      "scaleApplied": 0.535,
+      "drawScale": 1.06
     },
     "block": {
       "src": "assets/fighters/janice/block.webp",
@@ -178,7 +181,8 @@
       "loop": false,
       "scaleApplied": 0.365,
       "cols": 6,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.1
     },
     "hitStand": {
       "src": "assets/fighters/janice/hitStand.webp",
@@ -192,7 +196,8 @@
       "frames": 6,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.41
+      "scaleApplied": 0.41,
+      "drawScale": 1.02
     },
     "hitAir": {
       "src": "assets/fighters/janice/hitAir.webp",

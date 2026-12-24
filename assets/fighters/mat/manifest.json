@@ -172,7 +172,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.04
     },
     "jump": {
       "src": "assets/fighters/mat/jump.png",
@@ -297,7 +298,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.12
     },
     "crouchKick": {
       "src": "assets/fighters/mat/crouchKick.png",
@@ -310,7 +312,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.14
     },
     "block": {
       "src": "assets/fighters/mat/block.png",
@@ -334,7 +337,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 0.99
     },
     "hitStand": {
       "src": "assets/fighters/mat/hitStand.png",
@@ -358,7 +362,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 16,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 0.97
     },
     "hitAir": {
       "src": "assets/fighters/mat/hitAir.png",

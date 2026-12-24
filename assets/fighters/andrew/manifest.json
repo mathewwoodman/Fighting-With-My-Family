@@ -80,7 +80,8 @@
       "loop": false,
       "scaleApplied": 0.433,
       "cols": 6,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.2
     },
     "jump": {
       "src": "assets/fighters/andrew/jump.webp",
@@ -157,14 +158,16 @@
       "frames": 8,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.562,
+      "drawScale": 1.03
     },
     "crouchKick": {
       "src": "assets/fighters/andrew/crouchKick.webp",
       "frames": 8,
       "fps": 16,
       "loop": false,
-      "scaleApplied": 0.562
+      "scaleApplied": 0.562,
+      "drawScale": 1.18
     },
     "block": {
       "src": "assets/fighters/andrew/block.webp",
@@ -180,7 +183,8 @@
       "loop": false,
       "scaleApplied": 0.43,
       "cols": 6,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.14
     },
     "hitStand": {
       "src": "assets/fighters/andrew/hitStand.webp",
@@ -196,7 +200,8 @@
       "loop": false,
       "scaleApplied": 0.369,
       "cols": 6,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.18
     },
     "hitAir": {
       "src": "assets/fighters/andrew/hitAir.webp",

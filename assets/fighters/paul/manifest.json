@@ -11,7 +11,7 @@
     "idle": {
       "src": "assets/fighters/paul/idle.webp",
       "frames": 8,
-      "fps": 7,
+      "fps": 8,
       "loop": true,
       "scaleApplied": 0.521
     },
@@ -78,7 +78,8 @@
       "loop": false,
       "scaleApplied": 0.39,
       "cols": 6,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.18
     },
     "jump": {
       "src": "assets/fighters/paul/jump.webp",
@@ -157,7 +158,8 @@
       "frames": 8,
       "fps": 18,
       "loop": false,
-      "scaleApplied": 0.521
+      "scaleApplied": 0.521,
+      "drawScale": 0.92
     },
     "crouchKick": {
       "src": "assets/fighters/paul/crouchKick.webp",
@@ -166,7 +168,8 @@
       "loop": false,
       "scaleApplied": 0.453,
       "cols": 8,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.16
     },
     "block": {
       "src": "assets/fighters/paul/block.webp",
@@ -182,7 +185,8 @@
       "loop": false,
       "scaleApplied": 0.315,
       "cols": 6,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.22
     },
     "hitStand": {
       "src": "assets/fighters/paul/hitStand.webp",
@@ -198,7 +202,8 @@
       "loop": false,
       "scaleApplied": 0.322,
       "cols": 6,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.24
     },
     "hitAir": {
       "src": "assets/fighters/paul/hitAir.webp",

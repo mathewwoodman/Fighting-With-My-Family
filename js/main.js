@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261224c';
-import { assets } from './sprites.js?v=20261224c';
-import { sound } from './audio.js?v=20261224c';
-import { InputManager } from './input.js?v=20261224c';
-import { FightingEngine } from './engine.js?v=20261224c';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261224d';
+import { assets } from './sprites.js?v=20261224d';
+import { sound } from './audio.js?v=20261224d';
+import { InputManager } from './input.js?v=20261224d';
+import { FightingEngine } from './engine.js?v=20261224d';
 
 const $ = (id) => document.getElementById(id);
 
