@@ -550,8 +550,8 @@ html, body {
 }
 .roster-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75cqw;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.55cqw;
   width: 100%;
 }
 .roster-card {
@@ -585,10 +585,11 @@ html, body {
   background: rgba(15, 23, 42, 0.88);
   text-align: center;
   font-family: var(--font-display);
-  font-size: 1.25cqw;
-  letter-spacing: 0.08em;
-  padding: 0.28cqw 0;
+  font-size: 0.96cqw;
+  letter-spacing: 0.04em;
+  padding: 0.24cqw 0.1cqw;
   color: #fef3c7;
+  white-space: nowrap;
 }
 .roster-card.p1-sel {
   box-shadow: 0 0 0 4px #38bdf8, 0 0 22px rgba(56, 189, 248, 0.65);

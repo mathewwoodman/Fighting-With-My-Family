@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224d';
-import { assets } from './sprites.js?v=20261224d';
-import { sound } from './audio.js?v=20261224d';
-import { FighterAI } from './ai.js?v=20261224d';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224e';
+import { assets } from './sprites.js?v=20261224e';
+import { sound } from './audio.js?v=20261224e';
+import { FighterAI } from './ai.js?v=20261224e';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -700,7 +700,7 @@ export class FightingEngine {
 
     // Animations & trailing HP bars
     for (const f of [this.p1, this.p2]) {
-      if (!f.currentMove?.superSequence && f.currentMove?.superKind !== 'packingLight' && f.currentMove?.superKind !== 'phasersToBrick') {
+      if (!f.currentMove?.superSequence && f.currentMove?.superKind !== 'packingLight' && f.currentMove?.superKind !== 'phasersToBrick' && f.currentMove?.superKind !== 'boxBoxPitStop' && f.currentMove?.superKind !== 'foreBuggyBlitz' && f.currentMove?.superKind !== 'batterBlitzComet') {
         f.tickAnim(GAME_CONFIG.fixedDt);
       }
       if (f.displayHp > f.hp) {
@@ -815,8 +815,10 @@ export class FightingEngine {
       if (!canFire) {
         f.specialPending = null;
       } else {
-        f.specialPending.dirKey = getDirectionalSpecialKey(f.def, dirs);
-        f.specialPending.chargeDir = chargeDir;
+        if (dirs.up || dirs.down || dirs.forward || dirs.back) {
+          f.specialPending.dirKey = getDirectionalSpecialKey(f.def, dirs);
+          f.specialPending.chargeDir = chargeDir;
+        }
         if (!ctrl.holdSpecial) {
           const sp = f.specialPending;
           f.specialPending = null;
@@ -1483,7 +1485,7 @@ export class FightingEngine {
         }
       }
       // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
-      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates') {
+      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
         f._superPaceTick = (f._superPaceTick || 0) + 1;
         if (f._superPaceTick % 5 === 0) {
           f.vx = 0;
@@ -1492,7 +1494,7 @@ export class FightingEngine {
       }
       f.moveFrame++;
       // Variable-length multi-sheet custom super sequence playback!
-      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits) && m.superKind !== 'avalancheDisaster' && m.superKind !== 'phasersToBrick') {
+      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits) && m.superKind !== 'avalancheDisaster' && m.superKind !== 'phasersToBrick' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
         const splits = m.superSeqSplits;
         let sIdx = 0;
         for (let i = 0; i < m.superSequence.length; i++) {
@@ -1517,10 +1519,41 @@ export class FightingEngine {
         this.spawnProjectile(f, { ...m.projectile, offsetY: (m.projectile.offsetY || -180) - 24 });
         if (m.sound) sound.play(m.sound);
       }
-      // Spawn floor traps / hazards (Andrew LEGO Spill, Paul Luggage Drop)
+      // Spawn floor traps / hazards (Andrew LEGO Spill, Paul Luggage Drop, Amelia Pantry Slip)
       if (m.spawnHazard && !f.spawnedHazard && f.moveFrame >= (m.startup || 10)) {
         f.spawnedHazard = true;
-        this.spawnHazard(f, m.spawnHazard, f.x + f.facing * (m.spawnHazard === 'luggage' ? 120 : 195), m.hazardDuration || 240, m.isEX);
+        this.spawnHazard(f, m.spawnHazard, f.x + f.facing * (m.spawnHazard === 'luggage' ? 120 : m.spawnHazard === 'pantrySlip' ? 180 : 195), m.hazardDuration || 240, m.isEX);
+      }
+      // Custom fighter special VFX strip overlays (Catherine, Sebastian, Amelia)
+      if (m.id === 'marigoldSoapBlitz' && f.moveFrame === Math.max(1, m.startup - 1)) {
+        this.superEffects.push({
+          kind: 'cathSoapWave', trackFighter: f, offX: 112, offY: -135,
+          facing: f.facing, life: 22, maxLife: 22,
+        });
+      }
+      if (m.id === 'blessedGuard' && f.moveFrame === 2) {
+        this.superEffects.push({
+          kind: 'cathHaloShield', trackFighter: f, offX: 0, offY: -155,
+          facing: f.facing, life: 28, maxLife: 28, behind: true,
+        });
+      }
+      if (m.id === 'rangefinderLaser' && f.moveFrame === Math.max(1, m.startup - 1)) {
+        this.superEffects.push({
+          kind: 'sebLaser', x: f.x + f.facing * 94, y: f.y - 216,
+          facing: f.facing, life: 20, maxLife: 20,
+        });
+      }
+      if (m.id === 'sandBunkerBlast' && f.moveFrame === Math.max(1, m.startup - 1)) {
+        this.superEffects.push({
+          kind: 'sebSandBlast', x: f.x + f.facing * 150, y: this.stage.floorY - 82,
+          facing: f.facing, life: 24, maxLife: 24,
+        });
+      }
+      if (m.id === 'hairdryerBlast' && f.moveFrame === Math.max(1, m.startup - 2)) {
+        this.superEffects.push({
+          kind: 'ameliaHairdryerWind', trackFighter: f, offX: 165, offY: -175,
+          facing: f.facing, life: 24, maxLife: 24,
+        });
       }
       // Mat 2S Gear 2! Steam Pump install buff (+15% speed, +8% damage, billowing steam!)
       if (m.buffDuration && !f.gear2Triggered && f.moveFrame >= (m.startup || 10)) {
@@ -2241,6 +2274,348 @@ export class FightingEngine {
         // Cheeky punchline callout on Paul's smug palms-up shrug (05[8..10])!
         if (mf === 264) {
           this.spawnCallout(f.x, f.y - 355, 'PACKED LIGHT!', '#fde047', 1.18);
+        }
+      }
+      // ========= CATHERINE: BOX, BOX! PIT STOP! (5 MAIN sheets = 288F + F1 Car, Pit Crew, Tyres & Speed Warp VFX!) =========
+      if (m.superKind === 'boxBoxPitStop') {
+        const mf = f.moveFrame;
+        const opp = f.slot === 1 ? this.p2 : this.p1;
+        f.vx = 0;
+        const seg = (start, end, sheet) => {
+          f.anim = sheet;
+          const t = Math.max(0, Math.min(0.9999, (mf - start) / Math.max(1, end - start)));
+          f.animFrame = Math.min(15, Math.floor(t * 16));
+        };
+        if (mf < 52) seg(0, 52, 'super_1');
+        else if (mf < 96) seg(52, 96, 'super_2');
+        else if (mf < 164) seg(96, 164, 'super_3');
+        else if (mf < 236) seg(164, 236, 'super_4');
+        else seg(236, 288, 'super_5');
+
+        if (mf === 1) {
+          this.spawnCallout(f.x, f.y - 340, 'BOX, BOX!', '#00d2be', 1.38);
+          this.superEffects.push({
+            kind: 'cathF1Car', owner: f, x: f.x - f.facing * 560, y: this.stage.floorY,
+            facing: f.facing, life: 232, maxLife: 232, behind: true,
+          });
+          this.superEffects.push({
+            kind: 'cathPitVfx', owner: f, phase: 'smoke', x: f.x - f.facing * 180, y: this.stage.floorY,
+            facing: f.facing, life: 42, maxLife: 42, behind: true,
+          });
+          sound.play('hwCarPass');
+        }
+        if (mf === 32 && opp && Math.abs(opp.x - f.x) < 560) {
+          // Car skid arrival knocks opponent back cleanly into pit-lane range!
+          this.resolveHit(f, opp, {
+            id: 'pitSkid', damage: 46, chip: 6, hitstun: 36, blockstun: 14, hitstop: 6,
+            knockback: 260, launchY: -360, guardDmg: 10, otg: true, isSuperProp: true, sound: 'hwCrashLight',
+          }, opp.x, opp.y - 120, 'heavy');
+          this.triggerShake(12, 12);
+        }
+        if (mf === 96) {
+          // 2x Mercedes pit crew mechanics kneel around front & rear wheels!
+          this.superEffects.push({
+            kind: 'cathPitCrew', x: f.x - f.facing * 145, y: this.stage.floorY,
+            facing: f.facing, life: 68, maxLife: 68,
+          });
+          this.superEffects.push({
+            kind: 'cathPitCrew', x: f.x + f.facing * 155, y: this.stage.floorY,
+            facing: -f.facing, life: 68, maxLife: 68,
+          });
+          sound.play('parry');
+          this.spawnCallout(f.x, f.y - 345, 'FRESH TYRES!', '#fde047', 1.15);
+        }
+        if (mf === 112 || mf === 126 || mf === 140) {
+          // Launch 3x bouncing old F1 tyres eastward juggling the opponent!
+          const tyreVx = f.facing * (760 + (mf === 140 ? 90 : 0));
+          this.projectiles.push({
+            owner: f.slot,
+            def: {
+              name: 'OLD TYRE', kind: 'cathF1Tyre', height: 'low', gravity: 1380,
+              damage: 34, chip: 5, hitstun: 34, blockstun: 12, hitstop: 4,
+              knockback: 120, launchY: -500, guardDmg: 6, otg: true, isSuperProp: true,
+              sound: 'hwCrashLight',
+            },
+            kind: 'cathF1Tyre',
+            x: f.x + f.facing * 110,
+            y: this.stage.floorY - 72,
+            vx: tyreVx,
+            vy: -380,
+            facing: f.facing,
+            radius: 42,
+            life: 110,
+            maxLife: 110,
+            rot: 0,
+            hitsLeft: 1,
+            hitCooldown: 0,
+            returning: false,
+          });
+          sound.play('dash');
+        }
+        if (mf === 168) {
+          this.superEffects.push({
+            kind: 'cathPitVfx', owner: f, phase: 'exhaust', x: f.x - f.facing * 165, y: this.stage.floorY,
+            facing: f.facing, life: 36, maxLife: 36, behind: true,
+          });
+          sound.play('warpCharge');
+        }
+        if (mf === 200) {
+          this.superEffects.push({
+            kind: 'cathPitVfx', owner: f, phase: 'warp', x: f.x + f.facing * 140, y: this.stage.floorY - 40,
+            facing: f.facing, life: 32, maxLife: 32,
+          });
+          sound.play('warpSnap');
+          this.triggerShake(20, 18);
+          this.spawnCallout(this.cameraX, 168, 'LIGHTS OUT!', '#00d2be', 1.52);
+        }
+        if (mf === 208 && opp) {
+          // Extreme warp-stretch F1 car blast through opponent -> flying spiral!
+          const savedDir = f.chargeDir;
+          const savedLv = f.chargeLevel;
+          f.chargeDir = 'fwd';
+          f.chargeLevel = 0.85;
+          this.resolveHit(f, opp, {
+            id: 'pitWarpLaunch', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
+            knockback: 720, launchY: -540, knockdown: true, wallBounce: true, guardDmg: 24,
+            otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
+          }, opp.x, opp.y - 140, 'heavy');
+          f.chargeDir = savedDir;
+          f.chargeLevel = savedLv;
+          this.triggerShake(22, 20);
+        }
+        if (mf === 242) {
+          this.spawnCallout(f.x, f.y - 345, 'P1 FINISH!', '#fde047', 1.32);
+          sound.play('cameraFlash');
+        }
+      }
+      // ========= SEBASTIAN: FORE! BUGGY BLITZ (5 MAIN sheets = 244F + Laser, Aura, Ball Volley & Golf Buggy!) =========
+      if (m.superKind === 'foreBuggyBlitz') {
+        const mf = f.moveFrame;
+        const opp = f.slot === 1 ? this.p2 : this.p1;
+        f.vx = 0;
+        const seg = (start, end, sheet) => {
+          f.anim = sheet;
+          const t = Math.max(0, Math.min(0.9999, (mf - start) / Math.max(1, end - start)));
+          f.animFrame = Math.min(11, Math.floor(t * 12));
+        };
+        if (mf < 46) seg(0, 46, 'super_1');
+        else if (mf < 92) seg(46, 92, 'super_2');
+        else if (mf < 148) seg(92, 148, 'super_3');
+        else if (mf < 200) seg(148, 200, 'super_4');
+        else seg(200, 244, 'super_5');
+
+        if (mf === 12) {
+          this.superEffects.push({
+            kind: 'sebUltLaser', x: f.x + f.facing * 94, y: f.y - 216,
+            facing: f.facing, life: 34, maxLife: 34,
+          });
+          sound.play('phaserBlast');
+          this.spawnCallout(f.x, f.y - 345, 'LOCKED!', '#ef4444', 1.24);
+        }
+        if (mf === 48) {
+          this.superEffects.push({
+            kind: 'sebUltAura', trackFighter: f, offX: 0, offY: -155,
+            facing: f.facing, life: 48, maxLife: 48, behind: true,
+          });
+          sound.play('warpCharge');
+          this.spawnCallout(this.cameraX, 168, 'FORE!', '#10b981', 1.56);
+        }
+        if (mf === 94 || mf === 108 || mf === 122 || mf === 134) {
+          const tx = opp ? opp.x : (f.x + f.facing * 420);
+          const ty = opp ? (opp.y - 140) : (this.stage.floorY - 140);
+          this.superEffects.push({
+            kind: 'sebBallVolley', x: tx + (Math.random() - 0.5) * 60, y: ty + (Math.random() - 0.5) * 50,
+            facing: f.facing, life: 18, maxLife: 18,
+          });
+          sound.play('golfSwing');
+          if (opp) {
+            this.resolveHit(f, opp, {
+              id: 'sebVolley', damage: 30, chip: 4, hitstun: 34, blockstun: 12, hitstop: 4,
+              knockback: 45, launchY: -320, guardDmg: 6, otg: true, isSuperProp: true, sound: 'golfSwing',
+            }, opp.x, opp.y - 140, 'flash');
+          }
+        }
+        if (mf === 152) {
+          const startX = f.facing === 1
+            ? Math.max(this.stageLeft - 260, this.cameraX - GAME_CONFIG.width * 0.62)
+            : Math.min(this.stageRight + 260, this.cameraX + GAME_CONFIG.width * 0.62);
+          this.superEffects.push({
+            kind: 'sebGolfBuggy', x: startX, y: this.stage.floorY,
+            vx: f.facing * 1280, facing: f.facing, life: 68, maxLife: 68,
+          });
+          this.superEffects.push({
+            kind: 'sebTurfDust', x: startX - f.facing * 110, y: this.stage.floorY,
+            vx: f.facing * 1220, facing: f.facing, life: 68, maxLife: 68, behind: true,
+          });
+          sound.play('hwCarPass');
+          this.triggerShake(14, 14);
+        }
+        if (mf === 170 && opp) {
+          const savedDir = f.chargeDir;
+          const savedLv = f.chargeLevel;
+          f.chargeDir = 'fwd';
+          f.chargeLevel = 0.85;
+          this.resolveHit(f, opp, {
+            id: 'sebBuggyHit', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
+            knockback: 680, launchY: -560, knockdown: true, wallBounce: true, guardDmg: 24,
+            otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
+          }, opp.x, opp.y - 140, 'heavy');
+          f.chargeDir = savedDir;
+          f.chargeLevel = savedLv;
+          this.triggerShake(20, 18);
+        }
+        if (mf === 208) {
+          this.spawnCallout(f.x, f.y - 345, 'EAGLE!', '#fde047', 1.32);
+          sound.play('cameraFlash');
+        }
+      }
+      // ========= AMELIA: BATTER BLITZ COMET (6 MAIN sheets = 568F + Looping Blender F8..F11 + 5.0s Looping Tornado F3..F9 + Half-Map Cake Comet!) =========
+      if (m.superKind === 'batterBlitzComet') {
+        const mf = f.moveFrame;
+        const opp = f.slot === 1 ? this.p2 : this.p1;
+        f.vx = 0;
+        if (mf < 56) {
+          f.anim = 'super_1';
+          f.animFrame = Math.min(11, Math.floor((mf / 56) * 12));
+        } else if (mf < 116) {
+          f.anim = 'super_2';
+          f.animFrame = Math.min(11, Math.floor(((mf - 56) / 60) * 12));
+        } else if (mf < 376) {
+          // Conductor sheet smoothly loops while Amelia conducts the full 5.0s tornado!
+          f.anim = 'super_3';
+          if (mf < 336) {
+            f.animFrame = Math.floor((mf - 116) / 7) % 10;
+          } else {
+            f.animFrame = 10 + Math.min(1, Math.floor(((mf - 336) / 40) * 2));
+          }
+        } else if (mf < 456) {
+          f.anim = 'super_4';
+          f.animFrame = Math.min(11, Math.floor(((mf - 376) / 80) * 12));
+        } else if (mf < 516) {
+          f.anim = 'super_5';
+          f.animFrame = Math.min(11, Math.floor(((mf - 456) / 60) * 12));
+        } else {
+          f.anim = 'super_6';
+          f.animFrame = Math.min(11, Math.floor(((mf - 516) / 52) * 12));
+        }
+
+        const blenderX = Math.max(this.stageLeft + 70, Math.min(this.stageRight - 70, f.x + f.facing * 136));
+        if (mf === 32) {
+          // Toss the lidless pink blender! Loops F8..F11 continuously from mf 48..370 while tornado pours out!
+          this.superEffects.push({
+            kind: 'ameliaBlender', owner: f, startX: f.x + f.facing * 68, startY: f.y - 175,
+            landX: blenderX, x: blenderX, y: this.stage.floorY,
+            facing: f.facing, life: 340, maxLife: 340, behind: true,
+          });
+          sound.play('pokeball');
+        }
+        if (mf === 44 && opp && Math.abs(opp.x - blenderX) < 165) {
+          // Blender landing skid knockback!
+          this.resolveHit(f, opp, {
+            id: 'blenderSkid', damage: 28, chip: 4, hitstun: 32, blockstun: 10, hitstop: 4,
+            knockback: 180, launchY: -340, guardDmg: 6, otg: true, isSuperProp: true, sound: 'briefcaseThud',
+          }, opp.x, opp.y - 120, 'light');
+        }
+        if (mf === 64) {
+          // Spawn giant tall sparkly pink cake batter tornado! Loops F3..F9 for ~5.0 seconds (304F)!
+          f.tornadoX = blenderX + f.facing * 24;
+          f.tornadoDir = f.facing;
+          this.superEffects.push({
+            kind: 'ameliaTornado', owner: f, x: f.tornadoX, y: this.stage.floorY,
+            facing: f.facing, life: 304, maxLife: 304,
+          });
+          sound.play('avalancheRoll');
+          this.spawnCallout(this.cameraX, 168, 'BATTER TORNADO!', '#f472b6', 1.48);
+        }
+        // Tornado drifts smoothly across the stage for the full 5.0 seconds, juggling opponent!
+        if (mf >= 64 && mf < 368) {
+          const tFx = this.superEffects.find((e) => e.kind === 'ameliaTornado');
+          if (tFx) {
+            if (mf >= 78 && mf < 352) {
+              const speed = 195 * GAME_CONFIG.fixedDt;
+              tFx.x += (f.tornadoDir || f.facing) * speed;
+              const minTX = Math.max(this.stageLeft + 110, this.cameraX - GAME_CONFIG.width * 0.44);
+              const maxTX = Math.min(this.stageRight - 110, this.cameraX + GAME_CONFIG.width * 0.44);
+              if (tFx.x >= maxTX) { tFx.x = maxTX; f.tornadoDir = -1; }
+              else if (tFx.x <= minTX) { tFx.x = minTX; f.tornadoDir = 1; }
+              f.tornadoX = tFx.x;
+            }
+            if (mf % 4 === 0) {
+              const pCols = ['#f9a8d4', '#ffffff', '#fde047', '#38bdf8', '#f472b6'];
+              this.particles.push({
+                x: tFx.x + (Math.random() - 0.5) * 140,
+                y: this.stage.floorY - 60 - Math.random() * 340,
+                vx: (Math.random() - 0.5) * 180,
+                vy: -140 - Math.random() * 140,
+                r: 5 + Math.random() * 5,
+                life: 24, maxLife: 24,
+                color: pCols[Math.floor(Math.random() * pCols.length)],
+              });
+            }
+            // Repeating juggle multi-hits every 24F during the active 5.0s tornado!
+            if (mf >= 80 && mf <= 344 && (mf - 80) % 24 === 0 && opp) {
+              const inFunnel = Math.abs(opp.x - tFx.x) < 175 && opp.y > this.stage.floorY - 460;
+              if (inFunnel) {
+                opp.x += (tFx.x - opp.x) * 0.35;
+                this.resolveHit(f, opp, {
+                  id: 'batterTornadoTick', damage: 18, chip: 2, hitstun: 36, blockstun: 8, hitstop: 2,
+                  knockback: 28, launchY: -510, guardDmg: 3, otg: true, isSuperProp: true, sound: 'snowBurst',
+                }, opp.x, Math.min(opp.y - 120, this.stage.floorY - 120), 'flash');
+              }
+            }
+          }
+        }
+        // Colossal half-map cake comet plunges diagonally onto opponent!
+        if (mf === 394) {
+          const tx = opp ? opp.x : Math.max(this.stageLeft + 180, Math.min(this.stageRight - 180, f.x + f.facing * 360));
+          f.cakeTargetX = tx;
+          this.superEffects.push({
+            kind: 'ameliaCakeComet',
+            startX: tx + f.facing * 300,
+            startY: -220,
+            endX: tx,
+            endY: this.stage.floorY - 140,
+            x: tx + f.facing * 300,
+            y: -220,
+            facing: f.facing,
+            life: 36,
+            maxLife: 36,
+          });
+          sound.play('warpCharge');
+          this.spawnCallout(this.cameraX, 168, 'CAKE COMET!!', '#fde047', 1.56);
+        }
+        if (mf === 424) {
+          const tx = f.cakeTargetX ?? (opp ? opp.x : f.x + f.facing * 360);
+          this.superEffects.push({
+            kind: 'ameliaCreamBlast', x: tx, y: this.stage.floorY - 165,
+            facing: f.facing, life: 42, maxLife: 42,
+          });
+          this.triggerShake(24, 22);
+          sound.play('snowBurst');
+          const cCols = ['#ffffff', '#fbcfe8', '#f472b6', '#fde047', '#ef4444'];
+          for (let c = 0; c < 46; c++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 150 + Math.random() * 520;
+            this.particles.push({
+              x: tx + (Math.random() - 0.5) * 180,
+              y: this.stage.floorY - 110 + (Math.random() - 0.5) * 100,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd * 0.7 - 220,
+              r: 6 + Math.random() * 8,
+              life: 44 + Math.floor(Math.random() * 24),
+              maxLife: 68,
+              color: cCols[c % cCols.length],
+            });
+          }
+          if (opp) {
+            this.resolveHit(f, opp, {
+              id: 'cakeCometFinish', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
+              knockback: 420, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
+            }, opp.x, opp.y - 120, 'flash');
+          }
+        }
+        if (mf === 464) {
+          this.spawnCallout(f.x, f.y - 340, 'OOPS! HEHE!', '#f9a8d4', 1.28);
         }
       }
       // Relentless fast striding 6-stage east-heading choreography for Mat's Duel of the Fates!
@@ -3040,16 +3415,34 @@ export class FightingEngine {
       pr.y += pr.vy * dt;
       if (pr.def.gravity) pr.vy += pr.def.gravity * dt;
 
-      // Pokéball, Football, Cricket Ball & Stray Golf Ball lively ground bounce (skip on noGroundBounce Rainbow Lob!)
-      if (!pr.def.noGroundBounce && (pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall' || pr.kind === 'golfBall') && pr.y > this.stage.floorY - pr.radius) {
+      // Pokéball, Football, Cricket Ball, Harvey Bunny, Putt Shot, F1 Tyre & Stray Golf Ball lively ground bounce!
+      if (!pr.def.noGroundBounce && (pr.kind === 'pokeball' || pr.kind === 'football' || pr.kind === 'cricketBall' || pr.kind === 'golfBall' || pr.kind === 'sebGolfBall' || pr.kind === 'cathBunny' || pr.kind === 'cathF1Tyre') && pr.y > this.stage.floorY - pr.radius) {
         pr.y = this.stage.floorY - pr.radius;
-        pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'golfBall' ? 0.78 : pr.kind === 'cricketBall' ? 0.62 : 0.68);
+        if (pr.kind === 'sebGolfBall') {
+          pr.vy = -Math.min(140, Math.abs(pr.vy) * 0.28);
+        } else if (pr.kind === 'cathBunny') {
+          pr.vy = -Math.max(320, Math.min(440, Math.abs(pr.vy) * 0.88));
+        } else if (pr.kind === 'cathF1Tyre') {
+          pr.vy = -Math.max(340, Math.min(490, Math.abs(pr.vy) * 0.82));
+        } else {
+          pr.vy = -Math.abs(pr.vy) * (pr.kind === 'football' ? 0.86 : pr.kind === 'golfBall' ? 0.78 : pr.kind === 'cricketBall' ? 0.62 : 0.68);
+        }
         if (pr.kind === 'cricketBall') {
           // Real seam-bouncer skid: accelerates slightly off the pitch with a lower bounce!
           const maxSpd = 1090;
           pr.vx = Math.sign(pr.vx) * Math.min(maxSpd, Math.abs(pr.vx) * 1.04);
         }
-        this.spawnDust(pr.x, this.stage.floorY, pr.kind === 'football' ? 6 : 4);
+        this.spawnDust(pr.x, this.stage.floorY, pr.kind === 'football' || pr.kind === 'cathF1Tyre' ? 6 : 4);
+      } else if (pr.kind === 'ameliaFlourBag' && pr.y > this.stage.floorY - pr.radius) {
+        // Flour bag bursts into a lingering white cloud on hitting the floor!
+        this.superEffects.push({
+          kind: 'ameliaFlourBurst', x: pr.x, y: this.stage.floorY - 90,
+          facing: pr.facing, life: 42, maxLife: 42,
+        });
+        sound.play('snowBurst');
+        this.spawnDust(pr.x, this.stage.floorY, 10);
+        this.projectiles.splice(i, 1);
+        continue;
       } else if (pr.def.noGroundBounce && pr.y > this.stage.floorY - pr.radius) {
         this.spawnDust(pr.x, this.stage.floorY, 6);
         this.projectiles.splice(i, 1);
@@ -3232,6 +3625,20 @@ export class FightingEngine {
               });
               this.triggerShake(20, 18);
               sound.play('toolboxSlam');
+            } else if (pr.kind === 'ameliaFlourBag') {
+              this.superEffects.push({
+                kind: 'ameliaFlourBurst',
+                x: pr.x,
+                y: pr.y,
+                facing: pr.facing,
+                life: 44,
+                maxLife: 44,
+              });
+              if (pr.def.slowTimer && !wasBlocking) {
+                defender.slowTimer = Math.max(defender.slowTimer || 0, pr.def.slowTimer);
+                this.spawnCallout(defender.x, defender.y - 305, 'FLOUR!', '#f8fafc', 1.05);
+              }
+              sound.play('snowBurst');
             }
             pr.hitsLeft--;
             pr.hitCooldown = 10;
@@ -3398,7 +3805,14 @@ export class FightingEngine {
 
   spawnHazard(owner, kind, x, duration = 240, isEX = false) {
     const cx = Math.max(this.stageLeft + 48, Math.min(this.stageRight - 48, x));
-    const w = kind === 'luggage' ? 86 : (isEX ? 210 : 158);
+    if (kind === 'pantrySlip') {
+      const existing = this.hazards.filter((h) => h.owner === owner.slot && h.kind === 'pantrySlip');
+      if (existing.length >= 2) {
+        const dropIdx = this.hazards.indexOf(existing[0]);
+        if (dropIdx >= 0) this.hazards.splice(dropIdx, 1);
+      }
+    }
+    const w = kind === 'luggage' ? 86 : kind === 'pantrySlip' ? (isEX ? 198 : 156) : (isEX ? 210 : 158);
     let bricks = null;
     if (kind === 'lego') {
       const palette = ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#f8fafc', '#f97316'];
@@ -3486,6 +3900,21 @@ export class FightingEngine {
             }
             this.triggerShake(5, 6);
             sound.play('punchLight');
+          } else if (h.kind === 'pantrySlip') {
+            // Eggs, butter & banana peel slip trap — launches opponent upward into juggle!
+            const dmg = h.isEX ? 42 : 28;
+            this.applyDamage(atk, opp, dmg, 6, false, 'SLIP!');
+            opp.state = 'hit';
+            opp.stunTimer = 38;
+            opp.vx = (opp.x >= h.x ? 1 : -1) * 140;
+            opp.vy = -640;
+            opp.grounded = false;
+            opp.setAnim('hitAir', true);
+            this.spawnSpark(opp.x, opp.y - 60, 'flash');
+            this.spawnDust(opp.x, this.stage.floorY, 8);
+            this.triggerShake(6, 7);
+            sound.play('sweep');
+            h.life = Math.min(h.life, 10);
           } else if (h.kind === 'oil' || h.kind === 'wine') {
             // Slippery floor hazard trips rusher cleanly!
             const dmg = h.isEX ? 36 : 24;
@@ -3738,6 +4167,10 @@ export class FightingEngine {
       defender.flashTimer = 10;
       defender.flashColor = cColor;
       defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 12);
+      if (defMove.counterHeal) {
+        defender.hp = Math.min(defender.def.maxHp, defender.hp + defMove.counterHeal);
+        defender.displayHp = Math.max(defender.displayHp, defender.hp);
+      }
       const cDmg = defMove.damage || 105;
       this.applyDamage(defender, attacker, cDmg, 10, false, cLabel);
       attacker.state = 'hit';
@@ -3749,6 +4182,8 @@ export class FightingEngine {
       this.spawnSpark(impactX, impactY, 'flash');
       const burstColors = defMove.id === 'gear2Pump'
         ? ['#ffffff', '#fda4af', '#fb7185', '#fef08a']
+        : defMove.id === 'blessedGuard'
+        ? ['#00d2be', '#fde047', '#ffffff', '#5eead4']
         : ['#f472b6', '#fde047', '#c084fc', '#f9a8d4', '#fff'];
       for (let s = 0; s < 14; s++) {
         const ang = (Math.PI * 2 * s) / 14 + Math.random() * 0.25;
@@ -3767,7 +4202,7 @@ export class FightingEngine {
       }
       this.particles.push({ kind: 'ring', x: defender.x, y: defender.y - 175, r: 72, vr: 20, life: 18, maxLife: 18, color: cColor });
       this.triggerShake(11, 12);
-      sound.play(defMove.id === 'gear2Pump' ? 'dash' : 'cameraFlash');
+      sound.play(defMove.id === 'gear2Pump' ? 'dash' : defMove.id === 'blessedGuard' ? 'parry' : 'cameraFlash');
       return;
     }
 
@@ -3813,6 +4248,10 @@ export class FightingEngine {
     let dmg = (move.damage || 50) * (1 + charge * 0.75);
     if (attacker.gear2Timer > 0 && !isSuperMove) {
       dmg *= 1.08;
+    }
+    if (move.sweetSpotDist && Math.abs(attacker.x - defender.x) >= move.sweetSpotDist) {
+      dmg = Math.round(dmg * (move.sweetSpotMult || 1.32));
+      this.spawnCallout(impactX, impactY - 122, 'SWEET SPOT!', '#10b981', 1.12);
     }
     if (isCounter) {
       dmg = Math.round(dmg * 1.15);
@@ -4718,6 +5157,21 @@ export class FightingEngine {
           }
         });
         ctx.restore();
+      } else if (sm?.superKind === 'boxBoxPitStop') {
+        ctx.fillStyle = 'rgba(0, 26, 28, 0.42)';
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+        const stripY = this.stage.floorY - 8;
+        ctx.fillStyle = 'rgba(0, 210, 190, 0.36)';
+        ctx.fillRect(ovX, stripY, ovW, 12);
+      } else if (sm?.superKind === 'foreBuggyBlitz') {
+        ctx.fillStyle = 'rgba(6, 28, 18, 0.36)';
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+        const stripY = this.stage.floorY - 6;
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.32)';
+        ctx.fillRect(ovX, stripY, ovW, 10);
+      } else if (sm?.superKind === 'batterBlitzComet') {
+        ctx.fillStyle = 'rgba(52, 16, 38, 0.36)';
+        ctx.fillRect(ovX, -100, ovW, H + 200);
       } else if (sm?.superKind === 'hotWheelsStampede' || this.hwVehicles.length > 0) {
         // Dramatic dusk tint + glowing iconic ORANGE HOT WHEELS STUNT-TRACK lane across the floor!
         ctx.fillStyle = 'rgba(24, 10, 6, 0.42)';
@@ -4901,6 +5355,13 @@ export class FightingEngine {
         ctx.beginPath();
         ctx.ellipse(h.x - h.w * 0.14, h.y + 1, h.w * 0.22, 4, 0, 0, Math.PI * 2);
         ctx.fill();
+      } else if (h.kind === 'pantrySlip') {
+        const strip = assets.getSfxImage('ameliaSlipTrap');
+        if (strip) {
+          const fi = h.bounceT < 16 ? Math.min(7, Math.floor(h.bounceT / 2)) : (8 + (Math.floor(h.bounceT / 8) % 4));
+          ctx.filter = h.isEX ? 'drop-shadow(0 0 10px rgba(253, 224, 71, 0.8))' : 'drop-shadow(0 4px 8px rgba(15, 23, 42, 0.4))';
+          ctx.drawImage(strip, fi * 240, 0, 240, 190, h.x - 102, h.y - 122, 204, 162);
+        }
       } else if (h.kind === 'luggage') {
         const hop = Math.abs(Math.sin(h.bounceT * 0.14)) * 6;
         ctx.fillStyle = '#78350f';
@@ -5884,6 +6345,39 @@ export class FightingEngine {
       ctx.beginPath();
       ctx.roundRect(-10, -26, 20, 9, 4);
       ctx.stroke();
+    } else if (pr.kind === 'cathBunny') {
+      const strip = assets.getSfxImage('cathHarveyBunny');
+      if (strip) {
+        const fi = Math.floor(this.frameCount * 0.34) % 16;
+        ctx.scale(pr.facing, 1);
+        ctx.filter = pr.def.isEX ? 'drop-shadow(0 0 12px rgba(253, 224, 71, 0.8))' : 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -86, -98, 172, 172);
+      }
+    } else if (pr.kind === 'sebGolfBall') {
+      const strip = assets.getSfxImage('sebGolfBall');
+      if (strip) {
+        const fi = Math.floor(this.frameCount * 0.42) % 12;
+        ctx.scale(pr.facing, 1);
+        ctx.filter = pr.def.isEX ? 'drop-shadow(0 0 10px rgba(253, 224, 71, 0.85))' : 'drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3))';
+        ctx.drawImage(strip, fi * 220, 0, 220, 160, -76, -54, 152, 110);
+      }
+    } else if (pr.kind === 'cathF1Tyre') {
+      const strip = assets.getSfxImage('cathF1Tyre');
+      if (strip) {
+        const fi = Math.floor(this.frameCount * 0.45) % 12;
+        ctx.scale(pr.facing, 1);
+        ctx.filter = 'drop-shadow(0 6px 12px rgba(0, 210, 190, 0.45))';
+        ctx.drawImage(strip, fi * 220, 0, 220, 220, -78, -78, 156, 156);
+      }
+    } else if (pr.kind === 'ameliaFlourBag') {
+      const strip = assets.getSfxImage('ameliaFlourBag');
+      if (strip) {
+        const fi = Math.floor(this.frameCount * 0.38) % 12;
+        ctx.scale(pr.facing, 1);
+        ctx.rotate((pr.rot || 0) * 0.16);
+        ctx.filter = pr.def.isEX ? 'drop-shadow(0 0 12px rgba(253, 224, 71, 0.85))' : 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3))';
+        ctx.drawImage(strip, fi * 180, 0, 180, 180, -64, -64, 128, 128);
+      }
     } else if (pr.kind === 'paulItem') {
       const strip = assets.getSfxImage('paulItems');
       if (strip) {
@@ -6702,6 +7196,249 @@ export class FightingEngine {
         ctx.scale(fx.facing, 1);
         ctx.filter = 'drop-shadow(0 0 22px rgba(251, 191, 36, 0.8))';
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -240, -240, 480, 480);
+      }
+    } else if (fx.kind === 'cathSoapWave') {
+      const strip = assets.getSfxImage('cathSoapWave');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 14px rgba(0, 210, 190, 0.6))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -150, -150, 300, 300);
+      }
+    } else if (fx.kind === 'cathHaloShield') {
+      const strip = assets.getSfxImage('cathHaloShield');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.globalAlpha = 0.88;
+        ctx.filter = 'drop-shadow(0 0 18px rgba(253, 224, 71, 0.7))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -195, -210, 390, 390);
+      }
+    } else if (fx.kind === 'cathF1Car') {
+      const strip = assets.getSfxImage('cathF1Car');
+      const ow = fx.owner;
+      if (strip && ow) {
+        const elapsed = fx.maxLife - fx.life; // 0..232
+        let fi = 0;
+        let cx = ow.x;
+        let sx = 1.0;
+        let shakeY = 0;
+        if (elapsed < 34) {
+          const t = elapsed / 34;
+          const ease = 1 - Math.pow(1 - t, 3);
+          cx = ow.x + ow.facing * (-560 * (1 - ease));
+          fi = Math.min(5, Math.floor(t * 6));
+        } else if (elapsed < 166) {
+          cx = ow.x;
+          fi = 6 + (Math.floor((elapsed - 34) / 6) % 6);
+        } else if (elapsed < 200) {
+          cx = ow.x;
+          fi = 12 + (Math.floor((elapsed - 166) / 3) % 4);
+          shakeY = (Math.random() - 0.5) * 4;
+        } else {
+          // Extreme acceleration + dynamic horizontal warp stretch right through the opponent!
+          const wt = Math.min(1, (elapsed - 200) / 28);
+          cx = ow.x + ow.facing * (wt * 1240);
+          sx = 1.0 + Math.sin(wt * Math.PI) * 1.15;
+          fi = 12 + (Math.floor((elapsed - 200) / 2) % 4);
+        }
+        ctx.translate(cx, fx.y + shakeY);
+        ctx.scale(ow.facing * sx, 1);
+        ctx.filter = elapsed >= 200
+          ? 'brightness(1.18) drop-shadow(0 0 26px rgba(0, 210, 190, 0.9))'
+          : 'drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5))';
+        ctx.drawImage(strip, fi * 384, 0, 384, 224, -320, -280, 640, 374);
+      }
+    } else if (fx.kind === 'cathPitCrew') {
+      const strip = assets.getSfxImage('cathPitCrew');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(15, Math.floor(p * 16));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -135, -248, 270, 270);
+      }
+    } else if (fx.kind === 'cathPitVfx') {
+      const strip = assets.getSfxImage('cathPitVfx');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        let fi = 0;
+        let dw = 420;
+        let dh = 314;
+        if (fx.phase === 'smoke') fi = Math.min(5, Math.floor(p * 6));
+        else if (fx.phase === 'exhaust') fi = 6 + Math.min(5, Math.floor(p * 6));
+        else {
+          fi = 12 + Math.min(3, Math.floor(p * 4));
+          dw = 760;
+          dh = 340;
+        }
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 18px rgba(0, 210, 190, 0.7))';
+        ctx.drawImage(strip, fi * 300, 0, 300, 224, -dw * 0.5, -dh * 0.85, dw, dh);
+      }
+    } else if (fx.kind === 'sebLaser') {
+      const strip = assets.getSfxImage('sebLaser');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(13, Math.floor(p * 14));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 16px rgba(239, 68, 68, 0.85))';
+        ctx.drawImage(strip, fi * 320, 0, 320, 180, -24, -92, 720, 184);
+      }
+    } else if (fx.kind === 'sebSandBlast') {
+      const strip = assets.getSfxImage('sebSandBlast');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3))';
+        ctx.drawImage(strip, fi * 280, 0, 280, 220, -170, -150, 360, 280);
+      }
+    } else if (fx.kind === 'sebUltLaser') {
+      const strip = assets.getSfxImage('sebUltLaser');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 22px rgba(239, 68, 68, 0.95))';
+        ctx.drawImage(strip, fi * 320, 0, 320, 180, -32, -108, 820, 216);
+      }
+    } else if (fx.kind === 'sebUltAura') {
+      const strip = assets.getSfxImage('sebUltAura');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 20px rgba(16, 185, 129, 0.85))';
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -210, -215, 420, 420);
+      }
+    } else if (fx.kind === 'sebBallVolley') {
+      const strip = assets.getSfxImage('sebBallVolley');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.65))';
+        ctx.drawImage(strip, fi * 240, 0, 240, 180, -155, -116, 310, 232);
+      }
+    } else if (fx.kind === 'sebGolfBuggy') {
+      const strip = assets.getSfxImage('sebGolfBuggy');
+      if (strip) {
+        const fi = Math.floor(this.frameCount * 0.42) % 12;
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 10px 18px rgba(16, 185, 129, 0.45))';
+        ctx.drawImage(strip, fi * 320, 0, 320, 260, -220, -304, 440, 358);
+      }
+    } else if (fx.kind === 'sebTurfDust') {
+      const strip = assets.getSfxImage('sebTurfDust');
+      if (strip) {
+        const fi = Math.floor(this.frameCount * 0.4) % 12;
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.drawImage(strip, fi * 280, 0, 280, 220, -180, -206, 360, 284);
+      }
+    } else if (fx.kind === 'ameliaFlourBurst') {
+      const strip = assets.getSfxImage('ameliaFlourBurst');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.globalAlpha = fx.life < 12 ? fx.life / 12 : 0.94;
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -185, -185, 370, 370);
+      }
+    } else if (fx.kind === 'ameliaHairdryerWind') {
+      const strip = assets.getSfxImage('ameliaHairdryerWind');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 14px rgba(244, 114, 182, 0.7))';
+        ctx.drawImage(strip, fi * 300, 0, 300, 200, -110, -135, 390, 260);
+      }
+    } else if (fx.kind === 'ameliaBlender') {
+      const strip = assets.getSfxImage('ameliaBlender');
+      if (strip) {
+        const elapsed = fx.maxLife - fx.life; // 0..340
+        let fi = 0;
+        let bx = fx.landX;
+        let by = fx.y;
+        let shake = 0;
+        if (elapsed < 8) {
+          // F0..F3 tumble arc from Amelia's hands to floor in front of her
+          const t = elapsed / 8;
+          fi = Math.min(3, Math.floor(t * 4));
+          bx = fx.startX + (fx.landX - fx.startX) * t;
+          by = fx.startY + (fx.y - fx.startY) * t - Math.sin(t * Math.PI) * 95;
+        } else if (elapsed < 16) {
+          // F4..F7 landing skid knockback
+          fi = 4 + Math.min(3, Math.floor(((elapsed - 8) / 8) * 4));
+        } else {
+          // LOOP end frames F8..F11 continuously while the giant batter tornado erupts out of it!
+          fi = 8 + (Math.floor((elapsed - 16) / 4) % 4);
+          shake = Math.sin(this.frameCount * 0.9) * 2.5;
+        }
+        ctx.translate(bx + shake, by);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 6px 14px rgba(244, 114, 182, 0.55))';
+        ctx.drawImage(strip, fi * 220, 0, 220, 240, -96, -206, 192, 210);
+      }
+    } else if (fx.kind === 'ameliaTornado') {
+      const strip = assets.getSfxImage('ameliaTornado');
+      if (strip) {
+        const elapsed = fx.maxLife - fx.life; // 0..304 (~5.0 seconds!)
+        let fi = 0;
+        if (elapsed < 14) {
+          // F0..F2 erupt upward from the pink blender
+          fi = Math.min(2, Math.floor((elapsed / 14) * 3));
+        } else if (elapsed < 288) {
+          // LOOP middle frames F3..F9 continuously for the full 5 seconds!
+          fi = 3 + (Math.floor((elapsed - 14) / 4) % 7);
+        } else {
+          // F9..F11 thin & disperse upward
+          fi = 9 + Math.min(2, Math.floor(((elapsed - 288) / 16) * 3));
+        }
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 22px rgba(244, 114, 182, 0.72))';
+        ctx.drawImage(strip, fi * 280, 0, 280, 320, -238, -530, 476, 544);
+      }
+    } else if (fx.kind === 'ameliaCakeComet') {
+      const strip = assets.getSfxImage('ameliaCakeComet');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        const fallT = Math.min(1, p / 0.85);
+        const ease = fallT * fallT;
+        const cx = fx.startX + (fx.endX - fx.startX) * ease;
+        const cy = fx.startY + (fx.endY - fx.startY) * ease;
+        ctx.translate(cx, cy);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 28px rgba(251, 191, 36, 0.8))';
+        ctx.drawImage(strip, fi * 340, 0, 340, 300, -340, -300, 680, 600);
+      }
+    } else if (fx.kind === 'ameliaCreamBlast') {
+      const strip = assets.getSfxImage('ameliaCreamBlast');
+      if (strip) {
+        const p = Math.max(0, 1 - fx.life / fx.maxLife);
+        const fi = Math.min(11, Math.floor(p * 12));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing, 1);
+        ctx.filter = 'drop-shadow(0 0 24px rgba(249, 168, 212, 0.85))';
+        ctx.drawImage(strip, fi * 320, 0, 320, 300, -280, -260, 560, 520);
       }
     } else if (fx.kind === 'poochonPopup') {
       ctx.translate(fx.x, fx.y);

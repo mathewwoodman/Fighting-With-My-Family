@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261224d';
-import { assets } from './sprites.js?v=20261224d';
-import { sound } from './audio.js?v=20261224d';
-import { InputManager } from './input.js?v=20261224d';
-import { FightingEngine } from './engine.js?v=20261224d';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261224e';
+import { assets } from './sprites.js?v=20261224e';
+import { sound } from './audio.js?v=20261224e';
+import { InputManager } from './input.js?v=20261224e';
+import { FightingEngine } from './engine.js?v=20261224e';
 
 const $ = (id) => document.getElementById(id);
 
@@ -171,7 +171,7 @@ function enterSelect(mode) {
     mode === 'versus'
       ? 'P1: A/D + Enter • P2: Arrows + J (or click cards!)'
       : mode === 'demo'
-      ? 'Pick CPU 1 and CPU 2 from all 7 family fighters, choose a stage & WATCH!'
+      ? 'Pick CPU 1 and CPU 2 from all 10 family fighters, choose a stage & WATCH!'
       : 'Click portrait or use A/D + Enter to lock in!';
 
   buildRosterAndStages();

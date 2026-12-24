@@ -3,7 +3,7 @@
 // Select screen: lazy-loads selectIdle / selectConfirm per hovered fighter.
 // Match launch: loads only the 2 selected fighters, 1 selected stage, and needed super props.
 
-import { FIGHTERS, STAGES } from './data.js?v=20261224d';
+import { FIGHTERS, STAGES } from './data.js?v=20261224e';
 
 const HW_SFX_IMAGES = [
   ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
@@ -39,6 +39,38 @@ const MAT_SFX_IMAGES = [
   ['matDeactSmoke', 'assets/sfx/ultimates/mat_deact_smoke.webp'],
 ];
 
+const CATHERINE_SFX_IMAGES = [
+  ['cathHaloShield', 'assets/sfx/fighters/cathHaloShield.webp'],
+  ['cathHarveyBunny', 'assets/sfx/fighters/cathHarveyBunny.webp'],
+  ['cathSoapWave', 'assets/sfx/fighters/cathSoapWave.webp'],
+  ['cathF1Car', 'assets/sfx/fighters/cathF1Car.webp'],
+  ['cathPitCrew', 'assets/sfx/fighters/cathPitCrew.webp'],
+  ['cathF1Tyre', 'assets/sfx/fighters/cathF1Tyre.webp'],
+  ['cathPitVfx', 'assets/sfx/fighters/cathPitVfx.webp'],
+];
+
+const SEBASTIAN_SFX_IMAGES = [
+  ['sebSandBlast', 'assets/sfx/fighters/sebSandBlast.webp'],
+  ['sebGolfBall', 'assets/sfx/fighters/sebGolfBall.webp'],
+  ['sebLaser', 'assets/sfx/fighters/sebLaser.webp'],
+  ['sebUltLaser', 'assets/sfx/fighters/sebUltLaser.webp'],
+  ['sebBallVolley', 'assets/sfx/fighters/sebBallVolley.webp'],
+  ['sebUltAura', 'assets/sfx/fighters/sebUltAura.webp'],
+  ['sebGolfBuggy', 'assets/sfx/fighters/sebGolfBuggy.webp'],
+  ['sebTurfDust', 'assets/sfx/fighters/sebTurfDust.webp'],
+];
+
+const AMELIA_SFX_IMAGES = [
+  ['ameliaSlipTrap', 'assets/sfx/fighters/ameliaSlipTrap.webp'],
+  ['ameliaFlourBurst', 'assets/sfx/fighters/ameliaFlourBurst.webp'],
+  ['ameliaFlourBag', 'assets/sfx/fighters/ameliaFlourBag.webp'],
+  ['ameliaHairdryerWind', 'assets/sfx/fighters/ameliaHairdryerWind.webp'],
+  ['ameliaBlender', 'assets/sfx/fighters/ameliaBlender.webp'],
+  ['ameliaTornado', 'assets/sfx/fighters/ameliaTornado.webp'],
+  ['ameliaCakeComet', 'assets/sfx/fighters/ameliaCakeComet.webp'],
+  ['ameliaCreamBlast', 'assets/sfx/fighters/ameliaCreamBlast.webp'],
+];
+
 const GLOBAL_VFX_IMAGES = [
   ['saberBarrageSlash', 'assets/sfx/vfx/saber_barrage_slash.webp'],
   ['powerAuraBurst', 'assets/sfx/vfx/power_aura_burst.webp'],
@@ -62,6 +94,9 @@ class AssetManager {
     this._hwLoaded = false;
     this._andrewLoaded = false;
     this._paulLoaded = false;
+    this._cathLoaded = false;
+    this._sebLoaded = false;
+    this._ameliaLoaded = false;
   }
 
   loadImage(src) {
@@ -73,7 +108,7 @@ class AssetManager {
         this._inFlight.delete(src);
         reject(new Error(`Failed to load ${src}`));
       };
-      img.src = src.includes('?') ? src : `${src}?v=20261224d`;
+      img.src = src.includes('?') ? src : `${src}?v=20261224e`;
     });
     this._inFlight.set(src, p);
     return p;
@@ -91,7 +126,7 @@ class AssetManager {
     onProgress?.(0);
     const manifests = await Promise.all(
       FIGHTERS.map(async (f) => {
-        const res = await fetch(`${f.manifestSrc}?v=20261224d`, { cache: 'no-store' });
+        const res = await fetch(`${f.manifestSrc}?v=20261224e`, { cache: 'no-store' });
         const manifest = await res.json();
         done++;
         onProgress?.(Math.min(1, done / estTotal));
@@ -322,6 +357,27 @@ class AssetManager {
     });
   }
 
+  loadPack(flag, list, onStep) {
+    if (this[flag]) {
+      list.forEach(() => onStep?.());
+      return Promise.resolve();
+    }
+    return Promise.all(
+      list.map(([key, src]) => {
+        if (this.sfxImages[key]) {
+          onStep?.();
+          return Promise.resolve();
+        }
+        return this.loadImage(src).then((img) => {
+          this.sfxImages[key] = img;
+          onStep?.();
+        });
+      })
+    ).then(() => {
+      this[flag] = true;
+    });
+  }
+
   // Load ONLY what the upcoming match needs (huge speedup over loading entire roster + stages!)
   async loadMatch(p1Id, p2Id, stageId, onProgress) {
     await this.loadBoot();
@@ -330,6 +386,9 @@ class AssetManager {
     const needAndrew = fIds.includes('andrew');
     const needPaul = fIds.includes('paul');
     const needMat = fIds.includes('mat');
+    const needCath = fIds.includes('catherine');
+    const needSeb = fIds.includes('sebastian');
+    const needAmelia = fIds.includes('amelia');
     const st = STAGES.find((s) => s.id === stageId);
 
     let total = 0;
@@ -349,6 +408,9 @@ class AssetManager {
     if (needAndrew && !this._andrewLoaded) total += ANDREW_SFX_IMAGES.length;
     if (needPaul && !this._paulLoaded) total += PAUL_SFX_IMAGES.length;
     if (needMat && !this._matLoaded) total += MAT_SFX_IMAGES.length;
+    if (needCath && !this._cathLoaded) total += CATHERINE_SFX_IMAGES.length;
+    if (needSeb && !this._sebLoaded) total += SEBASTIAN_SFX_IMAGES.length;
+    if (needAmelia && !this._ameliaLoaded) total += AMELIA_SFX_IMAGES.length;
     if (!this._globalVfxLoaded) total += GLOBAL_VFX_IMAGES.length;
 
     if (total === 0) {
@@ -368,6 +430,9 @@ class AssetManager {
     if (needAndrew) jobs.push(this.loadAndrewProps(step));
     if (needPaul) jobs.push(this.loadPaulProps(step));
     if (needMat) jobs.push(this.loadMatProps(step));
+    if (needCath) jobs.push(this.loadPack('_cathLoaded', CATHERINE_SFX_IMAGES, step));
+    if (needSeb) jobs.push(this.loadPack('_sebLoaded', SEBASTIAN_SFX_IMAGES, step));
+    if (needAmelia) jobs.push(this.loadPack('_ameliaLoaded', AMELIA_SFX_IMAGES, step));
     if (!this._globalVfxLoaded) jobs.push(this.loadGlobalVfx(step));
     await Promise.all(jobs);
     onProgress?.(1);
@@ -387,6 +452,9 @@ class AssetManager {
       this.loadAndrewProps(),
       this.loadPaulProps(),
       this.loadMatProps(),
+      this.loadPack('_cathLoaded', CATHERINE_SFX_IMAGES),
+      this.loadPack('_sebLoaded', SEBASTIAN_SFX_IMAGES),
+      this.loadPack('_ameliaLoaded', AMELIA_SFX_IMAGES),
       this.loadGlobalVfx(),
     ];
     await Promise.all(jobs);

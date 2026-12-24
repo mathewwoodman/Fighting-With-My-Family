@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261224d';
+import { GAME_CONFIG } from './data.js?v=20261224e';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -208,7 +208,7 @@ export class FighterAI {
 
   // Returns the fighter's primary ranged projectile action ('s1' | 's2' | 'down' | null)
   getProjectileAction(id) {
-    if (id === 'britt') return 's1'; // Anchor Toss
+    if (id === 'britt' || id === 'catherine' || id === 'sebastian' || id === 'amelia') return 's1'; // Anchor, Harvey Hop, Putt Shot, Flour Bag
     if (id === 'janice' || id === 'paul') return null; // Rushdown / brawler specialists — no neutral projectile!
     return 's2'; // Mat Pokéball, Robin Football, Dale Hook, Andrew Bouncer
   }
