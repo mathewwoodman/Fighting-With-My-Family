@@ -89,7 +89,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261225m`;
+          const busted = url.includes('?') ? url : `${url}?v=20261225n`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -126,22 +126,25 @@ class SoundEngine {
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.setValueAtTime(rate, t);
+    const url = this.sampleUrls[key] || '';
+    const isNewSfx = url.includes('/sfx_');
+    const adjVol = isNewSfx ? vol * 0.56 : vol;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(adjVol, t);
     src.connect(g);
     g.connect(this.sampleBus || this.master);
     src.start(t);
     if (maxDur) {
       if (fadeOut > 0) {
         const fs = Math.max(t, t + maxDur - fadeOut);
-        g.gain.setValueAtTime(vol, fs);
+        g.gain.setValueAtTime(adjVol, fs);
         g.gain.exponentialRampToValueAtTime(0.001, t + maxDur);
       }
       src.stop(t + maxDur);
     } else if (fadeOut > 0) {
       const estDur = buf.duration / Math.max(0.1, rate);
       const fs = Math.max(t, t + estDur - fadeOut);
-      g.gain.setValueAtTime(vol, fs);
+      g.gain.setValueAtTime(adjVol, fs);
       g.gain.exponentialRampToValueAtTime(0.001, t + estDur);
     }
     return true;
@@ -910,6 +913,13 @@ class SoundEngine {
         break;
       case 'golfClap':
         this.playSample('sebGolfClap', { vol: 0.82, maxDur: 2.2, fadeOut: 0.38 });
+        break;
+      case 'rangefinderLock':
+        // Classic short digital rangefinder laser beep-beep-LOCK chime
+        this.playTone(1046.5, 1046.5, 0.055, 'sine', 0.18, 0.0);
+        this.playTone(1567.98, 1567.98, 0.055, 'sine', 0.20, 0.07);
+        this.playTone(2093.0, 2093.0, 0.20, 'sine', 0.18, 0.14);
+        this.playTone(3135.96, 3135.96, 0.14, 'triangle', 0.06, 0.145);
         break;
       case 'briefcaseThud':
         // Heavy leather briefcase launch whoosh + latch snap

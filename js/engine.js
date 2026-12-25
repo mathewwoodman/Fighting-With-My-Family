@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225m';
-import { assets } from './sprites.js?v=20261225m';
-import { sound } from './audio.js?v=20261225m';
-import { FighterAI } from './ai.js?v=20261225m';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225n';
+import { assets } from './sprites.js?v=20261225n';
+import { sound } from './audio.js?v=20261225n';
+import { FighterAI } from './ai.js?v=20261225n';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -597,7 +597,7 @@ export class FightingEngine {
     this.shakeTimer = 0;
     this.shakeMaxTimer = 1;
     this.shakeIntensity = 0;
-    this.cameraZoom = 1;
+    this.cameraZoom = this.stage.baseZoom || 1;
     this.cameraX = cx;
     this.timeLeft = this.roundTime;
     this.timeAccum = 0;
@@ -660,7 +660,8 @@ export class FightingEngine {
       if (this.phaseTimer <= 0 && (!loser.grounded || loser.state === 'thrown') && this.slowMoCounter < 240) {
         this.phaseTimer = 1;
       }
-      this.cameraZoom += (1.13 - this.cameraZoom) * 0.06;
+      const baseZ = this.stage.baseZoom || 1;
+      this.cameraZoom += (baseZ * 1.13 - this.cameraZoom) * 0.06;
       const p1Av = this.isInAvalancheRoll(this.p1) && this.p1.avalancheCamX != null;
       const p2Av = this.isInAvalancheRoll(this.p2) && this.p2.avalancheCamX != null;
       const rawMidX = p1Av && p2Av
@@ -673,7 +674,7 @@ export class FightingEngine {
                + (this.p2.hideOffscreen && this.p2.avalancheCamX != null ? this.p2.avalancheCamX : this.p2.x)) * 0.5;
       const W = GAME_CONFIG.width;
       const midX = this.worldWidth > W
-        ? Math.max(W / 2, Math.min(this.worldWidth - W / 2, rawMidX))
+        ? Math.max(W / 2 / baseZ, Math.min(this.worldWidth - W / 2 / baseZ, rawMidX))
         : Math.max(540, Math.min(740, rawMidX));
       this.cameraX += (midX - this.cameraX) * 0.08;
       if (this.slowMoCounter % 3 !== 0 && this.phaseTimer > 0) {
@@ -684,7 +685,8 @@ export class FightingEngine {
         this.finishRound();
       }
     } else {
-      this.cameraZoom += (1 - this.cameraZoom) * 0.1;
+      const baseZ = this.stage.baseZoom || 1;
+      this.cameraZoom += (baseZ - this.cameraZoom) * 0.1;
       const p1Av = this.isInAvalancheRoll(this.p1);
       const p2Av = this.isInAvalancheRoll(this.p2);
       const midX = p1Av && p2Av
@@ -2990,13 +2992,13 @@ export class FightingEngine {
             kind: 'sebUltLaser', x: lx, y: ly, tx, ty,
             facing: f.facing, life: 15, maxLife: 15,
           });
-          sound.play('phaserBlast');
+          sound.play('rangefinderLock');
           this.spawnCallout(f.x, f.y - 345, 'LOCKED!', '#ef4444', 1.24);
         }
         if (mf === 22 && opp) {
           this.resolveHit(f, opp, {
             id: 'sebLaserLock', damage: 28, chip: 4, hitstun: 36, blockstun: 14, hitstop: 5,
-            knockback: 40, launchY: -220, guardDmg: 6, otg: true, isSuperProp: true, sound: 'phaserBlast',
+            knockback: 40, launchY: -220, guardDmg: 6, otg: true, isSuperProp: true, sound: 'punchLight',
           }, opp.x, Math.min(opp.y - 160, this.stage.floorY - 120), 'flash');
         }
 
@@ -3032,7 +3034,7 @@ export class FightingEngine {
             kind: 'sebUltAura', trackFighter: f, offX: 0, offY: -155,
             facing: f.facing, life: 120, maxLife: 120, behind: true,
           });
-          sound.play('warpCharge');
+          sound.play('chargeTick');
           this.spawnCallout(this.cameraX, 168, 'FORE!', '#10b981', 1.56);
         }
 
@@ -6159,6 +6161,8 @@ export class FightingEngine {
       ctx.restore();
     } else if (this.stage.sheringhamParallax && layers) {
       const worldW = this.worldWidth;
+      const mgH = Math.round(worldW * (640 / 1493)); // 999px at 2330px wide -> fills zoomed-out view (-114..+834)!
+      const mgY = -165; // Bottom hits +834 exactly, spire sits cleanly at -33 (81px below top!), arch floor at 722!
       const tSec = this.frameCount / 60;
       const camDelta = clampedCamX - this.stageCenterX;
       const stCfg = this.stage.layers || {};
@@ -6166,43 +6170,43 @@ export class FightingEngine {
       // PLANE 1 (0.05x parallax): Sunny Norfolk coastal sky & horizon
       if (layers.bg?.[0]) {
         const bgP = stCfg.bgParallax ?? 0.05;
-        const bgX = camDelta * (1 - bgP) * 0.45 - 60;
-        ctx.drawImage(layers.bg[0], bgX, 0, worldW + 120, H);
+        const bgX = camDelta * (1 - bgP) * 0.45 - 80;
+        ctx.drawImage(layers.bg[0], bgX, -130, worldW + 160, 1000);
       } else {
-        const sg = ctx.createLinearGradient(0, 0, 0, H);
+        const sg = ctx.createLinearGradient(0, -130, 0, 840);
         sg.addColorStop(0, '#38bdf8');
         sg.addColorStop(1, '#e0f2fe');
         ctx.fillStyle = sg;
-        ctx.fillRect(0, 0, worldW, H);
+        ctx.fillRect(-100, -130, worldW + 200, 1000);
       }
 
       // Soft feathered warm seaside sunlight glow (0.12x parallax, zero hard edges)
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let r = 0; r < 3; r++) {
-        const bx = this.stageCenterX - 420 + r * 430 + camDelta * (1 - 0.12) + Math.sin(tSec * 0.28 + r * 1.4) * 26;
-        const grad = ctx.createRadialGradient(bx, 20, 20, bx + 40, 120, 320);
-        grad.addColorStop(0, 'rgba(255, 249, 224, 0.14)');
+        const bx = this.stageCenterX - 580 + r * 580 + camDelta * (1 - 0.12) + Math.sin(tSec * 0.28 + r * 1.4) * 28;
+        const grad = ctx.createRadialGradient(bx, -60, 20, bx + 40, 40, 380);
+        grad.addColorStop(0, 'rgba(255, 249, 224, 0.15)');
         grad.addColorStop(0.55, 'rgba(254, 215, 170, 0.05)');
         grad.addColorStop(1, 'rgba(254, 215, 170, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(bx + 20, 80, 320, 0, Math.PI * 2);
+        ctx.arc(bx + 20, 10, 380, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
       // Gentle drifting Norfolk clouds & soaring coastal seagulls (0.20x–0.28x parallax)
       ctx.save();
-      for (let c = 0; c < 5; c++) {
-        const span = 2100;
-        const rawX = (c * 430 + tSec * (10 + (c % 3) * 3.5)) % span;
+      for (let c = 0; c < 6; c++) {
+        const span = 2700;
+        const rawX = (c * 460 + tSec * (10 + (c % 3) * 3.5)) % span;
         const cxC = this.stageCenterX - span / 2 + rawX + camDelta * (1 - 0.20);
-        const cyC = 54 + (c % 3) * 28;
-        const sc = 0.8 + (c % 3) * 0.18;
-        for (const [ox, oy, rx] of [[0, 0, 86 * sc], [-42 * sc, 6 * sc, 52 * sc], [46 * sc, 5 * sc, 58 * sc]]) {
+        const cyC = -36 + (c % 3) * 36;
+        const sc = 0.9 + (c % 3) * 0.18;
+        for (const [ox, oy, rx] of [[0, 0, 92 * sc], [-44 * sc, 6 * sc, 56 * sc], [48 * sc, 5 * sc, 62 * sc]]) {
           const cg = ctx.createRadialGradient(cxC + ox, cyC + oy, 4, cxC + ox, cyC + oy, rx);
-          cg.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
+          cg.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
           cg.addColorStop(0.55, 'rgba(255, 255, 255, 0.10)');
           cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
           ctx.fillStyle = cg;
@@ -6211,18 +6215,18 @@ export class FightingEngine {
           ctx.fill();
         }
       }
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
-      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.50)';
+      ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
-      for (let b = 0; b < 4; b++) {
-        const span = 1900;
-        const bx = this.stageCenterX - span / 2 + ((b * 475 + tSec * (28 + b * 6)) % span) + camDelta * (1 - 0.26);
-        const by = 78 + (b % 3) * 36 + Math.sin(tSec * 2.1 + b * 1.9) * 10;
-        const flap = Math.sin(tSec * 6.5 + b * 2.1) * 5;
+      for (let b = 0; b < 5; b++) {
+        const span = 2500;
+        const bx = this.stageCenterX - span / 2 + ((b * 500 + tSec * (28 + b * 6)) % span) + camDelta * (1 - 0.26);
+        const by = -20 + (b % 3) * 44 + Math.sin(tSec * 2.1 + b * 1.9) * 11;
+        const flap = Math.sin(tSec * 6.5 + b * 2.1) * 5.5;
         ctx.beginPath();
-        ctx.moveTo(bx - 10, by + flap);
+        ctx.moveTo(bx - 11, by + flap);
         ctx.quadraticCurveTo(bx - 4, by - 4, bx, by);
-        ctx.quadraticCurveTo(bx + 4, by - 4, bx + 10, by + flap);
+        ctx.quadraticCurveTo(bx + 4, by - 4, bx + 11, by + flap);
         ctx.stroke();
       }
       ctx.restore();
@@ -6232,29 +6236,36 @@ export class FightingEngine {
         const farP = stCfg.farParallax ?? 0.30;
         const farX = camDelta * (1 - farP) - 40;
         ctx.save();
-        ctx.globalAlpha = 0.62;
-        ctx.drawImage(layers.far[0], farX, -24, worldW + 80, H);
+        ctx.globalAlpha = 0.60;
+        ctx.drawImage(layers.far[0], farX, mgY - 24, worldW + 80, mgH);
         ctx.restore();
       }
 
-      // PLANE 3 (1.00x fighter-locked street plane!): Crisp 1862 Town Clock, high-street shopfronts & paving
+      // PLANE 3 (1.00x fighter-locked street plane!): Full scaled-up Sheringham Town Clock & High Street
       if (layers.mg?.[0]) {
-        ctx.drawImage(layers.mg[0], 0, 0, worldW, H);
+        ctx.drawImage(layers.mg[0], 0, mgY, worldW, mgH);
       }
 
-      // Animated Sheringham Clock Festival bystanders & Folk Dance Banner with live combat reactivity!
+      // Animated Sheringham Clock Festival bystanders, extra duplicated Morris dancers & Folk Dance Banner
+      // Coordinates mapped 1:1 from midground pavement (x_grid*1.1202, y_grid*1.1202 - 165) + 8*scale bottom-pad compensation!
       const props = layers.props || {};
       const hypeHit = (this.hitstopTimer > 0) || (this.p1?.comboCount >= 2) || (this.p2?.comboCount >= 2);
       const isRoundStart = this.phase === 'roundCall' || this.phase === 'fightCall';
       const isKo = this.phase === 'ko' || this.phase === 'roundEnd' || this.phase === 'matchOver';
       const isSuper = this.superFlashTimer > 0;
       const crowdDefs = [
-        { key: 'folkBanner',   frames: 4, cx: 180,  footY: 576, scale: 0.80, fps: 4.5, phase: 0.00, react: 'flutter' },
-        { key: 'townCrier',    frames: 4, cx: 305,  footY: 574, scale: 0.76, fps: 4.2, phase: 0.12, react: 'wince' },
-        { key: 'morrisTroupe', frames: 2, cx: 505,  footY: 576, scale: 0.72, fps: 3.4, phase: 0.33, react: 'duck' },
-        { key: 'lobsterCrowd', frames: 2, cx: 1155, footY: 560, scale: 0.62, fps: 3.2, phase: 0.67, react: 'duck' },
-        { key: 'morrisLead',   frames: 4, cx: 1340, footY: 594, scale: 0.74, fps: 4.8, phase: 0.48, react: 'duck' },
-        { key: 'pottyCrab',    frames: 4, cx: 1485, footY: 602, scale: 0.74, fps: 4.0, phase: 0.81, react: 'wince' },
+        // Far-lane crowd drawn first (smaller perspective scale, seated cleanly on road/pavement!)
+        { key: 'morrisTroupe', frames: 2, cx: 1546, footY: 612, scale: 0.68, fps: 3.3, phase: 0.55, flip: true,  react: 'duck' },
+        { key: 'lobsterCrowd', frames: 2, cx: 1731, footY: 614, scale: 0.80, fps: 3.1, phase: 0.22, flip: false, react: 'duck' },
+        // Left high-street pavement (in front of Betfred & shopfronts)
+        { key: 'folkBanner',   frames: 4, cx: 168,  footY: 642, scale: 0.95, fps: 4.5, phase: 0.00, flip: false, react: 'flutter' },
+        { key: 'townCrier',    frames: 4, cx: 347,  footY: 646, scale: 0.98, fps: 4.2, phase: 0.12, flip: false, react: 'wince' },
+        { key: 'morrisTroupe', frames: 2, cx: 554,  footY: 656, scale: 0.90, fps: 3.6, phase: 0.33, flip: false, react: 'duck' },
+        { key: 'morrisLead',   frames: 4, cx: 739,  footY: 658, scale: 0.90, fps: 4.9, phase: 0.74, flip: true,  react: 'duck' },
+        // Right high-street pavement (busy Morris dancers + Potty Crab!)
+        { key: 'morrisLead',   frames: 4, cx: 1938, footY: 658, scale: 0.92, fps: 4.6, phase: 0.48, flip: false, react: 'duck' },
+        { key: 'morrisTroupe', frames: 2, cx: 2106, footY: 688, scale: 0.90, fps: 3.8, phase: 0.82, flip: false, react: 'duck' },
+        { key: 'pottyCrab',    frames: 4, cx: 2252, footY: 702, scale: 0.94, fps: 4.0, phase: 0.81, flip: false, react: 'wince' },
       ];
       for (const bd of crowdDefs) {
         const img = props[bd.key];
@@ -6263,6 +6274,7 @@ export class FightingEngine {
         const ch = img.height;
         const dw = cw * bd.scale;
         const dh = ch * bd.scale;
+        const padComp = 8 * bd.scale; // Exact transparent bottom padding offset so feet sit flush on ground!
         const cheerBoost = (isRoundStart || isKo || hypeHit) ? 1.85 : 1.0;
         const idx = Math.floor((tSec * bd.fps * cheerBoost + bd.phase * bd.frames)) % bd.frames;
         const sx0 = idx * cw;
@@ -6278,13 +6290,14 @@ export class FightingEngine {
           bounceY = -Math.abs(Math.sin(tSec * 8.5 + bd.phase * 5)) * (isKo ? 11 : 7);
         }
 
-        // Soft grounded contact shadow
+        // Grounded contact shadow directly underneath shoes/poles
         ctx.save();
-        ctx.fillStyle = 'rgba(20, 26, 34, 0.30)';
+        ctx.fillStyle = 'rgba(20, 26, 34, 0.34)';
         ctx.beginPath();
-        ctx.ellipse(bd.cx, bd.footY - 2, dw * 0.34, 6.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(bd.cx, bd.footY - 1, dw * 0.36, 6.0, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.translate(bd.cx, bd.footY + bounceY);
+        ctx.translate(bd.cx, bd.footY + padComp + bounceY);
+        if (bd.flip) ctx.scale(-1, 1);
         if (tilt) ctx.rotate(tilt);
         ctx.drawImage(img, sx0, 0, cw, ch, -dw / 2, -dh, dw, dh);
         ctx.restore();
@@ -7880,8 +7893,8 @@ export class FightingEngine {
           const sway = Math.sin(tSec * 1.45) * 3.5;
           ctx.save();
           ctx.globalAlpha = fgAlpha;
-          // Slight horizontal bleed so left/right camera extremes never expose a gap at corner trees/bunting
-          ctx.drawImage(shLayers.fg[0], fgX - 54 + sway, -6, this.worldWidth + 108, H + 12);
+          // Covers zoomed-out viewport (-114..+834) and ±323px camera pan at 1.25x parallax with zero edge gap
+          ctx.drawImage(shLayers.fg[0], fgX - 180 + sway, -118, this.worldWidth + 360, 958);
           ctx.restore();
         }
         // Subtle fluttering red/white/blue festival bunting petals gliding past at 1.32x!
