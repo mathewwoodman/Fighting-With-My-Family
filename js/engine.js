@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224j';
-import { assets } from './sprites.js?v=20261224j';
-import { sound } from './audio.js?v=20261224j';
-import { FighterAI } from './ai.js?v=20261224j';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224k';
+import { assets } from './sprites.js?v=20261224k';
+import { sound } from './audio.js?v=20261224k';
+import { FighterAI } from './ai.js?v=20261224k';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -2724,11 +2724,11 @@ export class FightingEngine {
 
         const blenderX = Math.max(this.stageLeft + 70, Math.min(this.stageRight - 70, f.x + f.facing * 136));
         if (mf === 32) {
-          // Toss the lidless pink blender! Loops F8..F11 continuously from mf 48..370 while tornado pours out!
+          // Toss the lidless pink blender! Loops F8..F11 continuously from mf 48..376 while tornado pours out!
           this.superEffects.push({
             kind: 'ameliaBlender', owner: f, startX: f.x + f.facing * 68, startY: f.y - 175,
             landX: blenderX, x: blenderX, y: this.stage.floorY,
-            facing: f.facing, life: 340, maxLife: 340, behind: true,
+            facing: -f.facing, tilt: 0, roaring: false, life: 344, maxLife: 344, behind: true,
           });
           sound.play('pokeball');
         }
@@ -2738,52 +2738,105 @@ export class FightingEngine {
             id: 'blenderSkid', damage: 28, chip: 4, hitstun: 32, blockstun: 10, hitstop: 4,
             knockback: 180, launchY: -340, guardDmg: 6, otg: true, isSuperProp: true, sound: 'briefcaseThud',
           }, opp.x, opp.y - 120, 'light');
+          this.triggerShake(8, 8);
         }
         if (mf === 64) {
-          // Spawn giant tall sparkly pink cake batter tornado! Loops F3..F9 for ~5.0 seconds (304F)!
-          f.tornadoX = blenderX + f.facing * 24;
+          // Spawn giant tall sparkly pink cake batter tornado DIRECTLY inside the blender jar mouth! Loops F3..F9 for ~5.0 seconds (304F)!
+          f.tornadoX = blenderX;
           f.tornadoDir = f.facing;
           this.superEffects.push({
             kind: 'ameliaTornado', owner: f, x: f.tornadoX, y: this.stage.floorY,
             facing: f.facing, life: 304, maxLife: 304,
           });
-          sound.play('avalancheRoll');
+          sound.play('blenderTornado');
+          this.triggerShake(14, 16);
           this.spawnCallout(this.cameraX, 168, 'BATTER TORNADO!', '#f472b6', 1.48);
         }
-        // Tornado drifts smoothly across the stage for the full 5.0 seconds, juggling opponent!
+        // Tornado AND blender roar across the stage together for the full 5.0 seconds, juggling opponent!
         if (mf >= 64 && mf < 368) {
-          const tFx = this.superEffects.find((e) => e.kind === 'ameliaTornado');
+          const tFx = this.superEffects.find((e) => e.kind === 'ameliaTornado' && e.owner === f);
+          const bFx = this.superEffects.find((e) => e.kind === 'ameliaBlender' && e.owner === f);
           if (tFx) {
-            if (mf >= 78 && mf < 352) {
-              const speed = 195 * GAME_CONFIG.fixedDt;
-              tFx.x += (f.tornadoDir || f.facing) * speed;
-              const minTX = Math.max(this.stageLeft + 110, this.cameraX - GAME_CONFIG.width * 0.44);
-              const maxTX = Math.min(this.stageRight - 110, this.cameraX + GAME_CONFIG.width * 0.44);
-              if (tFx.x >= maxTX) { tFx.x = maxTX; f.tornadoDir = -1; }
-              else if (tFx.x <= minTX) { tFx.x = minTX; f.tornadoDir = 1; }
+            let curDir = f.tornadoDir || f.facing;
+            let moving = false;
+            if (mf >= 76 && mf < 352) {
+              moving = true;
+              // Fierce surging cyclone sweep back & forth across the stage!
+              const surge = 1.0 + 0.18 * Math.sin((mf - 76) * 0.11);
+              const speed = 320 * surge * GAME_CONFIG.fixedDt;
+              tFx.x += curDir * speed;
+              const minTX = Math.max(this.stageLeft + 115, this.cameraX - GAME_CONFIG.width * 0.43);
+              const maxTX = Math.min(this.stageRight - 115, this.cameraX + GAME_CONFIG.width * 0.43);
+              if (tFx.x >= maxTX) {
+                tFx.x = maxTX;
+                f.tornadoDir = -1;
+                curDir = -1;
+                sound.play('vacuumRoar');
+                this.triggerShake(8, 8);
+              } else if (tFx.x <= minTX) {
+                tFx.x = minTX;
+                f.tornadoDir = 1;
+                curDir = 1;
+                sound.play('vacuumRoar');
+                this.triggerShake(8, 8);
+              }
               f.tornadoX = tFx.x;
             }
-            if (mf % 4 === 0) {
-              const pCols = ['#f9a8d4', '#ffffff', '#fde047', '#38bdf8', '#f472b6'];
+            // Keep the blender LOCKED directly underneath the tornado as its true source!
+            if (bFx) {
+              bFx.landX = tFx.x;
+              bFx.x = tFx.x;
+              bFx.facing = -curDir; // Handle & unplugged cord whip/trail behind direction of travel!
+              bFx.tilt = moving ? curDir * 0.13 : 0;
+              bFx.roaring = mf < 358;
+            }
+            // Periodic roaring blender-cyclone audio pulses & low storm rumble!
+            if (mf === 152 || mf === 240 || mf === 316) {
+              sound.play('blenderTornado');
+            }
+            if (mf % 6 === 0 && mf < 354) {
+              this.triggerShake(moving ? 3.5 : 2.2, 6);
+            }
+            // Dense swirling sprinkles, flour puffs & frothy batter spray shooting out of the blender & vortex!
+            if (mf % 2 === 0) {
+              const pCols = ['#f9a8d4', '#ffffff', '#fde047', '#38bdf8', '#f472b6', '#fb7185'];
+              // Tornado funnel sprinkles/mist
               this.particles.push({
-                x: tFx.x + (Math.random() - 0.5) * 140,
-                y: this.stage.floorY - 60 - Math.random() * 340,
-                vx: (Math.random() - 0.5) * 180,
-                vy: -140 - Math.random() * 140,
-                r: 5 + Math.random() * 5,
-                life: 24, maxLife: 24,
+                x: tFx.x + (Math.random() - 0.5) * 210,
+                y: this.stage.floorY - 120 - Math.random() * 420,
+                vx: (Math.random() - 0.5) * 320 + curDir * 85,
+                vy: -220 - Math.random() * 200,
+                r: 4 + Math.random() * 6,
+                life: 24 + Math.floor(Math.random() * 12), maxLife: 36,
                 color: pCols[Math.floor(Math.random() * pCols.length)],
               });
+              // Ground skid batter spray & sparks kicked up underneath the racing blender!
+              if (moving) {
+                this.particles.push({
+                  x: tFx.x - curDir * (18 + Math.random() * 28),
+                  y: this.stage.floorY - 8 - Math.random() * 16,
+                  vx: -curDir * (160 + Math.random() * 220),
+                  vy: -70 - Math.random() * 140,
+                  r: 3.5 + Math.random() * 4.5,
+                  life: 16, maxLife: 16,
+                  color: Math.random() < 0.5 ? '#fbcfe8' : '#fef08a',
+                });
+              }
             }
-            // Repeating juggle multi-hits every 24F during the active 5.0s tornado!
-            if (mf >= 80 && mf <= 344 && (mf - 80) % 24 === 0 && opp) {
-              const inFunnel = Math.abs(opp.x - tFx.x) < 175 && opp.y > this.stage.floorY - 460;
+            // Gentle aerodynamic suction pulling nearby opponents toward the roaring vortex core!
+            if (opp && Math.abs(opp.x - tFx.x) < 310 && Math.abs(opp.x - tFx.x) > 36 && mf < 350) {
+              opp.x += (tFx.x - opp.x) * 0.032;
+            }
+            // Repeating juggle multi-hits every 22F during the active 5.0s tornado!
+            if (mf >= 80 && mf <= 344 && (mf - 80) % 22 === 0 && opp) {
+              const inFunnel = Math.abs(opp.x - tFx.x) < 195 && opp.y > this.stage.floorY - 520;
               if (inFunnel) {
-                opp.x += (tFx.x - opp.x) * 0.35;
+                opp.x += (tFx.x - opp.x) * 0.42;
                 this.resolveHit(f, opp, {
-                  id: 'batterTornadoTick', damage: 18, chip: 2, hitstun: 36, blockstun: 8, hitstop: 2,
-                  knockback: 28, launchY: -510, guardDmg: 3, otg: true, isSuperProp: true, sound: 'snowBurst',
+                  id: 'batterTornadoTick', damage: 16, chip: 2, hitstun: 36, blockstun: 8, hitstop: 2,
+                  knockback: 28, launchY: -535, guardDmg: 3, otg: true, isSuperProp: true, sound: 'snowBurst',
                 }, opp.x, Math.min(opp.y - 120, this.stage.floorY - 120), 'flash');
+                this.triggerShake(6, 5);
               }
             }
           }
@@ -2813,26 +2866,26 @@ export class FightingEngine {
             kind: 'ameliaCreamBlast', x: tx, y: this.stage.floorY - 165,
             facing: f.facing, life: 42, maxLife: 42,
           });
-          this.triggerShake(24, 22);
+          this.triggerShake(26, 24);
           sound.play('snowBurst');
           const cCols = ['#ffffff', '#fbcfe8', '#f472b6', '#fde047', '#ef4444'];
-          for (let c = 0; c < 46; c++) {
+          for (let c = 0; c < 64; c++) {
             const ang = Math.random() * Math.PI * 2;
-            const spd = 150 + Math.random() * 520;
+            const spd = 160 + Math.random() * 580;
             this.particles.push({
-              x: tx + (Math.random() - 0.5) * 180,
-              y: this.stage.floorY - 110 + (Math.random() - 0.5) * 100,
+              x: tx + (Math.random() - 0.5) * 200,
+              y: this.stage.floorY - 110 + (Math.random() - 0.5) * 110,
               vx: Math.cos(ang) * spd,
-              vy: Math.sin(ang) * spd * 0.7 - 220,
-              r: 6 + Math.random() * 8,
-              life: 44 + Math.floor(Math.random() * 24),
-              maxLife: 68,
+              vy: Math.sin(ang) * spd * 0.72 - 260,
+              r: 6 + Math.random() * 9,
+              life: 44 + Math.floor(Math.random() * 28),
+              maxLife: 72,
               color: cCols[c % cCols.length],
             });
           }
           if (opp) {
             this.resolveHit(f, opp, {
-              id: 'cakeCometFinish', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
+              id: 'cakeCometFinish', damage: 108, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
               knockback: 420, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
             }, opp.x, opp.y - 120, 'flash');
           }
@@ -5327,10 +5380,9 @@ export class FightingEngine {
       }
     }
 
-    // Active Cinematic Multi-Super Stage Atmospheres!
-    const activeSuperF =
-      (this.p1 && this.p1.state === 'attack' && (this.p1.currentMove?.type === 'multiSuper' || this.p1.currentMove?.type === 'hotWheelsSuper')) ? this.p1 :
-      (this.p2 && this.p2.state === 'attack' && (this.p2.currentMove?.type === 'multiSuper' || this.p2.currentMove?.type === 'hotWheelsSuper')) ? this.p2 : null;
+    // Active Cinematic Multi-Super Stage Atmospheres (all 10 fighters!)
+    const isActiveSuper = (f) => f && f.state === 'attack' && (f.currentMoveKey === 'super' || !!f.currentMove?.superKind);
+    const activeSuperF = isActiveSuper(this.p1) ? this.p1 : isActiveSuper(this.p2) ? this.p2 : null;
     if (activeSuperF || this.hwVehicles.length > 0) {
       const sm = activeSuperF?.currentMove;
       const sf = activeSuperF?.moveFrame || 0;
@@ -5548,8 +5600,197 @@ export class FightingEngine {
         ctx.fillStyle = 'rgba(16, 185, 129, 0.32)';
         ctx.fillRect(ovX, stripY, ovW, 10);
       } else if (sm?.superKind === 'batterBlitzComet') {
-        ctx.fillStyle = 'rgba(52, 16, 38, 0.36)';
+        // === BATTER BLITZ COMET: Dynamic Stage-Wide Cake-Batter Hurricane Atmosphere! ===
+        // Smooth intensity ramp during blender toss (0..64), full storm (64..358), comet climax (394..468), fade out (468..568)
+        let stormAmp = 1.0;
+        if (sf < 64) stormAmp = 0.25 + 0.75 * Math.min(1, sf / 64);
+        else if (sf >= 352 && sf < 394) stormAmp = 0.85 - 0.15 * ((sf - 352) / 42);
+        else if (sf >= 394 && sf < 460) stormAmp = 1.0;
+        else if (sf >= 460) stormAmp = Math.max(0, 1 - (sf - 460) / 88);
+
+        const tX = activeSuperF.tornadoX ?? (activeSuperF.x + activeSuperF.facing * 160);
+        const tDir = activeSuperF.tornadoDir || activeSuperF.facing;
+        const inTornado = sf >= 56 && sf < 372;
+        const inComet = sf >= 392 && sf < 452;
+
+        // 1. Dramatic swirling berry-violet-magenta storm wash across the entire stage background
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(42, 8, 48, ${0.76 * stormAmp})`);
+        bgGrad.addColorStop(0.52, `rgba(112, 22, 74, ${0.56 * stormAmp})`);
+        bgGrad.addColorStop(0.86, `rgba(190, 48, 118, ${0.42 * stormAmp})`);
+        bgGrad.addColorStop(1, `rgba(244, 114, 182, ${0.28 * stormAmp})`);
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
+
+        // 2. Rolling animated pink-plum storm cloud ceiling banks lit from beneath by the vortex!
+        ctx.save();
+        for (let c = 0; c < 9; c++) {
+          const drift = ((c * 240 - sf * (inTornado ? 7.5 : 3.0) * tDir) % (ovW + 380) + (ovW + 380)) % (ovW + 380) - 190;
+          const cx = ovX + drift;
+          const cy = 22 + Math.sin(sf * 0.08 + c * 1.4) * 18 + (c % 2) * 28;
+          const rx = 185 + (c % 3) * 58;
+          const ry = 76 + (c % 2) * 26;
+          const cg = ctx.createRadialGradient(cx, cy + 16, 12, cx, cy, rx);
+          cg.addColorStop(0, `rgba(244, 114, 182, ${(inTornado ? 0.34 : 0.20) * stormAmp})`);
+          cg.addColorStop(0.55, `rgba(88, 28, 76, ${0.48 * stormAmp})`);
+          cg.addColorStop(1, 'rgba(32, 8, 38, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. Additive volumetric hurricane spotlight cones, ambient vortex glow, wind ribbons & sparkles!
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        // Bright glowing atmospheric storm halo centered directly on the tornado/blender!
+        if (inTornado) {
+          const haloPulse = 0.88 + 0.12 * Math.sin(sf * 0.34);
+          const vGlow = ctx.createRadialGradient(tX, this.stage.floorY - 260, 28, tX, this.stage.floorY - 260, 490 * haloPulse);
+          vGlow.addColorStop(0, `rgba(255, 224, 244, ${0.42 * stormAmp})`);
+          vGlow.addColorStop(0.32, `rgba(244, 114, 182, ${0.34 * stormAmp})`);
+          vGlow.addColorStop(0.68, `rgba(192, 132, 252, ${0.18 * stormAmp})`);
+          vGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = vGlow;
+          ctx.beginPath();
+          ctx.arc(tX, this.stage.floorY - 260, 490 * haloPulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sweeping sky-to-blender hurricane spotlight beams locking onto the roaring tornado!
+          const beamRGB = [[244, 114, 182], [253, 224, 71], [192, 132, 252]];
+          for (let b = 0; b < 3; b++) {
+            const anchorX = clampedCamX - W * 0.36 + b * (W * 0.36) + Math.sin(sf * 0.14 + b * 2.1) * 55;
+            const [rr, gg, bb] = beamRGB[b];
+            const cone = ctx.createLinearGradient(anchorX, -40, tX, this.stage.floorY + 20);
+            cone.addColorStop(0, `rgba(255, 255, 255, ${0.26 * stormAmp})`);
+            cone.addColorStop(0.3, `rgba(${rr}, ${gg}, ${bb}, ${0.22 * stormAmp})`);
+            cone.addColorStop(1, `rgba(${rr}, ${gg}, ${bb}, 0)`);
+            ctx.fillStyle = cone;
+            ctx.beginPath();
+            ctx.moveTo(anchorX - 18, -40);
+            ctx.lineTo(anchorX + 18, -40);
+            ctx.lineTo(tX + 195 + b * 24, this.stage.floorY + 40);
+            ctx.lineTo(tX - 195 - b * 24, this.stage.floorY + 40);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Subtle pastel-lightning storm flickers synchronized to tornado hits / surges!
+          if (Math.sin(sf * 0.85) > 0.94 || (sf >= 80 && sf <= 344 && (sf - 80) % 22 < 2)) {
+            ctx.fillStyle = `rgba(254, 215, 236, ${0.18 * stormAmp})`;
+            ctx.fillRect(ovX, -100, ovW, H + 200);
+          }
+
+          // Dramatic whipping horizontal & diagonal wind ribbons across the whole stage!
+          ctx.lineCap = 'round';
+          for (let w = 0; w < 16; w++) {
+            const ly = 75 + ((w * 43 + sf * 5) % (this.stage.floorY - 95));
+            const speedX = (34 + (w % 4) * 14) * tDir;
+            const lx = ovX + ((((w * 179 + sf * speedX) % ovW) + ovW) % ovW);
+            const len = 140 + (w % 4) * 65;
+            const curve = Math.sin(sf * 0.25 + w) * 26;
+            ctx.strokeStyle = w % 3 === 0
+              ? `rgba(255, 255, 255, ${0.38 * stormAmp})`
+              : w % 3 === 1
+                ? `rgba(249, 168, 212, ${0.46 * stormAmp})`
+                : `rgba(253, 224, 71, ${0.30 * stormAmp})`;
+            ctx.lineWidth = w % 3 === 0 ? 4.5 : 3.0;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.quadraticCurveTo(lx + len * 0.5 * tDir, ly + curve, lx + len * tDir, ly - curve * 0.4);
+            ctx.stroke();
+          }
+        }
+
+        // Subtle warm spotlight halo behind Amelia as she conducts the storm
+        const amGlow = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 155, 16, activeSuperF.x, activeSuperF.y - 155, 240);
+        amGlow.addColorStop(0, `rgba(253, 224, 71, ${0.24 * stormAmp})`);
+        amGlow.addColorStop(0.55, `rgba(244, 114, 182, ${0.14 * stormAmp})`);
+        amGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = amGlow;
+        ctx.beginPath();
+        ctx.arc(activeSuperF.x, activeSuperF.y - 155, 240, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling pastel confetti/sprinkle sparkles sweeping across the entire viewport
+        const spCols = ['#fde047', '#f9a8d4', '#ffffff', '#7dd3fc', '#fb7185'];
+        for (let s = 0; s < 36; s++) {
+          const sx = ovX + ((((s * 149 + sf * (inTornado ? 22 : 9) * tDir) % ovW) + ovW) % ovW);
+          const sy = 50 + ((s * 83 + Math.sin(sf * 0.18 + s) * 32) % (this.stage.floorY - 70));
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(sf * 0.25 + s * 1.7));
+          ctx.fillStyle = spCols[s % spCols.length];
+          ctx.globalAlpha = tw * 0.72 * stormAmp;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.4 + (s % 3) * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Shimmering pink-gold frosting mist floor reflection rail!
+        const flY = this.stage.floorY - 6;
+        const floorGrad = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
+        floorGrad.addColorStop(0, 'rgba(244, 114, 182, 0)');
+        floorGrad.addColorStop(0.28, `rgba(244, 114, 182, ${0.46 * stormAmp})`);
+        floorGrad.addColorStop(0.5, `rgba(253, 224, 71, ${0.58 * stormAmp})`);
+        floorGrad.addColorStop(0.72, `rgba(244, 114, 182, ${0.46 * stormAmp})`);
+        floorGrad.addColorStop(1, 'rgba(244, 114, 182, 0)');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(ovX, flY - 12, ovW, 34);
+
+        // Colossal Cake Comet warning drop-beam & strawberry-cream impact shockwave strobe!
+        if (inComet) {
+          const ctxX = activeSuperF.cakeTargetX ?? (activeSuperF.x + activeSuperF.facing * 360);
+          if (sf < 424) {
+            const wp = (sf - 392) / 32;
+            const halfW = 240 * (1 - 0.14 * wp);
+            // Soft feathered radial-width glow (zero sharp vertical edges!)
+            const hFade = ctx.createLinearGradient(ctxX - halfW, 0, ctxX + halfW, 0);
+            hFade.addColorStop(0, 'rgba(244, 114, 182, 0)');
+            hFade.addColorStop(0.28, `rgba(244, 114, 182, ${0.26 * wp})`);
+            hFade.addColorStop(0.5, `rgba(253, 224, 71, ${0.42 * wp})`);
+            hFade.addColorStop(0.72, `rgba(244, 114, 182, ${0.26 * wp})`);
+            hFade.addColorStop(1, 'rgba(244, 114, 182, 0)');
+            ctx.fillStyle = hFade;
+            ctx.fillRect(ctxX - halfW, -40, halfW * 2, this.stage.floorY + 50);
+            // Bright soft ground target glow ring right where the cake will slam!
+            const tRing = ctx.createRadialGradient(ctxX, this.stage.floorY - 12, 12, ctxX, this.stage.floorY - 12, halfW * 0.9);
+            tRing.addColorStop(0, `rgba(255, 255, 255, ${0.48 * wp})`);
+            tRing.addColorStop(0.45, `rgba(253, 224, 71, ${0.32 * wp})`);
+            tRing.addColorStop(1, 'rgba(244, 114, 182, 0)');
+            ctx.fillStyle = tRing;
+            ctx.beginPath();
+            ctx.ellipse(ctxX, this.stage.floorY - 12, halfW * 0.9, 44, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const cp = (sf - 424) / 28;
+            const alpha = Math.max(0, 1 - cp);
+            // Blinding pastel cream strobe flash on impact!
+            if (cp < 0.36) {
+              ctx.fillStyle = `rgba(255, 240, 248, ${(0.36 - cp) * 1.9})`;
+              ctx.fillRect(ovX, -100, ovW, H + 200);
+            }
+            // Triple expanding frosting shockwave ring!
+            const rad = 110 + cp * 620;
+            ctx.strokeStyle = `rgba(244, 114, 182, ${alpha * 0.65})`;
+            ctx.lineWidth = 38 * alpha;
+            ctx.beginPath();
+            ctx.ellipse(ctxX, this.stage.floorY - 90, rad, rad * 0.48, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(253, 224, 71, ${alpha * 0.9})`;
+            ctx.lineWidth = 14 * alpha;
+            ctx.beginPath();
+            ctx.ellipse(ctxX, this.stage.floorY - 90, rad * 0.92, rad * 0.44, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.lineWidth = 5 * alpha;
+            ctx.beginPath();
+            ctx.ellipse(ctxX, this.stage.floorY - 90, rad * 0.85, rad * 0.40, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
       } else if (sm?.superKind === 'hotWheelsStampede' || this.hwVehicles.length > 0) {
         // Dramatic dusk tint + glowing iconic ORANGE HOT WHEELS STUNT-TRACK lane across the floor!
         ctx.fillStyle = 'rgba(24, 10, 6, 0.42)';
@@ -7789,49 +8030,86 @@ export class FightingEngine {
     } else if (fx.kind === 'ameliaBlender') {
       const strip = assets.getSfxImage('ameliaBlender');
       if (strip) {
-        const elapsed = fx.maxLife - fx.life; // 0..340
+        const elapsed = fx.maxLife - fx.life; // 0..344
         let fi = 0;
-        let bx = fx.landX;
+        let bx = fx.x ?? fx.landX;
         let by = fx.y;
-        let shake = 0;
-        if (elapsed < 8) {
+        let shakeX = 0;
+        let shakeY = 0;
+        let tilt = fx.tilt || 0;
+        if (elapsed < 12) {
           // F0..F3 tumble arc from Amelia's hands to floor in front of her
-          const t = elapsed / 8;
+          const t = elapsed / 12;
           fi = Math.min(3, Math.floor(t * 4));
           bx = fx.startX + (fx.landX - fx.startX) * t;
-          by = fx.startY + (fx.y - fx.startY) * t - Math.sin(t * Math.PI) * 95;
-        } else if (elapsed < 16) {
-          // F4..F7 landing skid knockback
-          fi = 4 + Math.min(3, Math.floor(((elapsed - 8) / 8) * 4));
+          by = fx.startY + (fx.y - fx.startY) * t - Math.sin(t * Math.PI) * 105;
+          tilt = 0;
+        } else if (elapsed < 22) {
+          // F4..F7 landing skid knockback & rev-up!
+          fi = 4 + Math.min(3, Math.floor(((elapsed - 12) / 10) * 4));
+          tilt = 0;
         } else {
-          // LOOP end frames F8..F11 continuously while the giant batter tornado erupts out of it!
-          fi = 8 + (Math.floor((elapsed - 16) / 4) % 4);
-          shake = Math.sin(this.frameCount * 0.9) * 2.5;
+          // LOOP end frames F8..F11 violently while the giant batter tornado rockets out of the jar!
+          fi = 8 + (Math.floor((elapsed - 22) / 3) % 4);
+          const amp = fx.roaring ? 4.8 : 2.6;
+          shakeX = Math.sin(this.frameCount * 1.45) * amp;
+          shakeY = Math.cos(this.frameCount * 1.85) * (fx.roaring ? 2.8 : 1.0);
         }
-        ctx.translate(bx + shake, by);
+        ctx.translate(bx + shakeX, by + shakeY);
+        if (tilt) ctx.rotate(tilt);
+        // Frothy pink-white swirling eruption glow right at the blender jar rim while roaring!
+        if (fx.roaring) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const jGlow = ctx.createRadialGradient(0, -148, 8, 0, -148, 92);
+          jGlow.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+          jGlow.addColorStop(0.45, 'rgba(244, 114, 182, 0.52)');
+          jGlow.addColorStop(1, 'rgba(244, 114, 182, 0)');
+          ctx.fillStyle = jGlow;
+          ctx.beginPath();
+          ctx.arc(0, -148, 92, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.scale(fx.facing, 1);
-        ctx.filter = 'drop-shadow(0 6px 14px rgba(244, 114, 182, 0.55))';
-        ctx.drawImage(strip, fi * 220, 0, 220, 240, -96, -206, 192, 210);
+        ctx.filter = fx.roaring
+          ? 'drop-shadow(0 0 18px rgba(244, 114, 182, 0.85))'
+          : 'drop-shadow(0 6px 14px rgba(244, 114, 182, 0.55))';
+        // Exact body-center (107px) and floor-flush base (213px) in 220x240 cell at 0.875x!
+        ctx.drawImage(strip, fi * 220, 0, 220, 240, -94, -186, 192, 210);
       }
     } else if (fx.kind === 'ameliaTornado') {
       const strip = assets.getSfxImage('ameliaTornado');
       if (strip) {
         const elapsed = fx.maxLife - fx.life; // 0..304 (~5.0 seconds!)
         let fi = 0;
+        let growY = 1.0;
+        let growX = 1.0;
         if (elapsed < 14) {
-          // F0..F2 erupt upward from the pink blender
-          fi = Math.min(2, Math.floor((elapsed / 14) * 3));
+          // F0..F2 erupt fiercely upward straight out of the lidless blender jar!
+          const t = elapsed / 14;
+          fi = Math.min(2, Math.floor(t * 3));
+          growX = 0.65 + 0.35 * t;
+          growY = 0.6 + 0.4 * t;
         } else if (elapsed < 288) {
-          // LOOP middle frames F3..F9 continuously for the full 5 seconds!
-          fi = 3 + (Math.floor((elapsed - 14) / 4) % 7);
+          // LOOP middle frames F3..F9 at high speed for the full 5 seconds!
+          fi = 3 + (Math.floor((elapsed - 14) / 3) % 7);
         } else {
           // F9..F11 thin & disperse upward
-          fi = 9 + Math.min(2, Math.floor(((elapsed - 288) / 16) * 3));
+          const d = (elapsed - 288) / 16;
+          fi = 9 + Math.min(2, Math.floor(d * 3));
+          growX = 1.0 - 0.18 * d;
         }
-        ctx.translate(fx.x, fx.y);
-        ctx.scale(fx.facing, 1);
-        ctx.filter = 'drop-shadow(0 0 22px rgba(244, 114, 182, 0.72))';
-        ctx.drawImage(strip, fi * 280, 0, 280, 320, -238, -530, 476, 544);
+        const driftDir = fx.owner?.tornadoDir || fx.facing;
+        const bFx = fx.owner ? this.superEffects.find((e) => e.kind === 'ameliaBlender' && e.owner === fx.owner) : null;
+        const bTilt = bFx?.tilt || 0;
+        const sway = Math.sin(this.frameCount * 0.28) * 0.03 + bTilt * 0.45;
+        // Anchor tornado spout directly inside the tilted blender jar mouth (~floorY - 134px), towering to the ceiling!
+        ctx.translate(fx.x + Math.sin(bTilt) * 140, fx.y - 134);
+        ctx.rotate(sway);
+        ctx.scale(fx.facing * growX, growY);
+        ctx.filter = 'drop-shadow(0 0 28px rgba(244, 114, 182, 0.82))';
+        ctx.drawImage(strip, fi * 280, 0, 280, 320, -265, -552, 530, 605);
       }
     } else if (fx.kind === 'ameliaCakeComet') {
       const strip = assets.getSfxImage('ameliaCakeComet');

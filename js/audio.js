@@ -932,6 +932,14 @@ class SoundEngine {
         this.playNoise(0.45, 2600, 0.44, 0.85, 0, 'bandpass', 540);
         this.playImpact({ subStart: 130, subEnd: 32, subDur: 0.32, bodyStart: 190, bodyEnd: 60, bodyDur: 0.22, crackFreq: 2100, crackDur: 0.16, vol: 0.72 });
         break;
+      case 'blenderTornado':
+        // Roaring lidless blender motor + howling strawberry vortex wind!
+        this.playTone(185, 310, 0.24, 'sawtooth', 0.20, 0);
+        this.playTone(310, 220, 0.56, 'sawtooth', 0.15, 0.24);
+        this.playTone(110, 68, 0.78, 'triangle', 0.24, 0);
+        this.playNoise(0.82, 1650, 0.36, 1.1, 0, 'bandpass', 420);
+        this.playNoise(0.70, 620, 0.32, 0.8, 0.05, 'lowpass', 240);
+        break;
       case 'dogBark':
         // Playful cute cartoon Poochon "yip-bark!" (non-human synth chirp!)
         this.playTone(540, 920, 0.06, 'triangle', 0.26, 0);
