@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225j';
-import { assets } from './sprites.js?v=20261225j';
-import { sound } from './audio.js?v=20261225j';
-import { FighterAI } from './ai.js?v=20261225j';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225k';
+import { assets } from './sprites.js?v=20261225k';
+import { sound } from './audio.js?v=20261225k';
+import { FighterAI } from './ai.js?v=20261225k';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -623,7 +623,10 @@ export class FightingEngine {
     this.bannerText = isFinal ? 'FINAL ROUND' : `ROUND ${this.roundNumber}`;
     this.bannerSub = this.stage.name;
     this.bannerColor = '#ffd43b';
-    if (this.mode !== 'demo') sound.play('roundBell');
+    if (this.mode !== 'demo') {
+      sound.play('roundBell');
+      sound.play(`round${Math.min(3, this.roundNumber)}`);
+    }
   }
 
   step() {
@@ -773,6 +776,7 @@ export class FightingEngine {
           if (this.mode !== 'demo') {
             sound.stopBgm();
             sound.play('victory');
+            if (winner.def.id === 'sebastian') sound.play('golfClap');
           }
           this.cb.onMatchEnd?.({ winner, loser, mode: this.mode, stage: this.stage });
         } else {
@@ -2799,7 +2803,7 @@ export class FightingEngine {
             kind: 'cathPitCrew', x: pitX + dir * 301, y: this.stage.floorY + 2,
             facing: -dir, life: 70, maxLife: 70,
           });
-          sound.play('parry');
+          sound.play('f1AirDrill');
           this.spawnCallout(pitX, this.stage.floorY - 275, 'FRESH TYRES!', '#fde047', 1.18);
         }
 
@@ -2835,7 +2839,7 @@ export class FightingEngine {
 
         // Burnout charge!
         if (mf === 166) {
-          sound.play('warpCharge');
+          sound.play('f1Startup');
           this.triggerShake(6, 26);
         }
 
@@ -2854,7 +2858,7 @@ export class FightingEngine {
           f.facing = activePass.pDir;
           if (carFx) carFx.facing = activePass.pDir;
           if (mf === activePass.start) {
-            sound.play(activePass.idx === 1 ? 'warpSnap' : 'hwCarPass');
+            sound.play(activePass.idx === 1 ? 'f1RaceStart' : 'f1DriveBy');
             this.triggerShake(activePass.final ? 22 : 14, activePass.final ? 18 : 12);
             this.spawnCallout(this.cameraX, 168, activePass.label, activePass.final ? '#fde047' : '#00d2be', activePass.final ? 1.56 : 1.42);
           }
@@ -2894,7 +2898,6 @@ export class FightingEngine {
         } else if (inHairpinGap) {
           f.hideOffscreen = true;
           if (carFx) carFx.hide = true;
-          if (mf === 232 || mf === 280) sound.play('hwCarPass');
         } else if (mf < 194 && carFx) {
           carFx.hide = false;
           if (mf < 42) {
@@ -3063,7 +3066,7 @@ export class FightingEngine {
             trail: [{ x: sx, y: sy }],
             trailColor: (mf % 6 === 0) ? '#fde047' : (mf % 4 === 0) ? '#34d399' : '#fb923c',
           });
-          if ((mf - 112) % 8 === 0) sound.play('golfSwing');
+          if (mf === 112) sound.play('golfRicochet');
         }
 
         // Mirrored white Golf Buggy rushes in & Sebastian hangs right onto the back!
@@ -3139,7 +3142,7 @@ export class FightingEngine {
         }
         if (mf === 292) {
           this.spawnCallout(f.x, f.y - 345, 'EAGLE!', '#fde047', 1.32);
-          sound.play('cameraFlash');
+          sound.play('golfClap');
         }
       }
       // ========= AMELIA: BATTER BLITZ COMET (420F snappier 6-sheet choreography + stronger tornado suction!) =========
@@ -3178,7 +3181,7 @@ export class FightingEngine {
             landX: blenderX, x: blenderX, y: this.stage.floorY,
             facing: -f.facing, tilt: 0, roaring: false, life: 240, maxLife: 240, behind: true,
           });
-          sound.play('pokeball');
+          sound.play('ameliaBlender');
         }
         if (mf === 36 && opp && Math.abs(opp.x - blenderX) < 165) {
           this.resolveHit(f, opp, {
@@ -3232,9 +3235,6 @@ export class FightingEngine {
               bFx.facing = -curDir;
               bFx.tilt = moving ? curDir * 0.13 : 0;
               bFx.roaring = mf < 252;
-            }
-            if (mf === 120 || mf === 196) {
-              sound.play('blenderTornado');
             }
             if (mf % 6 === 0 && mf < 250) {
               this.triggerShake(moving ? 3.5 : 2.2, 6);
@@ -3310,7 +3310,7 @@ export class FightingEngine {
             life: 36,
             maxLife: 36,
           });
-          sound.play('warpCharge');
+          sound.play('ameliaCakeFall');
           this.spawnCallout(this.cameraX, 168, 'CAKE COMET!!', '#fde047', 1.56);
         }
         if (mf === 302) {
@@ -3320,7 +3320,7 @@ export class FightingEngine {
             facing: f.facing, life: 42, maxLife: 42,
           });
           this.triggerShake(26, 24);
-          sound.play('snowBurst');
+          sound.play('explosion');
           const cCols = ['#ffffff', '#fbcfe8', '#f472b6', '#fde047', '#ef4444'];
           for (let c = 0; c < 64; c++) {
             const ang = Math.random() * Math.PI * 2;
@@ -5367,7 +5367,7 @@ export class FightingEngine {
       }
       this.particles.push({ kind: 'ring', x: defender.x, y: defender.y - 175, r: 72, vr: 20, life: 18, maxLife: 18, color: cColor });
       this.triggerShake(11, 12);
-      sound.play(defMove.id === 'gear2Pump' ? 'dash' : defMove.id === 'blessedGuard' ? 'parry' : 'cameraFlash');
+      sound.play(defMove.id === 'gear2Pump' ? 'gear2' : defMove.id === 'blessedGuard' ? 'parry' : 'cameraFlash');
       return 'counter';
     }
 
