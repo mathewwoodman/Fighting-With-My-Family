@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261225s';
-import { assets } from './sprites.js?v=20261225s';
-import { sound } from './audio.js?v=20261225s';
-import { InputManager } from './input.js?v=20261225s';
-import { FightingEngine } from './engine.js?v=20261225s';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261225t';
+import { assets } from './sprites.js?v=20261225t';
+import { sound } from './audio.js?v=20261225t';
+import { InputManager } from './input.js?v=20261225t';
+import { FightingEngine } from './engine.js?v=20261225t';
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,7 +39,11 @@ const input = new InputManager();
 const canvas = $('game-canvas');
 const engine = new FightingEngine(canvas, input, {
   onMatchEnd: handleMatchEnd,
+  onRumble: (slot, weak, strong, ms) => input.rumble(slot, weak, strong, ms),
 });
+input.onPadChange = (count, id) => {
+  if (count > 0) console.log(`[Gamepad] ${count} connected (${id})`);
+};
 
 function showScreen(name) {
   state.screen = name;
@@ -777,6 +781,51 @@ function loop(now) {
     }
     engine.render();
     syncHUD();
+  }
+
+  // Full Xbox controller navigation across Title / Menu / Select / Pause / Victory!
+  const pauseModal = $('modal-pause');
+  const modalOpen = pauseModal && !pauseModal.classList.contains('hidden');
+  if (state.screen === 'fight' && !modalOpen) {
+    if (input.pollStartPauseToggle()) {
+      openPause();
+    }
+  } else {
+    const nav = input.pollMenuNav();
+    if (nav) {
+      if (modalOpen) {
+        if (nav.back || nav.start || nav.confirm) $('btn-modal-close')?.click();
+      } else if (state.screen === 'title') {
+        if (nav.confirm || nav.start) $('btn-start')?.click();
+      } else if (state.screen === 'menu') {
+        const menuBtns = Array.from(document.querySelectorAll('#screen-menu .menu-btn'));
+        if (menuBtns.length) {
+          if (nav.up) { state.menuIdx = (state.menuIdx + menuBtns.length - 1) % menuBtns.length; updateMenuHighlight(); sound.play('uiMove'); }
+          else if (nav.down) { state.menuIdx = (state.menuIdx + 1) % menuBtns.length; updateMenuHighlight(); sound.play('uiMove'); }
+          else if (nav.confirm || nav.start) menuBtns[state.menuIdx].click();
+          else if (nav.back) enterTitle();
+        }
+      } else if (state.screen === 'select') {
+        const bothPick = state.mode === 'versus' || state.mode === 'demo';
+        if (nav.left && !state.p1Locked) {
+          state.p1Idx = (state.p1Idx + FIGHTERS.length - 1) % FIGHTERS.length;
+          sound.play('uiMove'); renderSelectUI();
+        } else if (nav.right && !state.p1Locked) {
+          state.p1Idx = (state.p1Idx + 1) % FIGHTERS.length;
+          sound.play('uiMove'); renderSelectUI();
+        } else if (nav.confirm || nav.start) {
+          if (!state.p1Locked) { lockP1(); renderSelectUI(); }
+          else if (bothPick && !state.p2Locked) { lockP2(); renderSelectUI(); }
+          else $('btn-fight-go')?.click();
+        } else if (nav.back) {
+          if (state.p1Locked) { state.p1Locked = false; renderSelectUI(); }
+          else $('btn-select-back')?.click();
+        }
+      } else if (state.screen === 'victory') {
+        if (nav.confirm || nav.start) $('btn-vic-primary')?.click();
+        else if (nav.back) $('btn-vic-menu')?.click();
+      }
+    }
   }
 
   requestAnimationFrame(loop);

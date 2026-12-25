@@ -619,6 +619,45 @@
       "fps": 16,
       "loop": true,
       "scaleApplied": 0.745
+    },
+    "spotDodge": {
+      "src": "assets/fighters/britt/spotDodge.webp",
+      "frames": 6,
+      "cols": 6,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.503
+    },
+    "rollDodge": {
+      "src": "assets/fighters/britt/rollDodge.webp",
+      "frames": 6,
+      "cols": 6,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 17,
+      "loop": false,
+      "scaleApplied": 0.496
+    },
+    "airDodge": {
+      "src": "assets/fighters/britt/airDodge.webp",
+      "frames": 6,
+      "cols": 6,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.486
     }
   },
   "portrait": "assets/fighters/britt/portrait.png"

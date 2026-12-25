@@ -458,6 +458,32 @@
       "fps": 16,
       "loop": true,
       "scaleApplied": 0.805
+    },
+    "spotDodge": {
+      "src": "assets/fighters/dale/spotDodge.webp",
+      "frames": 6,
+      "cols": 6,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.539
+    },
+    "rollDodge": {
+      "src": "assets/fighters/dale/rollDodge.webp",
+      "frames": 6,
+      "cols": 6,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 17,
+      "loop": false,
+      "scaleApplied": 0.493
     }
   },
   "portrait": "assets/fighters/dale/portrait.png"

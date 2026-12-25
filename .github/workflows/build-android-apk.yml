@@ -1,0 +1,117 @@
+name: Build Android APK (Capacitor)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'js/**'
+      - 'assets/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'scripts/copy-web.mjs'
+      - '.github/workflows/build-android-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Capacitor & stage www/
+        run: |
+          npm install --no-audit --no-fund
+          node scripts/copy-web.mjs
+
+      - name: Generate Android project & configure landscape fullscreen
+        run: |
+          npx cap add android
+          python3 - <<'PY'
+          import pathlib, re
+
+          # 1. Lock AndroidManifest.xml to sensorLandscape + keep game hardware-accelerated
+          manifest_p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          mtxt = manifest_p.read_text()
+          if 'android:screenOrientation=' not in mtxt:
+              mtxt = re.sub(
+                  r'(<activity[^>]*MainActivity"[^>]*)(>)',
+                  r'\1 android:screenOrientation="sensorLandscape" android:hardwareAccelerated="true"\2',
+                  mtxt,
+                  count=1,
+              )
+          manifest_p.write_text(mtxt)
+
+          # 2. Enable sticky immersive fullscreen & screen-on in MainActivity.java (ideal for Xbox controllers!)
+          for java_p in pathlib.Path("android/app/src/main/java").rglob("MainActivity.java"):
+              jtxt = """package com.mathewwoodman.fightingwithmyfamily;
+
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  hideSystemBars();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideSystemBars();
+              }
+
+              private void hideSystemBars() {
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  WindowInsetsControllerCompat controller =
+                      WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (controller != null) {
+                      controller.hide(WindowInsetsCompat.Type.systemBars());
+                      controller.setSystemBarsBehavior(
+                          WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                      );
+                  }
+              }
+          }
+          """
+              java_p.write_text(jtxt)
+              print("Patched", java_p)
+          PY
+          npx cap sync android
+
+      - name: Build installable offline APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Fighting-With-My-Family.apk && ls -lh Fighting-With-My-Family.apk
+
+      - name: Upload downloadable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fighting-With-My-Family-APK
+          path: Fighting-With-My-Family.apk
+          retention-days: 30

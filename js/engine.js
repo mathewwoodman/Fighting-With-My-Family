@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225s';
-import { assets } from './sprites.js?v=20261225s';
-import { sound } from './audio.js?v=20261225s';
-import { FighterAI } from './ai.js?v=20261225s';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225t';
+import { assets } from './sprites.js?v=20261225t';
+import { sound } from './audio.js?v=20261225t';
+import { FighterAI } from './ai.js?v=20261225t';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -126,6 +126,9 @@ class Fighter {
       hitAirBack: 'hitAir',
       airKickBack: 'airKickForward',
       selectConfirm: 'victory',
+      spotDodge: 'crouch',
+      rollDodge: 'dashForward',
+      airDodge: 'dashForward',
     };
     const next = fallbacks[key];
     if (next && assets.getFighterAssets(this.def.id)?.images[next]) return next;
@@ -894,8 +897,20 @@ export class FightingEngine {
           f.comboDamage = 0;
         }
       }
-      if (f.state !== 'block' && f.guard < GAME_CONFIG.maxGuard) {
-        f.guard = Math.min(GAME_CONFIG.maxGuard, f.guard + 0.26);
+      if (f.shieldActive && f.state === 'block' && f.grounded) {
+        f.guard = Math.max(0, f.guard - 0.18);
+        if (f.guard <= 0) {
+          f.shieldActive = false;
+          f.isBlocking = false;
+          f.state = 'guardBreak';
+          f.stunTimer = 58;
+          f.setAnim('guardBreak', true);
+          this.spawnCallout(f.x, f.y - 240, 'SHIELD BREAK!', '#ef4444', 1.15);
+          sound.play('guardBreak');
+          this.cb.onRumble?.(f.slot, 0.9, 1.0, 260);
+        }
+      } else if (f.state !== 'block' && f.guard < GAME_CONFIG.maxGuard) {
+        f.guard = Math.min(GAME_CONFIG.maxGuard, f.guard + 0.34);
       }
     }
 
@@ -910,9 +925,11 @@ export class FightingEngine {
   readHuman(inp, f) {
     const dirs = inp.getRelativeDirs(f.facing);
     const dash = inp.consumeDash();
+    const canJumpNow = (f.canAct && f.grounded) || (!f.grounded && f.def.doubleJump && f.airJumpsLeft > 0 && f.state !== 'hit' && f.state !== 'thrown' && f.state !== 'attack');
+    const jumpTap = canJumpNow ? inp.consume('jump') : false;
     let action = null;
 
-    // Unified arcade controls: Space = Super, 2 = Special (hold = EX), 3 = Throw, 1 = Attack (dir mix, hold = Charge!)
+    // Smash controls: LB+RB = Super, Y = Special (hold/LT/RT = EX), LB/RB = Throw, B = Attack (dir mix, hold = Charge!)
     const tryList = ['super', 's1', 'throw', 'atk'];
     for (const a of tryList) {
       if (inp.peek(a)) {
@@ -932,6 +949,12 @@ export class FightingEngine {
       holdHeavy: !!inp.pressed.atk,
       holdSpecial: !!inp.pressed.s1,
       ex: !!inp.exHeld,
+      shield: !!inp.shieldHeld,
+      shieldTap: !!inp.shieldJustPressed,
+      jumpTap,
+      downTap: !!inp.downJustPressed,
+      leftTap: !!inp.leftJustPressed,
+      rightTap: !!inp.rightJustPressed,
       upTap: !!inp.upJustPressed,
       fromHuman: true,
     };
@@ -986,8 +1009,9 @@ export class FightingEngine {
     f._liveChargeDir = chargeDir;
     f.isBlocking = false;
     f.blockLow = false;
+    f.shieldActive = false;
 
-    // Button 2 tap-vs-hold EX resolver (human players holding 2 past 9F unleash Golden EX Special!)
+    // Button 2 / Y tap-vs-hold EX resolver (human players holding past 9F unleash Golden EX Special!)
     if (f.specialPending) {
       const canFire = f.canAct || (f.state === 'attack' && f.hasHitCurrentMove);
       if (!canFire) {
@@ -1021,10 +1045,11 @@ export class FightingEngine {
       }
     }
 
-    // Street Fighter III / 6 Just-Parry window: crisp 6-frame Perfect Block on fresh Back tap (anti-mash cooldown)
+    // Perfect Shield / Just-Parry window: 7F crisp window on fresh X (Shield) tap for humans, Back tap for CPU!
     if (f.parryCooldown > 0) f.parryCooldown--;
-    if (dirs.back && !f.prevBackHeld && !f.parryCooldown) {
-      f.justBlockTimer = 6;
+    const parryTap = ctrl.fromHuman ? !!ctrl.shieldTap : (dirs.back && !f.prevBackHeld);
+    if (parryTap && !f.parryCooldown) {
+      f.justBlockTimer = ctrl.fromHuman ? 7 : 6;
       f.parryCooldown = 14;
     } else if (f.justBlockTimer > 0) {
       f.justBlockTimer--;
@@ -1050,9 +1075,27 @@ export class FightingEngine {
       }
     }
 
-    // Exclusive Air Mobility: Robin Double Jump & Janice Air Dash!
-    if (!f.grounded && f.state !== 'hit' && f.state !== 'thrown' && f.state !== 'knockdown' && f.state !== 'attack') {
-      if (f.def.doubleJump && f.airJumpsLeft > 0 && ctrl.upTap) {
+    // Exclusive Air Mobility + Smash Air Dodge (X + Left/Right in air, 1 per jump!)
+    if (!f.grounded && f.state !== 'hit' && f.state !== 'thrown' && f.state !== 'knockdown' && f.state !== 'attack' && f.state !== 'airDodge') {
+      if (ctrl.fromHuman && ctrl.shield && (f.airDodgeLeft ?? 1) > 0 && (dirs.forward || dirs.back)) {
+        const dodgeWorldDir = dirs.forward ? f.facing : -f.facing;
+        f.airDodgeLeft = 0;
+        f.state = 'airDodge';
+        f.dodgeKind = 'airDodge';
+        f.dodgeTimer = 20;
+        f.dodgeMax = 20;
+        f.dodgeDir = dodgeWorldDir;
+        f.vx = dodgeWorldDir * 620;
+        f.vy = Math.min(f.vy * 0.25, 0);
+        f.invulnTimer = 13;
+        f.setAnim('airDodge', true);
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 110, r: 34, vr: 11, life: 12, maxLife: 12, color: '#67e8f9' });
+        sound.play('dash');
+        this.cb.onRumble?.(f.slot, 0.25, 0.15, 70);
+        return;
+      }
+      const airJumpPressed = ctrl.fromHuman ? !!ctrl.jumpTap : !!ctrl.upTap;
+      if (f.def.doubleJump && f.airJumpsLeft > 0 && airJumpPressed) {
         f.airJumpsLeft--;
         f.vy = -850;
         if (dirs.forward) { f.vx = f.facing * f.def.jumpSpeedX * 0.96; f.jumpType = 'forward'; f.setAnim('flipForward', true); }
@@ -1089,9 +1132,16 @@ export class FightingEngine {
     }
 
     if (!f.canAct) {
-      if (f.state === 'block' && dirs.back) {
+      if (f.state === 'block' && ((ctrl.fromHuman && ctrl.shield) || (!ctrl.fromHuman && dirs.back))) {
         f.isBlocking = true;
+        f.shieldActive = !!(ctrl.fromHuman && ctrl.shield);
         f.blockLow = dirs.down;
+      } else if (f.state === 'block' && ctrl.fromHuman && !ctrl.shield) {
+        // Released X cleanly out of active shield (no stuck block!)
+        if (!f.stunTimer) {
+          f.state = 'idle';
+          f.setAnim('idle');
+        }
       }
       return;
     }
@@ -1102,10 +1152,62 @@ export class FightingEngine {
       f.wallBounceUsed = false;
       f.airJumpsLeft = f.def.doubleJump ? 1 : 0;
       f.airDashLeft = f.def.airDash ? 1 : 0;
+      f.airDodgeLeft = 1;
     }
 
-    // Blocking readiness when holding back (attacks, incoming projectiles, or nearby enemy ground hazards)
+    // Smash Human Shield (X) & Dodges (X+Down = Spot Dodge, X+Left/Right = Roll Dodge!)
+    if (ctrl.fromHuman && ctrl.shield && f.grounded) {
+      const freshDown = !!ctrl.downTap;
+      const freshSide = !!(ctrl.leftTap || ctrl.rightTap);
+      const wantSpot = dirs.down && (freshDown || ctrl.shieldTap);
+      const wantRoll = (dirs.forward || dirs.back) && (freshSide || ctrl.shieldTap);
+      if (wantSpot) {
+        f.state = 'spotDodge';
+        f.dodgeKind = 'spotDodge';
+        f.dodgeTimer = 18;
+        f.dodgeMax = 18;
+        f.dodgeDir = 0;
+        f.vx = 0;
+        f.crouching = false;
+        f.invulnTimer = 13;
+        f.setAnim('spotDodge', true);
+        this.particles.push({ kind: 'ring', x: f.x, y: f.y - 110, r: 28, vr: 9, life: 10, maxLife: 10, color: '#67e8f9' });
+        sound.play('dash');
+        this.cb.onRumble?.(f.slot, 0.2, 0.1, 60);
+        return;
+      }
+      if (wantRoll) {
+        const dodgeWorldDir = dirs.forward ? f.facing : -f.facing;
+        f.state = 'rollDodge';
+        f.dodgeKind = 'rollDodge';
+        f.dodgeTimer = 22;
+        f.dodgeMax = 22;
+        f.dodgeDir = dodgeWorldDir;
+        f.vx = dodgeWorldDir * 560;
+        f.crouching = false;
+        f.invulnTimer = 15;
+        f.setAnim('rollDodge', true);
+        this.spawnDust(f.x, f.y, 4);
+        sound.play('dash');
+        this.cb.onRumble?.(f.slot, 0.25, 0.15, 75);
+        return;
+      }
+      // Hold X on ground -> active Smash Shield Bubble!
+      f.vx = 0;
+      f.crouching = false;
+      f.isBlocking = true;
+      f.shieldActive = true;
+      f.blockLow = true; // Smash shield covers both high & low attacks!
+      if (f.state !== 'block') {
+        f.state = 'block';
+        f.setAnim('block', true);
+      }
+      return;
+    }
+
+    // CPU blocking readiness when holding back (attacks, incoming projectiles, or nearby enemy ground hazards)
     if (
+      !ctrl.fromHuman &&
       dirs.back &&
       (opp.isAttacking ||
         this.projectiles.some((pr) => pr.owner !== f.slot && Math.abs(pr.x - f.x) < 420) ||
@@ -1129,7 +1231,7 @@ export class FightingEngine {
       return;
     }
 
-    // Attack inputs (checked BEFORE Jump so Up+1 or Up+2 never accidentally jumps!)
+    // Attack inputs (checked BEFORE Jump so Up+B or Up+Y never accidentally jumps!)
     if (action) {
       f.upGraceTimer = 0;
       const moveKey = this.resolveActionKey(f, action, dirs);
@@ -1157,11 +1259,14 @@ export class FightingEngine {
       }
     }
 
-    // Jump with crisp 4F grace buffer so slightly-early Up before HP/HK/S triggers Up-Charge / Up-Special!
-    if (dirs.up && f.grounded) {
-      f.upGraceTimer = (f.upGraceTimer || 0) + 1;
-      if (f.upGraceTimer < 4 && !ctrl.skipUpGrace) {
-        return;
+    // Jump: Smash dedicated button (A / Space) for humans — Tap-Jump OFF so Up+B / Up+Y feel razor clean!
+    const wantJump = ctrl.fromHuman ? !!ctrl.jumpTap : !!dirs.up;
+    if (wantJump && f.grounded) {
+      if (!ctrl.fromHuman) {
+        f.upGraceTimer = (f.upGraceTimer || 0) + 1;
+        if (f.upGraceTimer < 4 && !ctrl.skipUpGrace) {
+          return;
+        }
       }
       f.upGraceTimer = 0;
       f.grounded = false;
@@ -1612,6 +1717,40 @@ export class FightingEngine {
         }
       }
     }
+    if (f.state === 'spotDodge' || f.state === 'rollDodge' || f.state === 'airDodge') {
+      f.dodgeTimer = (f.dodgeTimer || 1) - 1;
+      const tot = f.dodgeMax || 20;
+      const prog = Math.max(0, Math.min(1, 1 - f.dodgeTimer / tot));
+      // Sync 6-frame dodge strip smoothly across the dodge window!
+      if (f.anim === f.dodgeKind) {
+        f.animFrame = Math.min(5, Math.floor(prog * 5.99));
+      }
+      // Subtle ghost afterimages on peak i-frames
+      if (f.dodgeTimer % 4 === 0 && f.invulnTimer > 0) {
+        f.afterImages = f.afterImages || [];
+        f.afterImages.push({
+          x: f.x, y: f.y, facing: f.facing,
+          anim: f.anim, animFrame: f.animFrame,
+          life: 10, maxLife: 10, color: '#38bdf8',
+        });
+      }
+      if (f.state === 'rollDodge') {
+        f.vx *= prog > 0.72 ? 0.78 : 0.94;
+      } else if (f.state === 'airDodge') {
+        f.vx *= prog > 0.65 ? 0.85 : 0.96;
+        if (f.dodgeTimer > 8) f.vy = Math.min(f.vy, 60);
+      } else {
+        f.vx = 0;
+      }
+      if (f.dodgeTimer <= 0 || (f.state === 'airDodge' && f.grounded)) {
+        f.vx = 0;
+        f.invulnTimer = Math.min(f.invulnTimer, 0);
+        f.state = f.grounded ? 'idle' : 'jump';
+        f.setAnim(f.grounded ? 'idle' : 'jump');
+      }
+      return;
+    }
+
     if (f.state === 'dashForward' || f.state === 'dashBack') {
       f.dashTimer--;
       f.vx *= 0.92;
@@ -4177,7 +4316,11 @@ export class FightingEngine {
       this.p2.x = mid + sign * (maxSep * 0.5);
     }
 
-    if (this.p1.state === 'thrown' || this.p2.state === 'thrown') return;
+    if (
+      this.p1.state === 'thrown' || this.p2.state === 'thrown' ||
+      this.p1.state === 'rollDodge' || this.p2.state === 'rollDodge' ||
+      this.p1.state === 'airDodge' || this.p2.state === 'airDodge'
+    ) return;
     const a = this.p1.getPushbox();
     const b = this.p2.getPushbox();
     if (!rectsOverlap(a, b)) return;
@@ -5752,6 +5895,13 @@ export class FightingEngine {
       this.shakeMaxTimer = scaledFrames;
     }
     this.shakeIntensity = Math.max(this.shakeIntensity, scaled);
+    if (this.mode !== 'demo' && this.cb.onRumble && intensity >= 6) {
+      const strong = Math.min(1, intensity / 18);
+      const weak = Math.min(1, intensity / 14);
+      const ms = Math.min(340, Math.max(60, frames * 12));
+      this.cb.onRumble(1, weak, strong, ms);
+      if (!this.p2?.isCpu) this.cb.onRumble(2, weak, strong, ms);
+    }
     this.shakeTimer = Math.max(this.shakeTimer, scaledFrames);
   }
 
@@ -8728,6 +8878,32 @@ export class FightingEngine {
           ctx.stroke();
         }
       }
+      ctx.restore();
+    }
+
+    // Translucent Smash Shield Bubble (shrinks & shifts cyan -> amber -> crimson as guard HP drops!)
+    if (f.shieldActive && f.state === 'block' && f.grounded) {
+      const pct = Math.max(0.22, Math.min(1, f.guard / Math.max(1, GAME_CONFIG.maxGuard)));
+      const isParry = (f.justBlockTimer || 0) > 0;
+      const figH = (f.def.hurtboxH || 310);
+      const r = (figH * (0.34 + 0.25 * pct)) * (isParry ? 1.07 : 1.0);
+      const cy = f.y - figH * 0.50;
+      const col = isParry ? '255, 255, 255'
+        : pct > 0.55 ? '56, 189, 248'
+        : pct > 0.28 ? '251, 191, 36'
+        : '239, 68, 68';
+      ctx.save();
+      const sg = ctx.createRadialGradient(f.x - r * 0.28, cy - r * 0.28, r * 0.12, f.x, cy, r);
+      sg.addColorStop(0.0, `rgba(255, 255, 255, ${isParry ? 0.38 : 0.20})`);
+      sg.addColorStop(0.65, `rgba(${col}, ${isParry ? 0.22 : 0.14})`);
+      sg.addColorStop(1.0, `rgba(${col}, ${isParry ? 0.72 : 0.46})`);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(f.x, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${col}, ${isParry ? 0.98 : 0.82})`;
+      ctx.lineWidth = isParry ? 5 : 3;
+      ctx.stroke();
       ctx.restore();
     }
   }

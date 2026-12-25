@@ -1,15 +1,29 @@
-// Keyboard input manager with shared 2P bindings, 12-frame input buffer, motion detection & double-tap dash
+// Unified Smash-style Keyboard + Xbox Web Gamepad API Input Manager
+// Xbox layout:
+//   D-Pad / Left Stick : Move / Aim (Tap-Jump OFF so Up+B / Up+Y feel clean!)
+//   A (btn 0)          : Jump
+//   B (btn 1)          : Physical Attack (hold + dir = Charged)
+//   Y (btn 3)          : Special Attack (+ dir = directional specials)
+//   X (btn 2)          : Shield / Block (timed Perfect Shield + Shield HP)
+//                        + Down  = Spot Dodge
+//                        + L/R   = Roll Dodge (ground) / Air Dodge (air)
+//   LB (4) or RB (5)   : Throw
+//   LB + RB (chord)    : Ultimate (Super) — 5-frame chord tolerance!
+//   LT (6) or RT (7)   : EX modifier (hold + Y)
+//   Start / Menu (9)   : Start / Pause / Rematch
 
 export const P1_KEYS = {
   up: ['KeyW'],
   down: ['KeyS'],
   left: ['KeyA'],
   right: ['KeyD'],
+  jump: ['Space'],
   atk: ['Digit1', 'KeyF'],
   s1: ['Digit2', 'KeyH'],
+  shield: ['ShiftLeft', 'KeyC', 'KeyK'],
   throw: ['Digit3', 'KeyE'],
-  super: ['Space', 'KeyV', 'KeyQ'],
-  ex: ['ShiftLeft', 'KeyX'],
+  super: ['KeyV', 'KeyQ'],
+  ex: ['KeyX', 'KeyZ'],
 };
 
 export const P2_KEYS = {
@@ -17,27 +31,62 @@ export const P2_KEYS = {
   down: ['ArrowDown'],
   left: ['ArrowLeft'],
   right: ['ArrowRight'],
+  jump: ['Numpad0', 'KeyM'],
   atk: ['Numpad1', 'KeyJ'],
   s1: ['Numpad2', 'KeyL'],
+  shield: ['ShiftRight', 'KeyU'],
   throw: ['Numpad3', 'KeyN'],
-  super: ['Numpad0', 'KeyP', 'Slash'],
-  ex: ['ShiftRight', 'NumpadAdd'],
+  super: ['KeyP', 'Slash'],
+  ex: ['NumpadAdd', 'KeyO'],
 };
 
-// In 1P modes (Arcade / Training), P1 can use EITHER WASD or Arrow keys + 1/2/3/Space seamlessly!
+// In 1P modes (Arcade / Training), P1 can use either WASD or Arrow keys seamlessly!
 export const SOLO_P1_KEYS = {
   up: [...P1_KEYS.up, ...P2_KEYS.up],
   down: [...P1_KEYS.down, ...P2_KEYS.down],
   left: [...P1_KEYS.left, ...P2_KEYS.left],
   right: [...P1_KEYS.right, ...P2_KEYS.right],
+  jump: [...P1_KEYS.jump, ...P2_KEYS.jump],
   atk: [...P1_KEYS.atk, ...P2_KEYS.atk],
   s1: [...P1_KEYS.s1, ...P2_KEYS.s1],
+  shield: [...P1_KEYS.shield, ...P2_KEYS.shield],
   throw: [...P1_KEYS.throw, ...P2_KEYS.throw],
   super: [...P1_KEYS.super, ...P2_KEYS.super],
   ex: [...P1_KEYS.ex, ...P2_KEYS.ex],
 };
 
-const ACTIONS = ['atk', 's1', 'super', 'throw'];
+const ACTIONS = ['atk', 's1', 'super', 'throw', 'jump'];
+const STICK_DZ = 0.35;
+const TRIGGER_THRESH = 0.35;
+const CHORD_WAIT_FRAMES = 4; // Wait up to 4 frames on single LB/RB press to catch LB+RB Ultimate chord cleanly
+
+function readGamepadState(gp) {
+  if (!gp || !gp.connected) return null;
+  const b = gp.buttons || [];
+  const ax = gp.axes || [];
+  const btn = (i) => !!(b[i] && (b[i].pressed || b[i].value > 0.5));
+  const trig = (i) => !!(b[i] && (b[i].pressed || b[i].value > TRIGGER_THRESH));
+
+  const lx = ax[0] || 0;
+  const ly = ax[1] || 0;
+
+  return {
+    up: btn(12) || ly < -STICK_DZ,
+    down: btn(13) || ly > STICK_DZ,
+    left: btn(14) || lx < -STICK_DZ,
+    right: btn(15) || lx > STICK_DZ,
+    jump: btn(0),         // A
+    atk: btn(1),          // B
+    shield: btn(2),       // X
+    s1: btn(3),           // Y
+    lb: btn(4),           // LB
+    rb: btn(5),           // RB
+    ex: trig(6) || trig(7), // LT / RT
+    superBtn: false,
+    back: btn(8),         // View / Back
+    start: btn(9),        // Menu / Start
+  };
+}
 
 export class PlayerInput {
   constructor() {
@@ -45,6 +94,13 @@ export class PlayerInput {
     this.prevHeld = { up: false, down: false, left: false, right: false };
     this.pressed = {};
     this.exHeld = false;
+    this.shieldHeld = false;
+    this.prevShieldHeld = false;
+    this.shieldJustPressed = false;
+    this.downJustPressed = false;
+    this.leftJustPressed = false;
+    this.rightJustPressed = false;
+    this.jumpJustPressed = false;
     this.upJustPressed = false;
     this.buffer = []; // [{ action, ttl }]
     this.dirHistory = []; // [{ dir: 1-9 numpad notation relative to facing, frame }]
@@ -52,32 +108,46 @@ export class PlayerInput {
     this.dashBuffer = 0; // +1 forward, -1 back
     this.dashTTL = 0;
     this.frame = 0;
+    // LB/RB chord resolver so LB+RB cleanly fires Ultimate instead of single-bumper Throw
+    this.prevLb = false;
+    this.prevRb = false;
+    this.bumperPending = 0;
   }
 
-  sampleFromKeys(downSet, mapping, facing, justPressedSet = null) {
+  sampleFromCombined(downSet, mapping, facing, justPressedSet = null, gpState = null) {
     this.frame++;
     this.prevHeld = { ...this.held };
+    this.prevShieldHeld = this.shieldHeld;
+
     const next = {
-      up: mapping.up.some((c) => downSet.has(c)),
-      down: mapping.down.some((c) => downSet.has(c)),
-      left: mapping.left.some((c) => downSet.has(c)),
-      right: mapping.right.some((c) => downSet.has(c)),
+      up: mapping.up.some((c) => downSet.has(c)) || !!gpState?.up,
+      down: mapping.down.some((c) => downSet.has(c)) || !!gpState?.down,
+      left: mapping.left.some((c) => downSet.has(c)) || !!gpState?.left,
+      right: mapping.right.some((c) => downSet.has(c)) || !!gpState?.right,
     };
     this.held = next;
     this.upJustPressed = next.up && !this.prevHeld.up;
-    this.exHeld = !!(mapping.ex && mapping.ex.some((c) => downSet.has(c)));
+    this.downJustPressed = next.down && !this.prevHeld.down;
+    this.leftJustPressed = next.left && !this.prevHeld.left;
+    this.rightJustPressed = next.right && !this.prevHeld.right;
 
-    // Double-tap dash detection
-    for (const side of ['left', 'right']) {
-      if (next[side] && !this.prevHeld[side]) {
-        const arr = this.tapTimes[side];
-        arr.push(this.frame);
-        while (arr.length > 0 && this.frame - arr[0] > 18) arr.shift();
-        if (arr.length >= 2) {
-          const worldDir = side === 'right' ? 1 : -1;
-          this.dashBuffer = worldDir === facing ? 1 : -1;
-          this.dashTTL = 8;
-          arr.length = 0;
+    this.exHeld = !!(mapping.ex && mapping.ex.some((c) => downSet.has(c))) || !!gpState?.ex;
+    this.shieldHeld = !!(mapping.shield && mapping.shield.some((c) => downSet.has(c))) || !!gpState?.shield;
+    this.shieldJustPressed = this.shieldHeld && !this.prevShieldHeld;
+
+    // Double-tap dash detection (only when NOT holding shield so Shield+L/R strictly rolls!)
+    if (!this.shieldHeld) {
+      for (const side of ['left', 'right']) {
+        if (next[side] && !this.prevHeld[side]) {
+          const arr = this.tapTimes[side];
+          arr.push(this.frame);
+          while (arr.length > 0 && this.frame - arr[0] > 18) arr.shift();
+          if (arr.length >= 2) {
+            const worldDir = side === 'right' ? 1 : -1;
+            this.dashBuffer = worldDir === facing ? 1 : -1;
+            this.dashTTL = 8;
+            arr.length = 0;
+          }
         }
       }
     }
@@ -106,16 +176,62 @@ export class PlayerInput {
     for (const item of this.buffer) item.ttl--;
     this.buffer = this.buffer.filter((item) => item.ttl > 0);
 
-    // Push newly pressed buttons into 12-frame input buffer (including ultra-fast taps!)
+    // Gamepad LB + RB chord detection -> Ultimate (super), single LB/RB -> Throw!
+    let gpThrowTap = false;
+    let gpSuperTap = false;
+    if (gpState) {
+      const lb = !!gpState.lb;
+      const rb = !!gpState.rb;
+      const lbTap = lb && !this.prevLb;
+      const rbTap = rb && !this.prevRb;
+      if (lb && rb && (lbTap || rbTap)) {
+        gpSuperTap = true;
+        this.bumperPending = 0;
+      } else if (lbTap || rbTap) {
+        this.bumperPending = CHORD_WAIT_FRAMES;
+      } else if (this.bumperPending > 0) {
+        if (lb && rb) {
+          gpSuperTap = true;
+          this.bumperPending = 0;
+        } else {
+          this.bumperPending--;
+          if (this.bumperPending === 0) {
+            gpThrowTap = true;
+          }
+        }
+      }
+      this.prevLb = lb;
+      this.prevRb = rb;
+    } else {
+      this.prevLb = false;
+      this.prevRb = false;
+      this.bumperPending = 0;
+    }
+
+    // Push newly pressed actions into 12-frame input buffer
     for (const act of ACTIONS) {
-      const isDown = mapping[act].some((c) => downSet.has(c));
-      const wasTapped = justPressedSet && mapping[act].some((c) => justPressedSet.has(c));
+      const kbDown = mapping[act] ? mapping[act].some((c) => downSet.has(c)) : false;
+      const kbTap = justPressedSet && mapping[act] ? mapping[act].some((c) => justPressedSet.has(c)) : false;
+      const gpDown = act === 'atk' ? !!gpState?.atk
+        : act === 's1' ? !!gpState?.s1
+        : act === 'jump' ? !!gpState?.jump
+        : false;
+      const isDown = kbDown || gpDown;
       const wasDown = !!this.pressed[act];
       this.pressed[act] = isDown;
-      if ((isDown && !wasDown) || wasTapped) {
+
+      const fresh = (isDown && !wasDown) || kbTap || (act === 'throw' && gpThrowTap) || (act === 'super' && gpSuperTap);
+      if (fresh) {
         this.buffer.push({ action: act, ttl: 12 });
+        if (act === 'jump') this.jumpJustPressed = true;
+      } else if (act === 'jump' && !isDown) {
+        this.jumpJustPressed = false;
       }
     }
+  }
+
+  sampleFromKeys(downSet, mapping, facing, justPressedSet = null) {
+    this.sampleFromCombined(downSet, mapping, facing, justPressedSet, null);
   }
 
   hasMotion(seq, maxFrames = 20) {
@@ -168,10 +284,20 @@ export class PlayerInput {
     this.prevHeld = { ...this.held };
     this.pressed = {};
     this.exHeld = false;
+    this.shieldHeld = false;
+    this.prevShieldHeld = false;
+    this.shieldJustPressed = false;
+    this.downJustPressed = false;
+    this.leftJustPressed = false;
+    this.rightJustPressed = false;
+    this.jumpJustPressed = false;
     this.upJustPressed = false;
     this.buffer = [];
     this.dashBuffer = 0;
     this.dashTTL = 0;
+    this.prevLb = false;
+    this.prevRb = false;
+    this.bumperPending = 0;
   }
 }
 
@@ -187,10 +313,102 @@ export class InputManager {
       this.down.clear();
       this.justPressed.clear();
     };
+    this.onGamepadConnected = (e) => {
+      this.connectedPads = this.getActiveGamepads();
+      if (this.onPadChange) this.onPadChange(this.connectedPads.length, e.gamepad?.id || 'Controller');
+    };
+    this.onGamepadDisconnected = () => {
+      this.connectedPads = this.getActiveGamepads();
+      if (this.onPadChange) this.onPadChange(this.connectedPads.length, '');
+    };
+    this.onPadChange = null;
+    this.connectedPads = [];
     this.captureGameKeys = false;
+    this._prevMenu = { up: false, down: false, left: false, right: false, a: false, b: false, start: false };
+    this._menuRepeatTimer = 0;
+    this._prevPausePressed = false;
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    window.addEventListener('gamepadconnected', this.onGamepadConnected);
+    window.addEventListener('gamepaddisconnected', this.onGamepadDisconnected);
+  }
+
+  getActiveGamepads() {
+    if (!navigator.getGamepads) return [];
+    const list = [];
+    for (const gp of navigator.getGamepads()) {
+      if (gp && gp.connected) list.push(gp);
+    }
+    return list;
+  }
+
+  getGamepadForSlot(slot) {
+    const pads = this.getActiveGamepads();
+    return pads[slot - 1] || null;
+  }
+
+  getConnectedCount() {
+    return this.getActiveGamepads().length;
+  }
+
+  // Edge-triggered Xbox menu navigation helper (Title / Menu / Character Select / Stage Select / Victory)
+  pollMenuNav() {
+    const gp = this.getGamepadForSlot(1);
+    const s = readGamepadState(gp);
+    if (!s) {
+      this._prevMenu = { up: false, down: false, left: false, right: false, a: false, b: false, start: false };
+      this._menuRepeatTimer = 0;
+      return null;
+    }
+    const nav = {
+      up: s.up && !this._prevMenu.up,
+      down: s.down && !this._prevMenu.down,
+      left: s.left && !this._prevMenu.left,
+      right: s.right && !this._prevMenu.right,
+      confirm: s.jump && !this._prevMenu.a, // A confirms
+      back: s.atk && !this._prevMenu.b,     // B cancels/backs
+      start: s.start && !this._prevMenu.start,
+    };
+    const anyDir = s.up || s.down || s.left || s.right;
+    if (anyDir && !nav.up && !nav.down && !nav.left && !nav.right) {
+      this._menuRepeatTimer++;
+      if (this._menuRepeatTimer > 22 && this._menuRepeatTimer % 7 === 0) {
+        if (s.up) nav.up = true;
+        else if (s.down) nav.down = true;
+        else if (s.left) nav.left = true;
+        else if (s.right) nav.right = true;
+      }
+    } else if (!anyDir) {
+      this._menuRepeatTimer = 0;
+    } else {
+      this._menuRepeatTimer = 0;
+    }
+    this._prevMenu = { up: s.up, down: s.down, left: s.left, right: s.right, a: s.jump, b: s.atk, start: s.start };
+    if (nav.up || nav.down || nav.left || nav.right || nav.confirm || nav.back || nav.start) return nav;
+    return null;
+  }
+
+  pollStartPauseToggle() {
+    const p1 = readGamepadState(this.getGamepadForSlot(1));
+    const p2 = readGamepadState(this.getGamepadForSlot(2));
+    const now = !!(p1?.start || p2?.start);
+    const pressed = now && !this._prevPausePressed;
+    this._prevPausePressed = now;
+    return pressed;
+  }
+
+  rumble(slot = 1, weak = 0.4, strong = 0.7, durationMs = 110) {
+    const gp = this.getGamepadForSlot(slot);
+    const act = gp?.vibrationActuator;
+    if (act && typeof act.playEffect === 'function') {
+      act.playEffect('dual-rumble', {
+        startDelay: 0,
+        duration: Math.max(25, Math.min(600, Math.round(durationMs))),
+        weakMagnitude: Math.max(0, Math.min(1, weak)),
+        strongMagnitude: Math.max(0, Math.min(1, strong)),
+      }).catch(() => {});
+    }
   }
 
   handleKeyDown(e) {
@@ -208,9 +426,11 @@ export class InputManager {
   }
 
   update(isTwoPlayer, p1Facing, p2Facing) {
-    this.p1.sampleFromKeys(this.down, isTwoPlayer ? P1_KEYS : SOLO_P1_KEYS, p1Facing, this.justPressed);
+    const gp1 = readGamepadState(this.getGamepadForSlot(1));
+    const gp2 = readGamepadState(this.getGamepadForSlot(2));
+    this.p1.sampleFromCombined(this.down, isTwoPlayer ? P1_KEYS : SOLO_P1_KEYS, p1Facing, this.justPressed, gp1);
     if (isTwoPlayer) {
-      this.p2.sampleFromKeys(this.down, P2_KEYS, p2Facing, this.justPressed);
+      this.p2.sampleFromCombined(this.down, P2_KEYS, p2Facing, this.justPressed, gp2);
     } else {
       this.p2.clear();
     }
@@ -227,5 +447,7 @@ export class InputManager {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('gamepadconnected', this.onGamepadConnected);
+    window.removeEventListener('gamepaddisconnected', this.onGamepadDisconnected);
   }
 }
