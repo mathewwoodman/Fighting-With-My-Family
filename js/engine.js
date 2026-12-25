@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225e';
-import { assets } from './sprites.js?v=20261225e';
-import { sound } from './audio.js?v=20261225e';
-import { FighterAI } from './ai.js?v=20261225e';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225f';
+import { assets } from './sprites.js?v=20261225f';
+import { sound } from './audio.js?v=20261225f';
+import { FighterAI } from './ai.js?v=20261225f';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -252,10 +252,11 @@ class Fighter {
       this.vx = 0;
     }
 
-    if (move.type === 'attack' && moveKey !== 'special2' && !move.riseVelY) {
+    if (move.type === 'attack' && !isSpecialKey && !move.riseVelY) {
       sound.play(moveKey === 'heavyPunch' || moveKey === 'heavyKick' || moveKey === 'crouchKick' ? 'whiffHeavy' : 'whiff');
     }
-    if (isSpecialKey || moveKey === 'super') {
+    const deferSpecialSfx = move.type === 'projectile' || move.type === 'superProjectile' || move.id === 'bogeyTantrum' || move.id === 'passportStamp' || move.id === 'millRoar';
+    if ((isSpecialKey || moveKey === 'super') && !deferSpecialSfx) {
       sound.play(move.sound || 'whiffHeavy');
     }
     return true;
@@ -1739,8 +1740,8 @@ export class FightingEngine {
       }
       if (m.id === 'hairdryerBlast' && f.moveFrame === Math.max(1, m.startup - 2)) {
         this.superEffects.push({
-          kind: 'ameliaHairdryerWind', trackFighter: f, offX: 165, offY: -175,
-          facing: f.facing, life: 24, maxLife: 24,
+          kind: 'ameliaHairdryerWind', trackFighter: f, offX: 114, offY: -264,
+          facing: f.facing, life: 26, maxLife: 26,
         });
       }
       // Mat 2S Gear 2! Steam Pump install buff (+15% speed, +8% damage, billowing steam!)
@@ -1769,7 +1770,6 @@ export class FightingEngine {
           });
         }
         this.triggerShake(m.isEX ? 9 : 6, m.isEX ? 10 : 7);
-        sound.play('dash');
       }
       // Paul 2S Bogey Tantrum! Massive golf-bag ground slam synced to exact bag-impact frame (mf 20)!
       if (m.id === 'bogeyTantrum' && !f.spawnedHazard && f.moveFrame >= 20) {
@@ -5085,7 +5085,16 @@ export class FightingEngine {
     this.hitstop = (move.hitstop || 6) + (isSpiral ? 7 : 0);
     this.triggerShake(isSpiral ? 15 : (sparkType === 'heavy' || sparkType === 'saber' ? 9 : 4), isSpiral ? 16 : (sparkType === 'heavy' || sparkType === 'saber' ? 11 : 6));
     this.spawnSpark(impactX, impactY, isSpiral ? 'heavy' : sparkType);
-    sound.play(isSpiral ? 'chargeRelease' : (move.sound || (sparkType === 'heavy' ? 'punchHeavy' : 'punchLight')));
+    const hitIsSpecial = !isSuperMove && ['special1', 'special2', 'specialUp', 'specialDown'].includes(attacker.currentMoveKey);
+    const isProjHit = !isSuperMove && !!move.kind && !move.type;
+    const hitSfx = isSpiral
+      ? 'chargeRelease'
+      : (isSuperMove && move.sound)
+        ? move.sound
+        : (hitIsSpecial || isProjHit)
+          ? (sparkType === 'heavy' ? 'punchHeavy' : 'punchLight')
+          : (move.sound || (sparkType === 'heavy' ? 'punchHeavy' : 'punchLight'));
+    sound.play(hitSfx);
 
     if (this.mode === 'training') {
       const adv = (move.hitstun || 16) - (move.recovery || 10);
@@ -8969,14 +8978,74 @@ export class FightingEngine {
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -185, -185, 370, 370);
       }
     } else if (fx.kind === 'ameliaHairdryerWind') {
-      const strip = assets.getSfxImage('ameliaHairdryerWind');
-      if (strip) {
-        const p = Math.max(0, 1 - fx.life / fx.maxLife);
-        const fi = Math.min(11, Math.floor(p * 12));
-        ctx.translate(fx.x, fx.y);
-        ctx.scale(fx.facing, 1);
-        ctx.filter = 'drop-shadow(0 0 14px rgba(244, 114, 182, 0.7))';
-        ctx.drawImage(strip, fi * 300, 0, 300, 200, -110, -135, 390, 260);
+      // Pure crisp pressurized cartoon wind-blast cone (replaces old blonde-hair sprite!)
+      const p = Math.max(0, Math.min(1, 1 - fx.life / fx.maxLife));
+      const fade = p < 0.16 ? p / 0.16 : p > 0.70 ? Math.max(0, (1 - p) / 0.30) : 1;
+      const reach = 120 + Math.min(1, p * 2.1) * 320;
+      ctx.translate(fx.x, fx.y);
+      ctx.scale(fx.facing, 1);
+
+      // 1) Translucent tapered wind-jet core cone widening outward from nozzle mouth
+      const coneG = ctx.createLinearGradient(0, 0, reach, 0);
+      coneG.addColorStop(0, `rgba(255, 255, 255, ${0.88 * fade})`);
+      coneG.addColorStop(0.28, `rgba(186, 230, 253, ${0.62 * fade})`);
+      coneG.addColorStop(0.72, `rgba(244, 114, 182, ${0.28 * fade})`);
+      coneG.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = coneG;
+      ctx.beginPath();
+      ctx.moveTo(-4, -12);
+      ctx.lineTo(reach, -108);
+      ctx.lineTo(reach, 108);
+      ctx.lineTo(-4, 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2) Bright nozzle exit puff right on the barrel tip
+      const mGlow = ctx.createRadialGradient(8, 0, 2, 8, 0, 40);
+      mGlow.addColorStop(0, `rgba(255, 255, 255, ${0.95 * fade})`);
+      mGlow.addColorStop(0.55, `rgba(125, 211, 252, ${0.55 * fade})`);
+      mGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+      ctx.fillStyle = mGlow;
+      ctx.beginPath();
+      ctx.arc(8, 0, 40, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3) 4 pressurized expanding sonic wind rings shooting forward!
+      ctx.lineCap = 'round';
+      for (let r = 0; r < 4; r++) {
+        const rp = (p * 1.45 + r * 0.25) % 1;
+        const rx = 22 + rp * 340;
+        const ry = 20 + rp * 92;
+        const ra = (1 - rp) * fade;
+        ctx.strokeStyle = r % 2 === 0
+          ? `rgba(255, 255, 255, ${0.92 * ra})`
+          : `rgba(125, 211, 252, ${0.82 * ra})`;
+        ctx.lineWidth = (7.5 - rp * 3.5);
+        ctx.beginPath();
+        ctx.ellipse(rx, 0, 12 + rp * 18, ry, 0, -Math.PI * 0.86, Math.PI * 0.86);
+        ctx.stroke();
+      }
+
+      // 4) 10 crisp whipping gust-stream velocity lines radiating from nozzle
+      for (let i = 0; i < 10; i++) {
+        const frac = (i / 9) * 2 - 1; // -1..+1 fan angle
+        const startT = (p * 2.2 + (i * 0.19)) % 0.65;
+        const x0 = 12 + startT * 180;
+        const len = 72 + (i % 3) * 44;
+        const x1 = Math.min(reach + 35, x0 + len);
+        const y0 = frac * (10 + startT * 52);
+        const y1 = frac * (24 + (x1 / 380) * 98);
+        const wobble = Math.sin(this.frameCount * 0.8 + i * 1.7) * 9;
+        ctx.strokeStyle = i % 3 === 0
+          ? `rgba(255, 255, 255, ${0.92 * fade})`
+          : i % 3 === 1
+            ? `rgba(125, 211, 252, ${0.84 * fade})`
+            : `rgba(249, 168, 212, ${0.72 * fade})`;
+        ctx.lineWidth = i % 3 === 0 ? 4.2 : 2.8;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo((x0 + x1) * 0.5, (y0 + y1) * 0.5 + wobble, x1, y1);
+        ctx.stroke();
       }
     } else if (fx.kind === 'ameliaBlender') {
       const strip = assets.getSfxImage('ameliaBlender');

@@ -458,8 +458,6 @@ export const FIGHTERS = [
         spawnFrame: 17,
         meterGain: 14,
         sound: 'anchor',
-        // Also has a close melee swing hitbox during startup!
-        meleeHitbox: { x: 25, y: -275, w: 145, h: 110 },
         projectile: {
           name: 'ANCHOR TOSS',
           kind: 'anchor',
