@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224e';
-import { assets } from './sprites.js?v=20261224e';
-import { sound } from './audio.js?v=20261224e';
-import { FighterAI } from './ai.js?v=20261224e';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224f';
+import { assets } from './sprites.js?v=20261224f';
+import { sound } from './audio.js?v=20261224f';
+import { FighterAI } from './ai.js?v=20261224f';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -311,6 +311,7 @@ export class FightingEngine {
     this.ai2 = new FighterAI('normal');
 
     this.projectiles = [];
+    this.sebBalls = [];
     this.hazards = [];
     this.hwVehicles = [];
     this.superEffects = [];
@@ -461,6 +462,7 @@ export class FightingEngine {
     }
 
     this.projectiles = [];
+    this.sebBalls = [];
     this.hazards = [];
     this.hwVehicles = [];
     this.superEffects = [];
@@ -678,8 +680,9 @@ export class FightingEngine {
     this.updateFighterPhysics(this.p2);
     this.resolvePushboxes();
 
-    // Update projectiles, Hot Wheels stampede vehicles & collisions
+    // Update projectiles, ricocheting golf-ball barrage, Hot Wheels stampede vehicles & collisions
     this.updateProjectiles();
+    this.updateSebBalls();
     this.updateHazards();
     this.updateHotWheels();
     for (let i = this.superEffects.length - 1; i >= 0; i--) {
@@ -1539,7 +1542,7 @@ export class FightingEngine {
       }
       if (m.id === 'rangefinderLaser' && f.moveFrame === Math.max(1, m.startup - 1)) {
         this.superEffects.push({
-          kind: 'sebLaser', x: f.x + f.facing * 94, y: f.y - 216,
+          kind: 'sebLaser', x: f.x + f.facing * 35, y: f.y - 311,
           facing: f.facing, life: 20, maxLife: 20,
         });
       }
@@ -2388,83 +2391,194 @@ export class FightingEngine {
           sound.play('cameraFlash');
         }
       }
-      // ========= SEBASTIAN: FORE! BUGGY BLITZ (5 MAIN sheets = 244F + Laser, Aura, Ball Volley & Golf Buggy!) =========
+      // ========= SEBASTIAN: FORE! BUGGY BLITZ (5 MAIN sheets = 318F — MP4-accurate lens laser, 34-ball ricochet barrage (25+ hits), mirrored buggy ride!) =========
       if (m.superKind === 'foreBuggyBlitz') {
         const mf = f.moveFrame;
         const opp = f.slot === 1 ? this.p2 : this.p1;
         f.vx = 0;
-        const seg = (start, end, sheet) => {
-          f.anim = sheet;
-          const t = Math.max(0, Math.min(0.9999, (mf - start) / Math.max(1, end - start)));
-          f.animFrame = Math.min(11, Math.floor(t * 12));
-        };
-        if (mf < 46) seg(0, 46, 'super_1');
-        else if (mf < 92) seg(46, 92, 'super_2');
-        else if (mf < 148) seg(92, 148, 'super_3');
-        else if (mf < 200) seg(148, 200, 'super_4');
-        else seg(200, 244, 'super_5');
+        if (mf === 1) {
+          f.buggyHitDone = false;
+          f.sebStartX = f.x;
+          f.sebRideStartX = f.x;
+          f.sebVaultStartX = f.x;
+          f.sebVaultStartY = this.stage.floorY;
+          this.sebBalls = this.sebBalls.filter((b) => b.owner !== f.slot);
+        }
 
-        if (mf === 12) {
+        if (mf < 56) {
+          f.anim = 'super_1';
+          f.animFrame = Math.min(11, Math.floor((mf / 56) * 12));
+        } else if (mf < 112) {
+          f.anim = 'super_2';
+          f.animFrame = Math.min(11, Math.floor(((mf - 56) / 56) * 12));
+        } else if (mf < 196) {
+          // Rapid-fire Demon Golf Minigun driver swings looping F0..F9!
+          f.anim = 'super_3';
+          if (mf < 182) f.animFrame = Math.floor((mf - 112) / 2) % 10;
+          else f.animFrame = 10 + Math.min(1, Math.floor(((mf - 182) / 14) * 2));
+        } else if (mf < 268) {
+          f.anim = 'super_4';
+          if (mf < 218) f.animFrame = Math.min(4, Math.floor(((mf - 196) / 22) * 5));
+          else f.animFrame = 5 + (Math.floor((mf - 218) / 4) % 7);
+        } else {
+          f.anim = 'super_5';
+          f.animFrame = Math.min(11, Math.floor(((mf - 268) / 50) * 12));
+        }
+
+        // Exact eye-level rangefinder lens in super_1 (raw 169, 67 -> +53, -286)
+        if (mf === 14) {
+          const lx = f.x + f.facing * 53;
+          const ly = f.y - 286;
+          const tx = opp ? opp.x : (f.x + f.facing * 420);
+          const ty = opp ? (opp.y - 205) : ly;
           this.superEffects.push({
-            kind: 'sebUltLaser', x: f.x + f.facing * 94, y: f.y - 216,
-            facing: f.facing, life: 34, maxLife: 34,
+            kind: 'sebUltLaser', x: lx, y: ly, tx, ty,
+            facing: f.facing, life: 15, maxLife: 15,
           });
           sound.play('phaserBlast');
           this.spawnCallout(f.x, f.y - 345, 'LOCKED!', '#ef4444', 1.24);
         }
-        if (mf === 48) {
+        if (mf === 22 && opp) {
+          this.resolveHit(f, opp, {
+            id: 'sebLaserLock', damage: 28, chip: 4, hitstun: 36, blockstun: 14, hitstop: 5,
+            knockback: 40, launchY: -220, guardDmg: 6, otg: true, isSuperProp: true, sound: 'phaserBlast',
+          }, opp.x, Math.min(opp.y - 160, this.stage.floorY - 120), 'flash');
+        }
+
+        // Basket toss skyward -> fountain of 30 small crisp white golf balls!
+        if (mf === 66) {
+          const bx = f.x + f.facing * 64;
+          const by = f.y - 328;
+          for (let k = 0; k < 30; k++) {
+            const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 0.85;
+            const spd = 420 + Math.random() * 290;
+            this.sebBalls.push({
+              owner: f.slot,
+              kind: 'float',
+              x: bx + (Math.random() - 0.5) * 44,
+              y: by + (Math.random() - 0.5) * 26,
+              vx: Math.cos(ang) * spd + f.facing * 50,
+              vy: Math.sin(ang) * spd,
+              r: 10 + Math.random() * 2,
+              life: 52 + (k % 12),
+              maxLife: 64,
+              bouncesLeft: 1,
+              hitCooldown: 999,
+              hitsLeft: 0,
+              trail: [],
+            });
+          }
+          sound.play('golfSwing');
+        }
+        if (mf === 74) {
           this.superEffects.push({
             kind: 'sebUltAura', trackFighter: f, offX: 0, offY: -155,
-            facing: f.facing, life: 48, maxLife: 48, behind: true,
+            facing: f.facing, life: 120, maxLife: 120, behind: true,
           });
           sound.play('warpCharge');
           this.spawnCallout(this.cameraX, 168, 'FORE!', '#10b981', 1.56);
         }
-        if (mf === 94 || mf === 108 || mf === 122 || mf === 134) {
+
+        // Machine-gun barrage: 34 rapid-fire ricocheting golf balls with glowing trails (25+ impacts!)
+        if (mf >= 112 && mf <= 178 && (mf - 112) % 2 === 0) {
+          const sx = f.x + f.facing * 72;
+          const sy = f.y - 205 + (Math.random() - 0.5) * 58;
           const tx = opp ? opp.x : (f.x + f.facing * 420);
-          const ty = opp ? (opp.y - 140) : (this.stage.floorY - 140);
-          this.superEffects.push({
-            kind: 'sebBallVolley', x: tx + (Math.random() - 0.5) * 60, y: ty + (Math.random() - 0.5) * 50,
-            facing: f.facing, life: 18, maxLife: 18,
+          const ty = opp ? Math.min(this.stage.floorY - 68, Math.max(this.stage.floorY - 260, opp.y - 148 + (Math.random() - 0.5) * 76)) : (this.stage.floorY - 155);
+          const dx = tx - sx;
+          const dy = ty - sy;
+          const dist = Math.max(60, Math.hypot(dx, dy));
+          const spd = 1120 + Math.random() * 240;
+          this.sebBalls.push({
+            owner: f.slot,
+            kind: 'barrage',
+            x: sx,
+            y: sy,
+            vx: (dx / dist) * spd,
+            vy: (dy / dist) * spd,
+            r: 10.5,
+            life: 135,
+            maxLife: 135,
+            bouncesLeft: 4,
+            hitCooldown: 0,
+            hitsLeft: 2, // Can strike again after ricocheting off floor/walls!
+            trail: [{ x: sx, y: sy }],
+            trailColor: (mf % 6 === 0) ? '#fde047' : (mf % 4 === 0) ? '#34d399' : '#fb923c',
           });
-          sound.play('golfSwing');
-          if (opp) {
-            this.resolveHit(f, opp, {
-              id: 'sebVolley', damage: 30, chip: 4, hitstun: 34, blockstun: 12, hitstop: 4,
-              knockback: 45, launchY: -320, guardDmg: 6, otg: true, isSuperProp: true, sound: 'golfSwing',
-            }, opp.x, opp.y - 140, 'flash');
-          }
+          if ((mf - 112) % 8 === 0) sound.play('golfSwing');
         }
-        if (mf === 152) {
-          const startX = f.facing === 1
-            ? Math.max(this.stageLeft - 260, this.cameraX - GAME_CONFIG.width * 0.62)
-            : Math.min(this.stageRight + 260, this.cameraX + GAME_CONFIG.width * 0.62);
+
+        // Mirrored white Golf Buggy rushes in & Sebastian hangs right onto the back!
+        if (mf === 196) {
+          const startX = f.x - f.facing * 390;
+          const dir = f.facing;
           this.superEffects.push({
-            kind: 'sebGolfBuggy', x: startX, y: this.stage.floorY,
-            vx: f.facing * 1280, facing: f.facing, life: 68, maxLife: 68,
+            kind: 'sebGolfBuggy', owner: f, x: startX, y: this.stage.floorY,
+            vx: dir * 820, facing: dir, life: 122, maxLife: 122, behind: true,
           });
           this.superEffects.push({
-            kind: 'sebTurfDust', x: startX - f.facing * 110, y: this.stage.floorY,
-            vx: f.facing * 1220, facing: f.facing, life: 68, maxLife: 68, behind: true,
+            kind: 'sebTurfDust', owner: f, x: startX - dir * 130, y: this.stage.floorY,
+            vx: dir * 820, facing: dir, life: 122, maxLife: 122, behind: true,
           });
           sound.play('hwCarPass');
-          this.triggerShake(14, 14);
+          this.triggerShake(12, 12);
         }
-        if (mf === 170 && opp) {
-          const savedDir = f.chargeDir;
-          const savedLv = f.chargeLevel;
-          f.chargeDir = 'fwd';
-          f.chargeLevel = 0.85;
-          this.resolveHit(f, opp, {
-            id: 'sebBuggyHit', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
-            knockback: 680, launchY: -560, knockdown: true, wallBounce: true, guardDmg: 24,
-            otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
-          }, opp.x, opp.y - 140, 'heavy');
-          f.chargeDir = savedDir;
-          f.chargeLevel = savedLv;
-          this.triggerShake(20, 18);
+        const buggy = this.superEffects.find((e) => e.kind === 'sebGolfBuggy' && e.owner === f);
+        const dust = this.superEffects.find((e) => e.kind === 'sebTurfDust' && e.owner === f);
+        if (buggy && dust) {
+          dust.x = buggy.x - buggy.facing * 175;
+          dust.y = this.stage.floorY;
         }
-        if (mf === 208) {
+        // Track Sebastian seamlessly locked onto the rear bar/footplate of the moving buggy!
+        if (mf >= 208 && mf < 268 && buggy) {
+          const rideT = Math.min(1, (mf - 208) / 12);
+          const targetRideX = buggy.x - f.facing * 185;
+          const targetRideY = this.stage.floorY - 12 + Math.sin(mf * 0.65) * 3;
+          if (rideT < 1) {
+            f.x = f.sebStartX + (targetRideX - f.sebStartX) * rideT;
+            f.y = this.stage.floorY + (targetRideY - this.stage.floorY) * rideT - Math.sin(rideT * Math.PI) * 58;
+          } else {
+            f.x = targetRideX;
+            f.y = targetRideY;
+          }
+          f.vy = 0;
+          f.grounded = false;
+          // Hit opponent cleanly as the buggy bumper drives through!
+          if (!f.buggyHitDone && opp && Math.abs(opp.x - (buggy.x + f.facing * 95)) < 210) {
+            f.buggyHitDone = true;
+            const savedDir = f.chargeDir;
+            const savedLv = f.chargeLevel;
+            f.chargeDir = 'fwd';
+            f.chargeLevel = 0.85;
+            this.resolveHit(f, opp, {
+              id: 'sebBuggyHit', damage: 110, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
+              knockback: 690, launchY: -570, knockdown: true, wallBounce: true, guardDmg: 24,
+              otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
+            }, opp.x, opp.y - 140, 'heavy');
+            f.chargeDir = savedDir;
+            f.chargeLevel = savedLv;
+            this.triggerShake(22, 20);
+          }
+        }
+        // Vault gracefully off the moving buggy back down to stage floor!
+        if (mf === 268) {
+          f.sebVaultStartX = f.x;
+          f.sebVaultStartY = f.y;
+        }
+        if (mf >= 268 && mf < 290) {
+          const vt = (mf - 268) / 22;
+          const landX = Math.max(this.stageLeft + 72, Math.min(this.stageRight - 72, f.sebVaultStartX - f.facing * 40));
+          f.x = f.sebVaultStartX + (landX - f.sebVaultStartX) * vt;
+          f.y = f.sebVaultStartY + (this.stage.floorY - f.sebVaultStartY) * vt - Math.sin(vt * Math.PI) * 145;
+          f.vy = 0;
+          f.grounded = false;
+        } else if (mf >= 290) {
+          f.x = Math.max(this.stageLeft + 72, Math.min(this.stageRight - 72, f.x));
+          f.y = this.stage.floorY;
+          f.vy = 0;
+          f.grounded = true;
+        }
+        if (mf === 292) {
           this.spawnCallout(f.x, f.y - 345, 'EAGLE!', '#fde047', 1.32);
           sound.play('cameraFlash');
         }
@@ -3653,6 +3767,159 @@ export class FightingEngine {
         this.projectiles.splice(i, 1);
       }
     }
+  }
+
+  updateSebBalls() {
+    if (!this.sebBalls || !this.sebBalls.length) return;
+    const dt = GAME_CONFIG.fixedDt;
+    const minX = Math.max(this.stageLeft + 14, this.cameraX - GAME_CONFIG.width * 0.49);
+    const maxX = Math.min(this.stageRight - 14, this.cameraX + GAME_CONFIG.width * 0.49);
+    const minY = 82;
+    const maxY = this.stage.floorY - 10;
+
+    for (let i = this.sebBalls.length - 1; i >= 0; i--) {
+      const b = this.sebBalls[i];
+      b.life--;
+      if (b.hitCooldown > 0) b.hitCooldown--;
+
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.kind === 'float') {
+        b.vy += 980 * dt;
+        if (b.y > maxY) {
+          b.y = maxY;
+          b.vy = -Math.abs(b.vy) * 0.52;
+        }
+      } else {
+        b.vy += 220 * dt;
+        // Record glowing after-image speed trail!
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 14) b.trail.shift();
+
+        // Ricochet off floor, ceiling, and camera/stage walls!
+        let bounced = false;
+        if (b.y > maxY) {
+          b.y = maxY;
+          b.vy = -Math.max(260, Math.abs(b.vy) * 0.86);
+          bounced = true;
+        } else if (b.y < minY) {
+          b.y = minY;
+          b.vy = Math.max(220, Math.abs(b.vy) * 0.82);
+          bounced = true;
+        }
+        if (b.x > maxX) {
+          b.x = maxX;
+          b.vx = -Math.abs(b.vx) * 0.88;
+          bounced = true;
+        } else if (b.x < minX) {
+          b.x = minX;
+          b.vx = Math.abs(b.vx) * 0.88;
+          bounced = true;
+        }
+        if (bounced) {
+          if (b.bouncesLeft > 0) {
+            b.bouncesLeft--;
+            b.hitCooldown = 0;
+            this.spawnDust(b.x, Math.min(this.stage.floorY, b.y + 8), 2);
+          } else {
+            b.life = 0;
+          }
+        }
+
+        // Check crisp impact against opponent!
+        const atk = b.owner === 1 ? this.p1 : this.p2;
+        const def = b.owner === 1 ? this.p2 : this.p1;
+        if (b.hitsLeft > 0 && b.hitCooldown <= 0 && atk && def && def.invulnTimer <= 0 && def.state !== 'thrown') {
+          const hurt = def.getHurtbox(true, true);
+          const prBox = { x: b.x - b.r - 4, y: b.y - b.r - 4, w: (b.r + 4) * 2, h: (b.r + 4) * 2 };
+          if (hurt && rectsOverlap(prBox, hurt)) {
+            b.hitsLeft--;
+            b.hitCooldown = 10;
+            // Ricochet sharply off opponent for chaotic crisscrossing map bounces!
+            const ricAng = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.2;
+            const ricSpd = 760 + Math.random() * 260;
+            b.vx = Math.cos(ricAng) * ricSpd * (Math.random() < 0.5 ? 1 : -1);
+            b.vy = Math.sin(ricAng) * ricSpd * 0.72 - 140;
+            b.trailColor = b.trailColor === '#34d399' ? '#fde047' : '#34d399';
+            b.life = Math.min(b.life, 46);
+
+            // Apply lightweight non-scaling barrage hit (0 meter gain to attacker!)
+            const dmg = 3;
+            atk.comboCount++;
+            atk.comboTimer = 58;
+            atk.comboDamage += dmg;
+            def.hp = Math.max(1, def.hp - dmg);
+            def.flashTimer = 3;
+            def.flashColor = '#ffffff';
+            def.state = 'hit';
+            def.stunTimer = Math.max(def.stunTimer || 0, 22);
+            if (def.grounded) {
+              def.vx = atk.facing * 24;
+              def.vy = -120;
+              def.grounded = false;
+              def.setAnim('hitStand', true);
+            } else {
+              def.vx = atk.facing * 20;
+              def.vy = Math.min(def.vy, -170);
+            }
+            this.spawnSpark(b.x, b.y, 'light');
+            this.triggerShake(3, 3);
+          }
+        }
+      }
+
+      if (b.life <= 0) this.sebBalls.splice(i, 1);
+    }
+  }
+
+  drawSebBalls(ctx) {
+    if (!this.sebBalls || !this.sebBalls.length) return;
+    ctx.save();
+    for (const b of this.sebBalls) {
+      // Glowing tapering after-image speed trail!
+      if (b.trail && b.trail.length > 1) {
+        const col = b.trailColor || '#34d399';
+        for (let t = 1; t < b.trail.length; t++) {
+          const p0 = b.trail[t - 1];
+          const p1 = b.trail[t];
+          const frac = t / b.trail.length;
+          // Soft outer neon ribbon
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = frac * 0.55;
+          ctx.lineWidth = Math.max(2, b.r * 1.45 * frac);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+          // Crisp white speed core
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = frac * 0.78;
+          ctx.lineWidth = Math.max(1, b.r * 0.62 * frac);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Dimpled white arcade golf ball!
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(b.x - 3, b.y - 2, 1.8, 0, Math.PI * 2);
+      ctx.arc(b.x + 2.5, b.y - 3, 1.6, 0, Math.PI * 2);
+      ctx.arc(b.x + 1, b.y + 2.8, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   spawnHotWheelsVehicle(owner, vDef) {
@@ -5449,6 +5716,7 @@ export class FightingEngine {
     for (const pr of this.projectiles) {
       this.drawProjectile(pr);
     }
+    this.drawSebBalls(ctx);
 
     // Hot Wheels Stampede Vehicles (Twin Mill, Bone Shaker, Monster Truck Firetruck!)
     for (const v of this.hwVehicles) {
@@ -7290,7 +7558,8 @@ export class FightingEngine {
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing, 1);
         ctx.filter = 'drop-shadow(0 0 16px rgba(239, 68, 68, 0.85))';
-        ctx.drawImage(strip, fi * 320, 0, 320, 180, -24, -92, 720, 184);
+        // Beam flare starts at raw x=40/320, y=90/180 -> (-90, -92) anchors flare right on lens!
+        ctx.drawImage(strip, fi * 320, 0, 320, 180, -90, -92, 720, 184);
       }
     } else if (fx.kind === 'sebSandBlast') {
       const strip = assets.getSfxImage('sebSandBlast');
@@ -7307,19 +7576,44 @@ export class FightingEngine {
       if (strip) {
         const p = Math.max(0, 1 - fx.life / fx.maxLife);
         const fi = Math.min(11, Math.floor(p * 12));
-        ctx.translate(fx.x, fx.y);
-        ctx.scale(fx.facing, 1);
-        ctx.filter = 'drop-shadow(0 0 22px rgba(239, 68, 68, 0.95))';
-        ctx.drawImage(strip, fi * 320, 0, 320, 180, -32, -108, 820, 216);
+        if (fi <= 2) {
+          // Hairline red rangefinder lock sight from lens directly to opponent target reticle!
+          const tx = fx.tx ?? (fx.x + fx.facing * 420);
+          const ty = fx.ty ?? fx.y;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.88)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(fx.x, fx.y);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(fx.x, fx.y);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+          ctx.restore();
+          ctx.translate(tx, ty);
+          ctx.filter = 'drop-shadow(0 0 18px rgba(239, 68, 68, 0.9))';
+          ctx.drawImage(strip, fi * 320, 0, 320, 180, -140, -79, 280, 158);
+        } else {
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.facing, 1);
+          ctx.filter = 'drop-shadow(0 0 22px rgba(239, 68, 68, 0.95))';
+          // Beam origin sits at raw x=20/320, y=90/180 -> (-51, -95) anchors flare right on lens!
+          ctx.drawImage(strip, fi * 320, 0, 320, 180, -51, -95, 820, 190);
+        }
       }
     } else if (fx.kind === 'sebUltAura') {
       const strip = assets.getSfxImage('sebUltAura');
       if (strip) {
-        const p = Math.max(0, 1 - fx.life / fx.maxLife);
-        const fi = Math.min(11, Math.floor(p * 12));
+        const elapsed = fx.maxLife - fx.life;
+        const fi = 1 + (Math.floor(elapsed / 4) % 8);
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing, 1);
-        ctx.filter = 'drop-shadow(0 0 20px rgba(16, 185, 129, 0.85))';
+        ctx.globalAlpha = fx.life < 16 ? (fx.life / 16) : 0.92;
+        ctx.filter = 'drop-shadow(0 0 22px rgba(16, 185, 129, 0.85))';
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -210, -215, 420, 420);
       }
     } else if (fx.kind === 'sebBallVolley') {
@@ -7337,9 +7631,11 @@ export class FightingEngine {
       if (strip) {
         const fi = Math.floor(this.frameCount * 0.42) % 12;
         ctx.translate(fx.x, fx.y);
-        ctx.scale(fx.facing, 1);
+        // Raw strip faces LEFT -> mirror with -fx.facing so headlights always drive forward!
+        ctx.scale(-fx.facing, 1);
         ctx.filter = 'drop-shadow(0 10px 18px rgba(16, 185, 129, 0.45))';
-        ctx.drawImage(strip, fi * 320, 0, 320, 260, -220, -304, 440, 358);
+        // Bottom tyre contact sits at raw y=232/260 -> 480x390 at (-240, -348) puts tyres dead flush on floorY!
+        ctx.drawImage(strip, fi * 320, 0, 320, 260, -240, -348, 480, 390);
       }
     } else if (fx.kind === 'sebTurfDust') {
       const strip = assets.getSfxImage('sebTurfDust');
