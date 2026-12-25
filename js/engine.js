@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225v';
-import { assets } from './sprites.js?v=20261225v';
-import { sound } from './audio.js?v=20261225v';
-import { FighterAI } from './ai.js?v=20261225v';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225w';
+import { assets } from './sprites.js?v=20261225w';
+import { sound } from './audio.js?v=20261225w';
+import { FighterAI } from './ai.js?v=20261225w';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -880,7 +880,7 @@ export class FightingEngine {
 
     // Animations & trailing HP bars
     for (const f of [this.p1, this.p2]) {
-      if (!f.currentMove?.superSequence && f.currentMove?.superKind !== 'packingLight' && f.currentMove?.superKind !== 'phasersToBrick' && f.currentMove?.superKind !== 'boxBoxPitStop' && f.currentMove?.superKind !== 'foreBuggyBlitz' && f.currentMove?.superKind !== 'batterBlitzComet') {
+      if (!f.currentMove?.superSequence && f.currentMove?.superKind !== 'packingLight' && f.currentMove?.superKind !== 'phasersToBrick' && f.currentMove?.superKind !== 'boxBoxPitStop' && f.currentMove?.superKind !== 'foreBuggyBlitz' && f.currentMove?.superKind !== 'batterBlitzComet' && f.currentMove?.superKind !== 'biggerRodSuper') {
         f.tickAnim(GAME_CONFIG.fixedDt);
       }
       if (f.displayHp > f.hp) {
@@ -1957,7 +1957,7 @@ export class FightingEngine {
         }
       }
       // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
-      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'erasEncore' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates' && m.superKind !== 'packingLight' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
+      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'erasEncore' && m.superKind !== 'biggerRodSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates' && m.superKind !== 'packingLight' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
         f._superPaceTick = (f._superPaceTick || 0) + 1;
         if (f._superPaceTick % 5 === 0) {
           f.vx = 0;
@@ -1966,7 +1966,7 @@ export class FightingEngine {
       }
       f.moveFrame++;
       // Variable-length multi-sheet custom super sequence playback!
-      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits) && m.superKind !== 'avalancheDisaster' && m.superKind !== 'phasersToBrick' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
+      if (Array.isArray(m.superSequence) && Array.isArray(m.superSeqSplits) && m.superKind !== 'avalancheDisaster' && m.superKind !== 'phasersToBrick' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet' && m.superKind !== 'biggerRodSuper') {
         const splits = m.superSeqSplits;
         let sIdx = 0;
         for (let i = 0; i < m.superSequence.length; i++) {
@@ -3708,122 +3708,280 @@ export class FightingEngine {
           radial: true,
         });
       }
-      if (m.superKind === 'millwallSuper') {
-        if (f.moveFrame === 6 && this.mode !== 'demo') {
-          sound.play('pintCheer');
-        }
-        // Real vertical physics arc synced pixel-for-pixel to super_3.png!
-        // Frames 59..67: explosive launch straight into the sky
-        // Frames 67..75: somersault apex -> blazing diagonal meteor dive
-        // Frame 75: heavy crater slam touchdown!
-        if (f.moveFrame === 59) {
-          this.spawnDust(f.x, this.stage.floorY, 12);
-          this.spawnSpark(f.x, this.stage.floorY - 30, 'block');
-          this.particles.push({
-            kind: 'ring', x: f.x, y: this.stage.floorY - 12, r: 90,
-            vx: 0, vy: 0, life: 16, maxLife: 16, color: '#38bdf8',
-          });
-          sound.play('jump');
-        }
-        if (f.moveFrame >= 59 && f.moveFrame <= 67) {
-          const t = (f.moveFrame - 58) / 9;
-          f.y = this.stage.floorY - Math.sin(t * Math.PI * 0.5) * 265;
-          f.vy = 0;
-          f.grounded = false;
-          f.vx = f.facing * 240;
-          if (f.moveFrame % 2 === 0) {
-            this.particles.push({
-              x: f.x + (Math.random() - 0.5) * 70,
-              y: f.y - 20,
-              vx: (Math.random() - 0.5) * 110,
-              vy: 190 + Math.random() * 140,
-              r: 6 + Math.random() * 5,
-              life: 16, maxLife: 16,
-              color: Math.random() < 0.5 ? '#ffffff' : '#38bdf8',
-            });
+      if (m.superKind === 'biggerRodSuper') {
+        const mf = f.moveFrame;
+        const opp = f.slot === 1 ? this.p2 : this.p1;
+        const fDir = f.facing;
+        const clampX = (val) => Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, val));
+
+        // Direct reliable hit helper (zero whiffing, zero meterGain, respects finisher floor!)
+        const sharkHit = (dmg, launchY, kb, opts = {}) => {
+          if (!opp || opp.hp <= 0) return;
+          if (opp.invulnTimer > 0 && !opts.ignoreInvuln) return;
+          f.hasHitCurrentMove = true;
+          const isFin = !!opts.isFinal;
+          const hitMove = {
+            ...m,
+            damage: dmg,
+            chip: 5,
+            hitstun: isFin ? 58 : 48,
+            blockstun: 16,
+            hitstop: isFin ? 12 : 4,
+            knockback: kb,
+            launchY,
+            knockdown: isFin,
+            isSuperFinisher: isFin,
+            meterGain: 0,
+            sound: opts.sound || (isFin ? 'explosion' : 'punchHeavy'),
+            spark: 'heavy',
+            unblockable: !!opts.unblockable,
+            otg: true,
+          };
+          const ix = opp.x;
+          const iy = Math.min(this.stage.floorY - 80, opp.y - 135);
+          this.resolveHit(f, opp, hitMove, ix, iy, 'heavy');
+          if (opts.callout) {
+            this.spawnCallout(ix, Math.max(150, iy - 95), opts.callout, opts.color || '#38bdf8', opts.cScale || 1.05);
           }
-        } else if (f.moveFrame > 67 && f.moveFrame < 75) {
-          const t = (f.moveFrame - 67) / 8;
-          f.y = this.stage.floorY - 265 * (1 - t * t);
-          f.vy = 0;
-          f.grounded = false;
-          f.vx = f.facing * 320;
-          // Blazing meteor dive streaks!
-          this.particles.push({
-            x: f.x - f.facing * 24 + (Math.random() - 0.5) * 55,
-            y: f.y - 90 + (Math.random() - 0.5) * 55,
-            vx: -f.facing * 180,
-            vy: -240 - Math.random() * 120,
-            r: 7 + Math.random() * 5,
-            life: 14, maxLife: 14, streak: true,
-            color: Math.random() < 0.45 ? '#ffffff' : '#60a5fa',
-          });
-        } else if (f.moveFrame === 75) {
-          // Heavy crater touchdown slam!
-          f.y = this.stage.floorY;
-          f.vy = 0;
-          f.vx = 0;
-          f.grounded = true;
-          this.spawnDust(f.x, this.stage.floorY, 26);
-          this.spawnSpark(f.x + f.facing * 35, this.stage.floorY - 24, 'heavy');
-          this.particles.push({
-            kind: 'ring', x: f.x + f.facing * 18, y: this.stage.floorY - 12, r: 155,
-            vx: 0, vy: 0, life: 20, maxLife: 20, color: '#38bdf8',
-          });
-          this.particles.push({
-            kind: 'ring', x: f.x + f.facing * 18, y: this.stage.floorY - 12, r: 110,
-            vx: 0, vy: 0, life: 16, maxLife: 16, color: '#ffffff',
-          });
-          this.triggerShake(18, 20);
-          sound.play('knockdownSlam');
-        } else if (f.moveFrame > 75) {
-          f.y = this.stage.floorY;
-          f.grounded = true;
-          f.vx = 0;
+          if (opts.shake) this.triggerShake(opts.shake, opts.shakeF || 12);
+        };
+
+        // Initialize locked shark target spot under the opponent on frame 1
+        if (mf === 1) {
+          f._sharkState = null;
+          f._sharkLine = null;
+          f._sharkStartX = f.x;
+          f._sharkTargetX = clampX(opp ? opp.x : f.x + fDir * 340);
+          f._sharkSplash = null;
         }
-        // Electric-blue ghost after-images during Dale's flurry & meteor slam (sheets 2 & 3)!
-        if (f.moveFrame >= 26 && f.moveFrame <= 94 && f.moveFrame % 3 === 0) {
-          if (!f.afterImages) f.afterImages = [];
-          f.afterImages.push({
-            x: f.x, y: f.y, facing: f.facing,
-            anim: f.anim, animFrame: f.animFrame,
-            life: 15, maxLife: 15,
-            color: f.moveFrame < 58 ? '#38bdf8' : '#2563eb',
-          });
+        // Keep target smoothly tracking opponent during cast windup so it ALWAYS breaches right underneath them!
+        if (mf < 52 && opp) {
+          const desired = clampX(opp.x);
+          f._sharkTargetX += (desired - f._sharkTargetX) * 0.22;
         }
-        const sched = m.hitSchedule || [32, 46, 75, 88];
-        const words = ['MILL!', 'WALL!', 'SLAM!', 'MILLWALL!!!'];
-        sched.forEach((hf, idx) => {
-          if (f.moveFrame === hf - 2) {
-            this.superEffects.push({
-              kind: 'millWave',
-              x: f.x + f.facing * (idx < 2 ? 120 : 20),
-              y: idx === 2 ? this.stage.floorY - 40 : f.y - 175,
-              facing: f.facing,
-              r: 80 + idx * 45,
-              maxR: 340 + idx * 95,
-              travel: idx < 2 ? 120 : 180,
-              text: words[idx] || 'MILLWALL!!!',
-              life: 28,
-              maxLife: 28,
-              big: true,
-              radial: idx === 2,
-            });
-            this.triggerShake(idx === 2 ? 18 : 10 + idx * 2, idx === 2 ? 18 : 12);
+        const tx = f._sharkTargetX ?? clampX(f.x + fDir * 340);
+
+        // Reset overlays cleanly each frame before setting current act's single shark part
+        f._sharkState = null;
+        f._sharkSplash = null;
+        f._sharkLine = null;
+
+        // === ACT 1 (mf 0..55): super_1 — Cast rod & violent underwater tug ===
+        if (mf <= 55) {
+          f.setAnim('super_1', mf === 1);
+          f.animFrame = Math.min(11, Math.floor((mf / 56) * 12));
+          f.y = this.stage.floorY; f.grounded = true; f.vx = 0;
+          if (mf === 26) {
+            if (this.mode !== 'demo') sound.play('rodCast');
+            this.spawnCallout(f.x + fDir * 55, f.y - 280, 'CAST!', '#7dd3fc', 0.96);
           }
-        });
-        if (f.moveFrame >= 24 && f.moveFrame <= 92 && f.moveFrame % 2 === 0) {
-          this.particles.push({
-            x: f.x + f.facing * (50 + Math.random() * 140),
-            y: f.y - 180 + (Math.random() - 0.5) * 190,
-            vx: f.facing * (520 + Math.random() * 340),
-            vy: (Math.random() - 0.5) * 150,
-            r: 5 + Math.random() * 6,
-            life: 18,
-            maxLife: 18,
-            streak: true,
-            color: Math.random() < 0.4 ? '#ffffff' : Math.random() < 0.7 ? '#60a5fa' : '#2563eb',
-          });
+          if (mf >= 28) {
+            f._sharkLine = { x1: f.x + fDir * 95, y1: f.y - 190, x2: tx, y2: this.stage.floorY - 12, t: mf };
+          }
+          if (mf === 42) {
+            if (this.mode !== 'demo') sound.play('rodHook');
+            this.spawnCallout(tx, this.stage.floorY - 220, 'BITE!!', '#fde047', 1.15);
+            this.particles.push({ kind: 'ring', x: tx, y: this.stage.floorY - 12, r: 95, vr: 14, life: 16, maxLife: 16, color: '#38bdf8' });
+            this.triggerShake(8, 12);
+          }
+        }
+        // === ACT 2 (mf 56..127): super_2 — Giant Shark Head breach swallows rod + launches opponent! ===
+        else if (mf <= 127) {
+          f.setAnim('super_2', mf === 56);
+          f.animFrame = Math.min(11, Math.floor(((mf - 56) / 72) * 12));
+          f.y = this.stage.floorY; f.grounded = true; f.vx = 0;
+          // Splash crown erupts right underneath opponent
+          if (mf <= 104) {
+            f._sharkSplash = {
+              x: tx, y: this.stage.floorY + 14,
+              frame: Math.min(10, Math.floor(((mf - 56) / 48) * 11)),
+              scale: 2.35, alpha: mf > 94 ? Math.max(0, 1 - (mf - 94) / 10) : 1.0,
+            };
+          }
+          // ONLY Shark Head visible during Act 2!
+          const hp = (mf - 58) / 68;
+          if (hp >= 0 && hp <= 1) {
+            f._sharkState = {
+              part: 'sharkHead',
+              frame: Math.min(11, Math.floor(hp * 12)),
+              x: tx,
+              y: this.stage.floorY + 34,
+              facing: -fDir, // faces toward Dale to bite his fishing rod!
+              scale: 2.15,
+              alpha: 1,
+              behind: false,
+            };
+          }
+          if (mf === 60) {
+            if (this.mode !== 'demo') sound.play('explosion');
+            this.spawnDust(tx, this.stage.floorY, 14);
+          }
+          if (mf === 64) {
+            sharkHit(44, -710, 18, { callout: 'JAWS!!', color: '#7dd3fc', cScale: 1.25, shake: 14, shakeF: 16 });
+          }
+          if (mf === 82) {
+            sharkHit(32, -520, 16, { callout: 'CHOMP!', color: '#f87171', cScale: 1.2, shake: 12, shakeF: 14, sound: 'punchHeavy' });
+            this.spawnSpark(tx, this.stage.floorY - 190, 'heavy');
+          }
+          if (mf === 106) {
+            this.spawnCallout(f.x, f.y - 290, 'MY ROD!!', '#fde047', 1.05);
+          }
+        }
+        // === ACT 3 (mf 128..263): super_3 — Bare-Knuckle Air Fury + Fin Cruise -> Tail Whip (1 part at a time!) ===
+        else if (mf <= 263) {
+          f.setAnim('super_3', mf === 128);
+          // Close swiftly into the aerial brawl zone right beside opponent
+          const brawlX = clampX(tx - fDir * 105);
+          if (mf < 156) {
+            const p = (mf - 128) / 28;
+            f.x += (brawlX - f.x) * 0.16;
+            f.y = this.stage.floorY - Math.sin(p * Math.PI * 0.5) * 140;
+          } else {
+            f.x += (clampX((opp ? opp.x : tx) - fDir * 85) - f.x) * 0.10;
+            f.y = this.stage.floorY - (140 + Math.sin((mf - 156) * 0.14) * 32);
+          }
+          f.grounded = false; f.vx = 0; f.vy = 0;
+          // Loop bare-knuckle punches briskly across Act 3!
+          const lFrame = Math.floor((mf - 128) * 0.42) % 15;
+          f.animFrame = lFrame;
+
+          // Subtle cyan speed after-images during Dale's flurry!
+          if (mf % 4 === 0) {
+            f.afterImages = f.afterImages || [];
+            f.afterImages.push({ x: f.x, y: f.y, facing: f.facing, anim: f.anim, animFrame: f.animFrame, life: 9, maxLife: 9, color: '#38bdf8' });
+          }
+
+          // Pass A (mf 128..198): ONLY Shark Dorsal Fin slicing back and forth across floor!
+          if (mf <= 198) {
+            const fp = (mf - 128) / 70;
+            const passDir = fp < 0.5 ? 1 : -1;
+            const sub = fp < 0.5 ? fp * 2 : (fp - 0.5) * 2;
+            const finX = clampX(tx - fDir * passDir * 320 + fDir * passDir * 640 * sub);
+            f._sharkState = {
+              part: 'sharkFin',
+              frame: Math.floor((mf - 128) * 0.35) % 12,
+              x: finX,
+              y: this.stage.floorY + 34,
+              facing: fDir * passDir,
+              scale: 1.75,
+              alpha: 1,
+              behind: true,
+            };
+          }
+          // Pass B (mf 202..262): ONLY Shark Tail Whip sweeping massively across from far side!
+          else if (mf >= 202 && mf <= 262) {
+            const tp = (mf - 202) / 60;
+            f._sharkState = {
+              part: 'sharkTail',
+              frame: Math.min(14, Math.floor(tp * 15)),
+              x: clampX(tx + fDir * 70),
+              y: this.stage.floorY + 34,
+              facing: -fDir,
+              scale: 2.25,
+              alpha: 1,
+              behind: false,
+            };
+          }
+
+          if (mf === 144) sharkHit(26, -420, 14, { sound: 'punchLight' });
+          if (mf === 166) sharkHit(26, -460, 12, { sound: 'punchHeavy', callout: 'BAM!', color: '#7dd3fc', cScale: 0.95 });
+          if (mf === 188) sharkHit(28, -480, 10, { sound: 'punchLight' });
+          if (mf === 222) sharkHit(36, -530, -18, { sound: 'knockdownSlam', callout: 'TAIL WHIP!', color: '#38bdf8', cScale: 1.2, shake: 12, shakeF: 14 });
+          if (mf === 244) sharkHit(30, -470, 10, { sound: 'punchHeavy', callout: 'UPPERCUT!', color: '#fde047', cScale: 1.0 });
+        }
+        // === ACT 4 (mf 264..327): super_4 — Heavy landing hook & clamping both hands onto the shark ===
+        else if (mf <= 327) {
+          f.setAnim('super_4', mf === 264);
+          f.animFrame = Math.min(11, Math.floor(((mf - 264) / 64) * 12));
+          f.y = this.stage.floorY; f.grounded = true; f.vx = 0;
+          if (mf === 264) {
+            if (this.mode !== 'demo') sound.play('knockdownSlam');
+            this.spawnDust(f.x, this.stage.floorY, 10);
+            this.triggerShake(10, 12);
+          }
+          if (mf === 268) {
+            sharkHit(32, -490, 8, { sound: 'punchHeavy', callout: 'GOTCHA!', color: '#fde047', cScale: 1.1 });
+          }
+          // Pin opponent helplessly inside Dale's haul slam zone so the Great White slam ALWAYS connects!
+          if (opp && mf >= 280 && opp.hp > 0) {
+            const haulX = clampX(f.x + fDir * 295);
+            opp.x += (haulX - opp.x) * 0.16;
+            opp.invulnTimer = 0;
+            if (opp.state !== 'knockdown') {
+              opp.state = 'hit';
+              opp.stunTimer = Math.max(opp.stunTimer || 0, 26);
+            }
+          }
+        }
+        // === ACT 5 (mf 328..399): super_5 — THE GREAT WHITE HAUL & FLOOR SLAM FINISHER! ===
+        else if (mf <= 399) {
+          f.setAnim('super_5', mf === 328);
+          const hp = (mf - 328) / 72;
+          f.animFrame = Math.min(11, Math.floor(hp * 12));
+          f.y = this.stage.floorY; f.grounded = true; f.vx = 0;
+          const slamX = clampX(f.x + fDir * 295);
+
+          // Keep opponent trapped beneath the crashing shark right until impact!
+          if (opp && mf < 364 && opp.hp > 0) {
+            opp.invulnTimer = 0;
+            opp.x += (slamX - opp.x) * 0.18;
+          }
+
+          // ONLY Full Great White Shark body visible!
+          f._sharkState = {
+            part: 'sharkHaul',
+            frame: Math.min(11, Math.floor(hp * 12)),
+            x: slamX,
+            y: this.stage.floorY + 26,
+            facing: -fDir,
+            scale: 2.25,
+            alpha: 1,
+            behind: false,
+          };
+          if (mf >= 360) {
+            f._sharkSplash = {
+              x: slamX, y: this.stage.floorY + 14,
+              frame: Math.min(10, Math.floor(((mf - 360) / 40) * 11)),
+              scale: 2.45, alpha: mf > 390 ? Math.max(0, 1 - (mf - 390) / 10) : 1.0,
+            };
+          }
+          if (mf === 364) {
+            sharkHit(135, -640, 620, { isFinal: true, ignoreInvuln: true, sound: 'explosion', callout: 'BIGGER ROD!!', color: '#fde047', cScale: 1.38, shake: 20, shakeF: 24 });
+            if (this.mode !== 'demo') sound.play('knockdownSlam');
+            this.spawnDust(slamX, this.stage.floorY, 24);
+            this.particles.push({ kind: 'ring', x: slamX, y: this.stage.floorY - 24, r: 220, vr: 18, life: 22, maxLife: 22, color: '#38bdf8' });
+            this.particles.push({ kind: 'ring', x: slamX, y: this.stage.floorY - 24, r: 150, vr: 14, life: 18, maxLife: 18, color: '#ffffff' });
+          }
+        }
+        // === ACT 6 (mf 400..467): super_6 — Reclaims gleaming fishing rod from shark's mouth! ===
+        else {
+          f.setAnim('super_6', mf === 400);
+          f.animFrame = Math.min(11, Math.floor(((mf - 400) / 68) * 12));
+          f.y = this.stage.floorY; f.grounded = true; f.vx = 0;
+          const slamX = clampX(f.x + fDir * 295);
+          const fadeOut = mf > 442 ? Math.max(0, 1 - (mf - 442) / 25) : 1;
+          if (fadeOut > 0.02) {
+            f._sharkState = {
+              part: 'sharkHaul',
+              frame: 11,
+              x: slamX,
+              y: this.stage.floorY + 26,
+              facing: -fDir,
+              scale: 2.25,
+              alpha: fadeOut,
+              behind: true, // Dale stands cleanly in front reaching in for his rod!
+            };
+          }
+          if (mf === 422) {
+            if (this.mode !== 'demo') sound.play('rodHook');
+            this.spawnCallout(f.x + fDir * 60, f.y - 295, 'GOT IT BACK!', '#7dd3fc', 1.05);
+            this.spawnSpark(f.x + fDir * 45, f.y - 210, 'block');
+          }
+          if (mf >= 467) {
+            f._sharkState = null;
+            f._sharkSplash = null;
+            f._sharkLine = null;
+          }
         }
       }
       // Friction on lunge moves (long slick slide for Robin's slide tackles & Janice's ski-skid!)
@@ -4123,9 +4281,9 @@ export class FightingEngine {
     const dt = GAME_CONFIG.fixedDt;
     const inDaleSkyDive =
       f.state === 'attack' &&
-      f.currentMove?.superKind === 'millwallSuper' &&
-      f.moveFrame >= 59 &&
-      f.moveFrame < 75;
+      f.currentMove?.superKind === 'biggerRodSuper' &&
+      f.moveFrame >= 128 &&
+      f.moveFrame <= 263;
     f.x += f.vx * dt;
     if (!inDaleSkyDive) {
       f.y += f.vy * dt;
@@ -6749,86 +6907,49 @@ export class FightingEngine {
         ctx.fillStyle = `rgba(254, 202, 202, ${0.58 * env})`;
         ctx.fillRect(ovX, flY - 2, ovW, 2.5);
         ctx.restore();
-      } else if (sm?.superKind === 'millwallSuper') {
-        // === MILLWALL LIONS' ROAR: The Den Night Stadium Floodlights ===
-        const env = fadeEnv(sf, totalF, 14, 24);
+      } else if (sm?.superKind === 'biggerRodSuper') {
+        // === WE'RE GONNA NEED A BIGGER ROD: Deep Coastal Ocean Storm Atmosphere ===
+        const env = fadeEnv(sf, totalF, 18, 28);
         const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
-        bgGrad.addColorStop(0, `rgba(6, 14, 42, ${0.74 * env})`);
-        bgGrad.addColorStop(0.62, `rgba(12, 28, 76, ${0.58 * env})`);
-        bgGrad.addColorStop(1, `rgba(29, 78, 216, ${0.38 * env})`);
+        bgGrad.addColorStop(0, `rgba(4, 18, 38, ${0.72 * env})`);
+        bgGrad.addColorStop(0.55, `rgba(7, 42, 68, ${0.56 * env})`);
+        bgGrad.addColorStop(1, `rgba(14, 116, 144, ${0.38 * env})`);
         ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
 
-        // Twinkling stadium crowd camera flashes
-        for (let c = 0; c < 42; c++) {
-          const cx = ovX + ((c * 149 + Math.sin(c * 3.1) * 35) % ovW);
-          const cy = 210 + ((c * 61) % 330);
-          const tw = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(sf * 0.24 + c * 2.1)), 2);
-          ctx.fillStyle = c % 3 === 0 ? '#ffffff' : c % 3 === 1 ? '#93c5fd' : '#60a5fa';
-          ctx.globalAlpha = tw * 0.72 * env;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 2 + (c % 3) * 1.1, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-
-        // Additive feathered volumetric floodlight cones + top gantry lamps!
+        // Driving diagonal sea-spray rain streaks
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const beamRGB = [[59, 130, 246], [255, 255, 255], [37, 99, 235], [147, 197, 253]];
-        for (let b = 0; b < 4; b++) {
-          const anchorX = clampedCamX - W * 0.42 + b * (W * 0.28);
-          const targetX = activeSuperF.x + activeSuperF.facing * (70 + Math.sin(sf * 0.14 + b * 1.8) * 170);
-          const [rr, gg, bb] = beamRGB[b];
-          const coneGrad = ctx.createLinearGradient(anchorX, -20, targetX, H + 40);
-          coneGrad.addColorStop(0, `rgba(255, 255, 255, ${0.42 * env})`);
-          coneGrad.addColorStop(0.28, `rgba(${rr}, ${gg}, ${bb}, ${0.28 * env})`);
-          coneGrad.addColorStop(0.82, `rgba(${rr}, ${gg}, ${bb}, ${0.09 * env})`);
-          coneGrad.addColorStop(1, `rgba(${rr}, ${gg}, ${bb}, 0)`);
-          ctx.fillStyle = coneGrad;
+        ctx.strokeStyle = `rgba(186, 230, 253, ${0.30 * env})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < 38; i++) {
+          const rx = ovX + ((i * 113 + sf * 18) % ovW);
+          const ry = -40 + ((i * 89 + sf * 26) % (H + 80));
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 18, ry + 42);
+        }
+        ctx.stroke();
+
+        // Churning foamy ocean swell along the stage floor
+        for (let w = 0; w < 2; w++) {
+          ctx.fillStyle = w === 0 ? `rgba(14, 116, 144, ${0.34 * env})` : `rgba(125, 211, 252, ${0.24 * env})`;
           ctx.beginPath();
-          ctx.moveTo(anchorX - 12, -40);
-          ctx.lineTo(anchorX + 12, -40);
-          ctx.lineTo(targetX + 165, H + 40);
-          ctx.lineTo(targetX - 165, H + 40);
+          ctx.moveTo(ovX, H + 60);
+          for (let x = ovX; x <= ovX + ovW; x += 64) {
+            const wy = flY - (w === 0 ? 18 : 6) + Math.sin(x * 0.012 + sf * (0.14 + w * 0.07) + w * 2.1) * (w === 0 ? 12 : 8);
+            ctx.lineTo(x, wy);
+          }
+          ctx.lineTo(ovX + ovW, H + 60);
           ctx.closePath();
           ctx.fill();
-          const rig = ctx.createRadialGradient(anchorX, 20, 2, anchorX, 20, 50);
-          rig.addColorStop(0, `rgba(255,255,255,${0.86 * env})`);
-          rig.addColorStop(0.45, `rgba(${rr},${gg},${bb},${0.42 * env})`);
-          rig.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = rig;
-          ctx.beginPath();
-          ctx.arc(anchorX, 20, 50, 0, Math.PI * 2);
-          ctx.fill();
         }
-        // Hero royal-blue halo behind Dale
-        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 175, 24, activeSuperF.x, activeSuperF.y - 175, 430);
-        rg.addColorStop(0, `rgba(191, 219, 254, ${0.34 * env})`);
-        rg.addColorStop(0.45, `rgba(59, 130, 246, ${0.34 * env})`);
-        rg.addColorStop(1, 'rgba(37, 99, 235, 0)');
-        ctx.fillStyle = rg;
-        ctx.fillRect(ovX, -100, ovW, H + 200);
-        // Royal-blue & white pitch glow rail
-        const fGradD = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
-        fGradD.addColorStop(0, 'rgba(37,99,235,0)');
-        fGradD.addColorStop(0.3, `rgba(59,130,246,${0.48 * env})`);
-        fGradD.addColorStop(0.5, `rgba(255,255,255,${0.62 * env})`);
-        fGradD.addColorStop(0.7, `rgba(59,130,246,${0.48 * env})`);
-        fGradD.addColorStop(1, 'rgba(37,99,235,0)');
-        ctx.fillStyle = fGradD;
-        ctx.fillRect(ovX, flY - 12, ovW, 34);
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.58 * env})`;
-        ctx.fillRect(ovX, flY - 2, ovW, 2.5);
-        // Stadium strobe pulse on strikes!
-        const schedD = sm.hitSchedule || [32, 46, 75, 88];
-        for (let hi = 0; hi < schedD.length; hi++) {
-          const hf = schedD[hi];
-          if (sf >= hf && sf < hf + 5) {
-            const fp = (1 - (sf - hf) / 5) * env;
-            ctx.fillStyle = `rgba(219, 234, 254, ${(hi === schedD.length - 1 ? 0.34 : 0.16) * fp})`;
-            ctx.fillRect(ovX, -100, ovW, H + 200);
-          }
+        // Bright flash on shark breach (60) and full haul slam (364)!
+        if ((sf >= 60 && sf < 68) || (sf >= 364 && sf < 374)) {
+          const baseF = sf < 200 ? 60 : 364;
+          const span = sf < 200 ? 8 : 10;
+          const fa = (1 - (sf - baseF) / span) * (sf < 200 ? 0.28 : 0.42) * env;
+          ctx.fillStyle = `rgba(224, 242, 254, ${fa})`;
+          ctx.fillRect(ovX, -100, ovW, H + 200);
         }
         ctx.restore();
       } else if (sm?.superKind === 'erasEncore') {
@@ -7811,6 +7932,8 @@ export class FightingEngine {
       for (const fx of this.superEffects) {
         if (fx.behind) this.drawSuperEffect(fx);
       }
+      if (this.p1?._sharkState?.behind) this.drawDaleSharkOverlay(this.p1, true);
+      if (this.p2?._sharkState?.behind) this.drawDaleSharkOverlay(this.p2, true);
       this.drawFighter(first);
       this.drawFighter(second);
 
@@ -8057,6 +8180,10 @@ export class FightingEngine {
     for (const v of this.hwVehicles) {
       this.drawHotWheels(v);
     }
+
+    // Dale V2: Great White Shark Head / Tail Whip / Full Haul + Ocean Splash + Fishing Line
+    if (this.p1?.def?.id === 'dale') this.drawDaleSharkOverlay(this.p1, false);
+    if (this.p2?.def?.id === 'dale') this.drawDaleSharkOverlay(this.p2, false);
 
     // Stylized Super Effects (Taylor Swift lightning bolts & crimson lightsaber laser swooshes!)
     for (const fx of this.superEffects) {
@@ -8905,6 +9032,67 @@ export class FightingEngine {
       ctx.lineWidth = isParry ? 5 : 3;
       ctx.stroke();
       ctx.restore();
+    }
+  }
+
+  drawDaleSharkOverlay(f, behindOnly) {
+    if (!f || f.state !== 'attack' || f.currentMove?.superKind !== 'biggerRodSuper') return;
+    const fAssets = assets.getFighterAssets(f.def.id);
+    if (!fAssets) return;
+    const ctx = this.ctx;
+
+    // Act 1 taut fishing line arc from Dale's rod tip down to the bubbling bite target
+    if (!behindOnly && f._sharkLine) {
+      const ln = f._sharkLine;
+      const mx = (ln.x1 + ln.x2) * 0.5;
+      const my = Math.min(ln.y1, ln.y2) - 48 + Math.sin(ln.t * 0.6) * 8;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(ln.x1, ln.y1);
+      ctx.quadraticCurveTo(mx, my, ln.x2, ln.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active single Shark part (head | fin | tail | haul)
+    const st = f._sharkState;
+    if (st && !!st.behind === !!behindOnly) {
+      const img = fAssets.images[st.part];
+      const meta = fAssets.manifest?.animations?.[st.part];
+      if (img && meta) {
+        const cw = meta.cellWidth || 336;
+        const ch = meta.cellHeight || 252;
+        const fi = Math.max(0, Math.min(meta.frames - 1, st.frame | 0));
+        const dw = cw * (st.scale || 2.1);
+        const dh = ch * (st.scale || 2.1);
+        ctx.save();
+        ctx.globalAlpha = st.alpha ?? 1;
+        ctx.translate(st.x, st.y);
+        ctx.scale(st.facing >= 0 ? 1 : -1, 1);
+        ctx.drawImage(img, fi * cw, 0, cw, ch, -dw * 0.5, -dh * 0.92, dw, dh);
+        ctx.restore();
+      }
+    }
+
+    // Ocean Splash & Foam Crown (breach & full-shark floor slam)
+    if (!behindOnly && f._sharkSplash) {
+      const sp = f._sharkSplash;
+      const img = fAssets.images.sharkSplash;
+      const meta = fAssets.manifest?.animations?.sharkSplash;
+      if (img && meta) {
+        const cw = meta.cellWidth || 336;
+        const ch = meta.cellHeight || 252;
+        const fi = Math.max(0, Math.min(meta.frames - 1, sp.frame | 0));
+        const dw = cw * (sp.scale || 2.3);
+        const dh = ch * (sp.scale || 2.3);
+        ctx.save();
+        ctx.globalAlpha = sp.alpha ?? 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(img, fi * cw, 0, cw, ch, sp.x - dw * 0.5, sp.y - dh * 0.88, dw, dh);
+        ctx.restore();
+      }
     }
   }
 
