@@ -421,7 +421,8 @@
       "baselineY": 224,
       "fps": 13,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 1.24
     },
     "specialDown": {
       "src": "assets/fighters/sebastian/specialDown.webp",
@@ -465,7 +466,8 @@
       "baselineY": 224,
       "fps": 13,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 1.12
     },
     "chargeDown": {
       "src": "assets/fighters/sebastian/chargeDown.webp",

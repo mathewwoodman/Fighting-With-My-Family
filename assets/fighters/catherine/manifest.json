@@ -452,7 +452,8 @@
       "baselineY": 224,
       "fps": 13,
       "loop": false,
-      "scaleApplied": 0.82
+      "scaleApplied": 0.82,
+      "drawScale": 1.14
     },
     "chargeDown": {
       "src": "assets/fighters/catherine/chargeDown.webp",

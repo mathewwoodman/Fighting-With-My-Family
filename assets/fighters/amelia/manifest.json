@@ -418,7 +418,8 @@
       "baselineY": 224,
       "fps": 13,
       "loop": false,
-      "scaleApplied": 0.796
+      "scaleApplied": 0.796,
+      "drawScale": 1.22
     },
     "specialDown": {
       "src": "assets/fighters/amelia/specialDown.webp",
@@ -462,7 +463,8 @@
       "baselineY": 224,
       "fps": 13,
       "loop": false,
-      "scaleApplied": 0.796
+      "scaleApplied": 0.796,
+      "drawScale": 1.25
     },
     "chargeDown": {
       "src": "assets/fighters/amelia/chargeDown.webp",

@@ -378,7 +378,8 @@
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "drawScale": 1.06
     },
     "specialDown": {
       "src": "assets/fighters/andrew/specialDown.png",

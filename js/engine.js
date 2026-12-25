@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225d';
-import { assets } from './sprites.js?v=20261225d';
-import { sound } from './audio.js?v=20261225d';
-import { FighterAI } from './ai.js?v=20261225d';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225e';
+import { assets } from './sprites.js?v=20261225e';
+import { sound } from './audio.js?v=20261225e';
+import { FighterAI } from './ai.js?v=20261225e';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -2612,12 +2612,6 @@ export class FightingEngine {
           f.facing = activePass.pDir;
           if (carFx) carFx.facing = activePass.pDir;
           if (mf === activePass.start) {
-            this.superEffects = this.superEffects.filter((e) => !(e.kind === 'cathPitVfx' && e.owner === f && e.phase === 'warp'));
-            this.superEffects.push({
-              kind: 'cathPitVfx', owner: f, phase: 'warp',
-              x: activePass.fromX + activePass.pDir * 310, y: this.stage.floorY - 40,
-              facing: activePass.pDir, life: 38, maxLife: 38,
-            });
             sound.play(activePass.idx === 1 ? 'warpSnap' : 'hwCarPass');
             this.triggerShake(activePass.final ? 22 : 14, activePass.final ? 18 : 12);
             this.spawnCallout(this.cameraX, 168, activePass.label, activePass.final ? '#fde047' : '#00d2be', activePass.final ? 1.56 : 1.42);
@@ -2628,11 +2622,6 @@ export class FightingEngine {
           if (carFx) {
             carFx.x = launchX;
             carFx.hide = false;
-          }
-          const warpFx = this.superEffects.find((e) => e.kind === 'cathPitVfx' && e.owner === f && e.phase === 'warp');
-          if (warpFx) {
-            warpFx.x = launchX + activePass.pDir * 310;
-            warpFx.facing = activePass.pDir;
           }
           if (!f.pitPassHits.has(activePass.idx) && opp && Math.abs(opp.x - (launchX + activePass.pDir * 140)) < 250) {
             f.pitPassHits.add(activePass.idx);
@@ -4274,16 +4263,28 @@ export class FightingEngine {
             def.spiralTimer = 0;
             def.spiralAngle = 0;
             def.spiralMode = null;
-            def.stunTimer = Math.max(def.stunTimer || 0, 22);
+            def.stunTimer = Math.max(def.stunTimer || 0, 24);
+            const defAssets = assets.getFighterAssets(def.def.id);
+            const airPool = ['hitAir', 'hitAirFront', 'hitAirBack'].filter((k) => !!defAssets?.images?.[k]);
+            const nextAir = airPool.length ? airPool[atk.comboCount % airPool.length] : 'hitAir';
+            const airMeta = defAssets?.manifest?.animations?.[nextAir];
+            const airTotal = Math.max(4, airMeta?.frames || 12);
+            // Jump straight into active mid-air recoil frames (never upright frame 0 or recovery landing frame!)
+            const minRecoilF = Math.min(airTotal - 3, Math.max(1, Math.floor(airTotal * 0.25)));
+            const spanRecoilF = Math.max(1, Math.floor(airTotal * 0.45));
+            const recoilFrame = Math.min(airTotal - 2, minRecoilF + ((atk.comboCount * 2) % spanRecoilF));
+
             if (def.grounded) {
               def.vx = atk.facing * 24;
-              def.vy = -120;
+              def.vy = -170;
               def.grounded = false;
-              def.setAnim('hitAir', true);
             } else {
               def.vx = atk.facing * 20;
-              def.vy = Math.min(def.vy, -170);
+              def.vy = Math.min(def.vy, -195);
             }
+            def.setAnim(nextAir, true);
+            def.animFrame = recoilFrame;
+            def.animTimer = 0;
             this.spawnSpark(b.x, b.y, 'light');
             this.triggerShake(3, 3);
           }
@@ -8815,16 +8816,14 @@ export class FightingEngine {
           fi = 7 + (Math.floor((elapsed - 164) / 4) % 3);
           shakeY = (Math.random() - 0.5) * 4;
         } else {
-          // F10..F11: Blazing rocket launch with crisp subtle 14% stretch across all 3 alternating passes!
-          const passLocal = elapsed < 242 ? (elapsed - 194) : elapsed < 290 ? (elapsed - 242) : (elapsed - 290);
-          const wt = Math.min(1, Math.max(0, passLocal / 36));
-          sx = 1.0 + Math.sin(wt * Math.PI) * 0.14;
-          fi = passLocal < 10 ? 10 : 11;
+          // Pure crisp unwarped F10 frame with sleek tapered rear exhaust flames (no F9 crop edge or nose blur!)
+          sx = 1.0;
+          fi = 10;
         }
         ctx.translate(fx.x, fx.y + shakeY);
         ctx.scale(fx.facing * sx, 1);
         ctx.filter = elapsed >= 194
-          ? 'brightness(1.16) drop-shadow(0 0 24px rgba(0, 210, 190, 0.85))'
+          ? 'brightness(1.10) drop-shadow(0 0 18px rgba(0, 210, 190, 0.72))'
           : 'drop-shadow(0 10px 16px rgba(0, 0, 0, 0.45))';
         // 512x200 cell at 2.60x scale -> cockpit center x=330, tyres dead flush at y=186!
         ctx.drawImage(strip, fi * 512, 0, 512, 200, -858, -484, 1331, 520);
