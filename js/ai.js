@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261224k';
+import { GAME_CONFIG } from './data.js?v=20261225c';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -357,6 +357,12 @@ export class FighterAI {
         this.attackCooldown = 36;
         return out;
       }
+      if (id === 'amelia' && pDist < 240 && me.grounded && this.attackCooldown === 0 && Math.random() < 0.45) {
+        // Blow incoming projectiles right back with Hairdryer Blast!
+        out.action = 's2';
+        this.attackCooldown = 34;
+        return out;
+      }
       if (id === 'dale' && pDist < 195 && dist < 240 && me.grounded && this.attackCooldown === 0 && Math.random() < 0.28) {
         // Power straight through projectile with armored 'MILL!!!' Roar!
         out.action = 's1';
@@ -431,6 +437,9 @@ export class FighterAI {
             else if (id === 'dale') applyDirSpecial(pickCancel(['neutral', 'up', 'down']));
             else if (id === 'janice') applyDirSpecial(pickCancel(['neutral', 'down', 'side']));
             else if (id === 'andrew') applyDirSpecial(pickCancel(['neutral', 'up']));
+            else if (id === 'catherine') applyDirSpecial(pickCancel(['side', 'up', 'neutral']));
+            else if (id === 'sebastian') applyDirSpecial(pickCancel(['down', 'side', 'up']));
+            else if (id === 'amelia') applyDirSpecial(pickCancel(['side', 'up', 'down']));
             else applyDirSpecial(pickCancel(['side', 'neutral', 'up', 'down'])); // Paul!
           } else {
             out.action = 'hk';
@@ -454,6 +463,9 @@ export class FighterAI {
           else if (id === 'robin') applyDirSpecial(pickCancel(['side', 'down'])); // 2K -> Slide Tackle / Rainbow Flick!
           else if (id === 'andrew') applyDirSpecial(pickCancel(['down', 'neutral'])); // 2K -> LEGO Spill / Toolbox!
           else if (id === 'mat') applyDirSpecial(pickCancel(['side', 'up'])); // 2K -> Saber Slash / Rising Saber!
+          else if (id === 'catherine') applyDirSpecial(pickCancel(['side', 'neutral'])); // 2K -> Soap Blitz / Harvey Hop!
+          else if (id === 'sebastian') applyDirSpecial(pickCancel(['down', 'side'])); // 2K -> Sand Bunker / Laser!
+          else if (id === 'amelia') applyDirSpecial(pickCancel(['down', 'side'])); // 2K -> Pantry Slip / Hairdryer!
           else applyDirSpecial(pickCancel(['side', 'up'])); // Britt: Camera Flash / Ribbon Spin!
           return out;
         }
@@ -471,6 +483,12 @@ export class FighterAI {
             applyDirSpecial(dist < 235 ? pickCancel(['neutral', 'up', 'down', 'side']) : 'side'); // Vacuum / Cork / Mop / Ski!
           } else if (id === 'andrew') {
             applyDirSpecial(dist < 220 ? pickCancel(['neutral', 'up', 'down']) : 'side'); // Toolbox / Wrench Upper / LEGO / Bouncer!
+          } else if (id === 'catherine') {
+            applyDirSpecial(dist < 230 ? pickCancel(['side', 'up']) : 'neutral'); // Soap Blitz / Upper / Harvey Hop!
+          } else if (id === 'sebastian') {
+            applyDirSpecial(dist < 225 ? pickCancel(['down', 'up', 'side']) : 'side'); // Sand Bunker / Upper / Laser!
+          } else if (id === 'amelia') {
+            applyDirSpecial(dist < 235 ? pickCancel(['side', 'up', 'down']) : 'neutral'); // Hairdryer / Upper / Pantry Slip / Flour!
           } else {
             // Paul brawler routes: Big Boot, Passport Stamp, European Cup Lift, or Bogey Bag Slam!
             applyDirSpecial(dist < 245 ? pickCancel(['side', 'neutral', 'up', 'down']) : 'side');
@@ -519,6 +537,11 @@ export class FighterAI {
           else if (id === 'paul' && dist < 225) out.action = 's1';  // Nine-Iron punish!
           else if (id === 'andrew' && dist < 210) out.action = 's1'; // Toolbox Slam guard-crush punish!
           else if (id === 'janice') out.action = dist < 235 ? 's1' : 's2'; // Suction Vacuum / Ski punish!
+          else if (id === 'catherine') out.action = dist < 225 ? 's2' : 's1'; // Soap Blitz / Harvey Hop punish!
+          else if (id === 'sebastian') {
+            if (dist < 190) { out.dirs.down = true; out.action = 's1'; } // Sand Bunker Blast punish!
+            else out.action = 's2'; // Rangefinder Laser punish!
+          } else if (id === 'amelia') out.action = dist < 230 ? 's2' : 's1'; // Hairdryer / Flour Bag punish!
           else {
             out.action = dist < 190 ? 'hp' : 'hk';
             if (Math.random() < 0.34) {
@@ -544,6 +567,15 @@ export class FighterAI {
           out.action = 's2'; // Mid/far-range Fishing Rod Hook snag!
           this.attackCooldown = 36;
           return out;
+        } else if (dist < 520 && id === 'sebastian' && Math.random() < 0.64) {
+          out.action = 's2'; // Long-range Rangefinder Laser whiff punish!
+          this.attackCooldown = 36;
+          return out;
+        } else if (dist < 500 && id === 'catherine' && !myProjActive && this.projCooldown === 0 && Math.random() < 0.58) {
+          out.action = 's1'; // Harvey Hop whiff punish!
+          this.projCooldown = 48;
+          this.attackCooldown = 32;
+          return out;
         } else if (dist < 520 && id === 'andrew' && !myProjActive && this.projCooldown === 0 && Math.random() < 0.60) {
           out.action = 's2'; // Fast seam Bouncer whiff punish!
           this.projCooldown = 48;
@@ -565,8 +597,8 @@ export class FighterAI {
       return out;
     }
 
-    // 5b) Britt 2S Shake It Off! counter against close incoming attacks!
-    if (id === 'britt' && opp.isAttacking && dist < 195 && me.grounded && this.attackCooldown === 0 && Math.random() < p.reactChance * 0.22) {
+    // 5b) Britt 2S Shake It Off! & Catherine 2S Blessed Guard counters against close incoming attacks!
+    if ((id === 'britt' || id === 'catherine') && opp.isAttacking && dist < 195 && me.grounded && this.attackCooldown === 0 && Math.random() < p.reactChance * 0.22) {
       out.dirs.down = true;
       out.action = 's1';
       this.attackCooldown = 36;
@@ -609,6 +641,21 @@ export class FighterAI {
           out.dirs.down = true;
           out.action = 's1'; // 2S Luggage Drop trap!
           this.attackCooldown = 42;
+          return out;
+        } else if (id === 'amelia' && dist > 120 && dist < 320 && Math.random() < 0.28) {
+          out.dirs.down = true;
+          out.action = 's1'; // 2S Pantry Slip trap on wakeup!
+          this.attackCooldown = 48;
+          return out;
+        } else if (id === 'sebastian' && dist < 240 && Math.random() < 0.30) {
+          out.dirs.down = true;
+          out.action = 's1'; // 2S Sand Bunker Blast OTG / wakeup pressure!
+          this.attackCooldown = 40;
+          return out;
+        } else if (id === 'catherine' && dist < 280 && Math.random() < 0.30) {
+          out.dirs.forward = dist > 120;
+          out.action = dist > 120 ? 's2' : 's1'; // Soap Blitz meaty / Harvey Hop OTG!
+          this.attackCooldown = 36;
           return out;
         } else if (id === 'mat' && me.gear2Timer <= 0 && dist > 210 && Math.random() < 0.26) {
           out.dirs.down = true;
@@ -772,12 +819,14 @@ export class FighterAI {
           break;
         }
         if (!myProjActive && this.projCooldown === 0 && this.attackCooldown === 0) {
-          if (me.meter >= 100 && Math.random() < 0.22 && (id === 'britt' || ((id === 'robin' || id === 'dale' || id === 'andrew' || id === 'paul') && dist < 620))) {
+          if (me.meter >= 100 && Math.random() < 0.22 && (id === 'britt' || ((id === 'robin' || id === 'dale' || id === 'andrew' || id === 'paul' || id === 'catherine' || id === 'sebastian' || id === 'amelia') && dist < 620))) {
             out.action = 'super';
           } else if (id === 'robin' && dist > 330 && dist < 520 && Math.random() < 0.30) {
             out.action = 's1'; // Surprise full-speed Slide Tackle mixup!
           } else if (id === 'dale' && dist < 540 && Math.random() < 0.72) {
             out.action = 's2'; // Fishing Rod Hook snag!
+          } else if (id === 'sebastian' && dist < 540 && Math.random() < 0.45) {
+            out.action = 's2'; // Long-range Rangefinder Laser mixup!
           } else {
             out.action = id === 'dale' ? 'hp' : projAction;
           }
@@ -805,6 +854,11 @@ export class FighterAI {
           else if (id === 'dale' && dist < 220 && r < 0.36) out.action = 's1';
           else if (id === 'paul' && dist < 220 && r < 0.44) out.action = 's1'; // Overhead Nine-Iron check!
           else if (id === 'andrew' && dist < 205 && r < 0.34) out.action = 's1'; // Guard-crush Toolbox check!
+          else if (id === 'catherine' && dist < 225 && r < 0.42) out.action = 's2'; // Marigold Soap Blitz check!
+          else if (id === 'sebastian' && dist < 220 && r < 0.38) {
+            if (dist < 165) { out.dirs.down = true; out.action = 's1'; } // Sand Bunker Blast!
+            else out.action = 's2'; // Rangefinder Laser check!
+          } else if (id === 'amelia' && dist < 225 && r < 0.40) out.action = 's2'; // Hairdryer Blast check!
           else if (r < 0.40) out.action = 'hk';
           else if (r < 0.72) {
             out.action = 'hp';
@@ -827,7 +881,13 @@ export class FighterAI {
         if (!iAmCornered) out.dirs.back = true;
         if (dist > 155 && dist < 245 && this.attackCooldown === 0 && Math.random() < 0.28) {
           out.dirs.back = false;
-          out.action = id === 'britt' && dist < 200 ? 's2' : id === 'dale' && dist < 220 ? 's1' : id === 'janice' && dist < 225 ? 's1' : 'hp';
+          out.action = id === 'britt' && dist < 200 ? 's2'
+            : id === 'dale' && dist < 220 ? 's1'
+            : id === 'janice' && dist < 225 ? 's1'
+            : id === 'catherine' && dist < 220 ? 's2'
+            : id === 'sebastian' && dist < 245 ? 's2'
+            : id === 'amelia' && dist < 220 ? 's2'
+            : 'hp';
           this.attackCooldown = 24;
         }
         break;
@@ -899,6 +959,11 @@ export class FighterAI {
           else if (id === 'dale' && dist < 220 && r < 0.34) out.action = 's1';
           else if (id === 'paul' && dist < 225 && r < 0.44) out.action = 's1';
           else if (id === 'andrew' && dist < 205 && r < 0.34) out.action = 's1';
+          else if (id === 'catherine' && dist < 230 && r < 0.42) out.action = 's2';
+          else if (id === 'sebastian' && dist < 240 && r < 0.42) {
+            if (dist < 165) { out.dirs.down = true; out.action = 's1'; }
+            else out.action = 's2';
+          } else if (id === 'amelia' && dist < 230 && r < 0.40) out.action = 's2';
           else if (r < 0.36) {
             out.action = 'hk';
             if (dist < 230 && Math.random() < 0.22) {
@@ -915,7 +980,7 @@ export class FighterAI {
               this.chargeAction = 'hp';
             }
           }
-          else if (r < 0.78) out.action = id === 'britt' && dist < 210 ? 's2' : id === 'dale' ? 'hp' : 's1';
+          else if (r < 0.78) out.action = (id === 'britt' || id === 'catherine' || id === 'sebastian' || id === 'amelia') && dist < 215 ? 's2' : id === 'dale' ? 'hp' : 's1';
           else {
             out.dirs.down = true;
             out.action = 'hk';
@@ -940,6 +1005,18 @@ export class FighterAI {
             // Mix low sweep vs overhead Nine-Iron!
             if (Math.random() < 0.45) { out.dirs.down = true; out.action = 'hk'; }
             else out.action = 's1';
+          } else if (id === 'catherine' && r < 0.28) {
+            // Mix Soap Blitz rush with Blessed Guard bait!
+            if (Math.random() < 0.28) { out.dirs.down = true; out.action = 's1'; }
+            else out.action = 's2';
+          } else if (id === 'sebastian' && r < 0.28) {
+            // Mix low Sand Bunker Blast vs Sweep!
+            if (Math.random() < 0.55) { out.dirs.down = true; out.action = 's1'; }
+            else { out.dirs.down = true; out.action = 'hk'; }
+          } else if (id === 'amelia' && r < 0.28) {
+            // Mix Pantry Slip trap vs Hairdryer Blast pressure!
+            if (Math.random() < 0.42) { out.dirs.down = true; out.action = 's1'; }
+            else out.action = 's2';
           } else if (r < 0.42) {
             out.action = 'lp';
           } else if (r < 0.58) {
@@ -956,7 +1033,7 @@ export class FighterAI {
               this.chargeAction = 'hp';
             }
           } else {
-            out.action = id === 'britt' ? 's2' : 's1';
+            out.action = (id === 'britt' || id === 'catherine' || id === 'sebastian' || id === 'amelia') ? 's2' : 's1';
           }
           this.attackCooldown = 17 + Math.floor(Math.random() * 12);
         }

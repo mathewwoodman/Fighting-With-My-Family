@@ -9,8 +9,11 @@ class SoundEngine {
     this.bgmStep = 0;
     this.bgmPlaying = false;
     this.master = null;
+    this.comp = null;
     this.sfxBus = null;
     this.bgmGain = null;
+    this._bgmBaseGain = 0.14;
+    this._bgmDuckUntil = 0;
     this.noiseCache = {};
     this.sampleUrls = {
       cameraFlash: 'assets/sfx/camera_flash.mp3',
@@ -120,6 +123,7 @@ class SoundEngine {
       comp.ratio.value = 4.5;
       comp.attack.value = 0.003;
       comp.release.value = 0.14;
+      this.comp = comp;
 
       lowShelf.connect(comp);
       comp.connect(this.master);
@@ -140,7 +144,7 @@ class SoundEngine {
       sfxTrim.connect(lowShelf);
 
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = 0.14;
+      this.bgmGain.gain.value = this._bgmBaseGain;
       this.bgmGain.connect(this.master);
 
       this.decodeSamples();
@@ -148,6 +152,20 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+  }
+
+  duckBgm(holdSec = 4.5, fadeSec = 0.55, duckLevel = 0.02) {
+    if (!this.ctx || !this.bgmGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const baseGain = this._bgmBaseGain ?? 0.14;
+    const holdEnd = Math.max(this._bgmDuckUntil || 0, now + Math.max(0.2, holdSec));
+    this._bgmDuckUntil = holdEnd;
+    const g = this.bgmGain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.001, g.value), now);
+    g.linearRampToValueAtTime(duckLevel, now + 0.06);
+    g.setValueAtTime(duckLevel, holdEnd);
+    g.linearRampToValueAtTime(baseGain, holdEnd + Math.max(0.08, fadeSec));
   }
 
   makeSaturationCurve(amount = 20) {
@@ -202,7 +220,7 @@ class SoundEngine {
     osc.stop(t + dur + 0.025);
   }
 
-  playNoise(dur, filterFreq, vol = 0.35, q = 1.0, delay = 0, filterType = 'bandpass', endFreq = null) {
+  playNoise(dur, filterFreq, vol = 0.35, q = 1.0, delay = 0, filterType = 'bandpass', endFreq = null, target = null) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
@@ -220,7 +238,7 @@ class SoundEngine {
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.sfxBus || this.master);
+    g.connect(target || this.sfxBus || this.master);
     src.start(t);
     src.stop(t + dur + 0.025);
   }
@@ -337,14 +355,14 @@ class SoundEngine {
         this.playImpact({
           subStart: 175, subEnd: 36, subDur: 0.22,
           bodyStart: 250, bodyEnd: 58, bodyDur: 0.16,
-          crackFreq: 1450, crackDur: 0.095, vol: 1.15,
+          crackFreq: 1450, crackDur: 0.095, vol: 1.02,
         });
         break;
       case 'kickLight':
         this.playImpact({
           subStart: 195, subEnd: 54, subDur: 0.13,
           bodyStart: 280, bodyEnd: 78, bodyDur: 0.11,
-          crackFreq: 1650, crackDur: 0.065, vol: 0.96,
+          crackFreq: 1650, crackDur: 0.065, vol: 0.94,
         });
         break;
       case 'kickHeavy':
@@ -352,7 +370,7 @@ class SoundEngine {
         this.playImpact({
           subStart: 155, subEnd: 32, subDur: 0.25,
           bodyStart: 215, bodyEnd: 50, bodyDur: 0.19,
-          crackFreq: 1180, crackDur: 0.11, vol: 1.22,
+          crackFreq: 1180, crackDur: 0.11, vol: 1.06,
           reverbEcho: true,
         });
         break;
@@ -366,21 +384,21 @@ class SoundEngine {
         this.playImpact({
           subStart: 185, subEnd: 28, subDur: 0.36,
           bodyStart: 420, bodyEnd: 75, bodyDur: 0.28,
-          crackFreq: 2400, crackDur: 0.18, vol: 1.18,
+          crackFreq: 2400, crackDur: 0.18, vol: 1.04,
           reverbEcho: true,
         });
         this.playTone(880, 220, 0.26, 'sawtooth', 0.24, 0.02);
         break;
       case 'throw':
-        this.playNoise(0.18, 620, 0.48, 0.85, 0, 'bandpass', 180);
+        this.playNoise(0.18, 620, 0.44, 0.85, 0, 'bandpass', 180);
         this.playImpact({
           subStart: 160, subEnd: 34, subDur: 0.28,
           bodyStart: 210, bodyEnd: 52, bodyDur: 0.2,
-          crackFreq: 980, crackDur: 0.1, vol: 1.15,
+          crackFreq: 980, crackDur: 0.1, vol: 1.02,
         });
         break;
       case 'cameraFlash':
-        if (this.playSample('cameraFlash', { vol: 0.78 })) {
+        if (this.playSample('cameraFlash', { vol: 0.82 })) {
           // Subtle bass thump underneath for arcade punch
           this.playTone(135, 48, 0.14, 'sine', 0.28);
         } else {
@@ -403,22 +421,22 @@ class SoundEngine {
         }
         break;
       case 'saberSuper':
-        if (this.playSample('lightsaber', { vol: 1.08, rate: 0.88 })) {
+        if (this.playSample('lightsaber', { vol: 0.96, rate: 0.88 })) {
           this.playImpact({
             subStart: 130, subEnd: 26, subDur: 0.48,
             bodyStart: 220, bodyEnd: 60, bodyDur: 0.3,
-            crackFreq: 1900, crackDur: 0.18, vol: 0.95,
+            crackFreq: 1900, crackDur: 0.18, vol: 0.88,
             reverbEcho: true,
           });
         } else {
           this.playImpact({
             subStart: 130, subEnd: 26, subDur: 0.48,
             bodyStart: 260, bodyEnd: 70, bodyDur: 0.38,
-            crackFreq: 2100, crackDur: 0.26, vol: 1.25,
+            crackFreq: 2100, crackDur: 0.26, vol: 1.04,
             reverbEcho: true,
           });
-          this.playTone(115, 340, 0.22, 'sawtooth', 0.36);
-          this.playTone(340, 75, 0.46, 'sawtooth', 0.34, 0.12);
+          this.playTone(115, 340, 0.22, 'sawtooth', 0.32);
+          this.playTone(340, 75, 0.46, 'sawtooth', 0.30, 0.12);
         }
         break;
       case 'pokeball':
@@ -438,32 +456,12 @@ class SoundEngine {
         this.playNoise(0.28, 620, 0.36, 0.8, 0.02, 'lowpass', 180);
         this.playTone(160, 58, 0.22, 'sine', 0.42);
         break;
-      case 'infernoSlide':
-        // Blazing rocket fire slide + booming bass drop!
-        this.playImpact({
-          subStart: 145, subEnd: 28, subDur: 0.45,
-          bodyStart: 240, bodyEnd: 62, bodyDur: 0.36,
-          crackFreq: 1650, crackDur: 0.24, vol: 1.18,
-          reverbEcho: true,
-        });
-        this.playNoise(0.46, 1150, 0.48, 0.7, 0.02, 'bandpass', 280);
-        break;
       case 'anchor':
         // Heavy iron clang + chain spin whoosh
         this.playTone(145, 58, 0.24, 'sine', 0.65);
         this.playTone(510, 290, 0.24, 'triangle', 0.34);
         this.playTone(1040, 710, 0.2, 'sine', 0.22, 0.01);
         this.playNoise(0.2, 1150, 0.36, 1.4, 0, 'bandpass', 320);
-        break;
-      case 'starBlast':
-        this.playTone(380, 980, 0.12, 'triangle', 0.28);
-        this.playTone(190, 75, 0.16, 'sine', 0.45);
-        break;
-      case 'starSuper':
-        this.playTone(135, 38, 0.42, 'sine', 0.72);
-        this.playTone(220, 980, 0.24, 'sawtooth', 0.32);
-        this.playTone(440, 1320, 0.34, 'triangle', 0.26, 0.05);
-        this.playNoise(0.32, 1800, 0.34, 1.0, 0.04, 'bandpass', 620);
         break;
       case 'duelOfFates': {
         // Dramatic loud orchestral-synth duel fanfare (Em -> F/E -> Em -> C -> B -> Em) + crisp lightsabers!
@@ -472,17 +470,11 @@ class SoundEngine {
         const now = ctx.currentTime;
 
         // Duck battle BGM cleanly so the orchestra commands the entire mix
-        if (this.bgmGain) {
-          this.bgmGain.gain.cancelScheduledValues(now);
-          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
-          this.bgmGain.gain.linearRampToValueAtTime(0.025, now + 0.08);
-          this.bgmGain.gain.setValueAtTime(0.025, now + 2.35);
-          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 3.05);
-        }
+        this.duckBgm(4.2, 0.65);
 
-        // Orchestral brass/choir bus routed cleanly into the compressor with loud commanding headroom
+        // Orchestral brass/choir bus routed cleanly into the compressor with controlled headroom
         const orchBus = ctx.createGain();
-        orchBus.gain.setValueAtTime(1.28, now);
+        orchBus.gain.setValueAtTime(0.88, now);
         const orchFilter = ctx.createBiquadFilter();
         orchFilter.type = 'lowpass';
         orchFilter.frequency.setValueAtTime(1400, now);
@@ -491,7 +483,7 @@ class SoundEngine {
         orchFilter.frequency.exponentialRampToValueAtTime(800, now + 2.95);
         orchFilter.Q.value = 1.2;
         orchBus.connect(orchFilter);
-        orchFilter.connect(this.master);
+        orchFilter.connect(this.comp || this.master);
 
         const playBrassChord = (freqs, start, dur, peakVol) => {
           const t0 = now + start;
@@ -516,7 +508,7 @@ class SoundEngine {
         };
 
         // User's recorded Mat super move audio commanding the mix over sabers & subtle brass backing!
-        const hasMatSuper = this.playSample('matSuper', { vol: 1.06, fadeOut: 0.70 });
+        const hasMatSuper = this.playSample('matSuper', { vol: 0.94, fadeOut: 0.70 });
         if (!hasMatSuper) {
           playBrassChord([164.81, 246.94, 329.63, 392.00], 0.00, 0.46, 0.24);
           playBrassChord([164.81, 174.61, 220.00, 261.63, 349.23], 0.44, 0.44, 0.25);
@@ -565,15 +557,9 @@ class SoundEngine {
         const ctx = this.ctx;
         if (!ctx || this.muted) break;
         const now = ctx.currentTime;
-        if (this.bgmGain) {
-          this.bgmGain.gain.cancelScheduledValues(now);
-          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
-          this.bgmGain.gain.linearRampToValueAtTime(0.02, now + 0.06);
-          this.bgmGain.gain.setValueAtTime(0.02, now + 2.55);
-          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 3.15);
-        }
+        this.duckBgm(4.0, 0.60);
         // 1. User's recorded Britt super move track!
-        this.playSample('brittSuper', { vol: 1.06, fadeOut: 0.52 });
+        this.playSample('brittSuper', { vol: 0.96, fadeOut: 0.52 });
 
         // 2. Massive stadium crowd cheer swell (layered warm roar + bright cheering formants + rhythmic applause)
         const cheerBus = ctx.createGain();
@@ -640,9 +626,10 @@ class SoundEngine {
       }
       case 'hotWheelsStampede': {
         // Aggressive rev start -> ignition pop -> screeching tire launch + subtle race lights!
-        const hasRev = this.playSample('hwRevStart', { vol: 0.88, rate: 1.0 });
+        this.duckBgm(5.2, 0.60);
+        const hasRev = this.playSample('hwRevStart', { vol: 0.86, rate: 1.0 });
         this.playSample('hwEnginePop', { vol: 0.58, rate: 1.12, delay: 0.06 });
-        this.playSample('hwTireScreech', { vol: 0.78, rate: 1.02, delay: 0.28 });
+        this.playSample('hwTireScreech', { vol: 0.76, rate: 1.02, delay: 0.28 });
         this.playTone(440, 440, 0.08, 'square', 0.14, 0);
         this.playTone(440, 440, 0.08, 'square', 0.14, 0.16);
         this.playTone(880, 910, 0.20, 'square', 0.16, 0.32);
@@ -666,7 +653,7 @@ class SoundEngine {
         break;
       case 'hwMonsterHorn':
         // Buzzing fire engine horn (from 5s mark, unmuffled, smooth fade-out) leading the mix!
-        this.playSample('hwFireHorn', { vol: 1.05, rate: 1.0, fadeOut: 1.4 });
+        this.playSample('hwFireHorn', { vol: 0.95, rate: 1.0, fadeOut: 1.4 });
         this.playSample('hwMuscleTruck', { vol: 0.42, rate: 0.80, maxDur: 2.2, fadeOut: 0.7 });
         this.playSample('hwMonsterRoar', { vol: 0.36, rate: 0.92, delay: 0.10, maxDur: 1.6, fadeOut: 0.55 });
         this.playImpact({
@@ -692,7 +679,7 @@ class SoundEngine {
         this.playImpact({
           subStart: 135, subEnd: 22, subDur: 0.48,
           bodyStart: 185, bodyEnd: 44, bodyDur: 0.36,
-          crackFreq: 1650, crackDur: 0.24, vol: 0.96,
+          crackFreq: 1650, crackDur: 0.24, vol: 0.94,
           reverbEcho: true,
         });
         break;
@@ -760,16 +747,8 @@ class SoundEngine {
         break;
       case 'millRoar': {
         // User-recorded Millwall chant with gentle BGM duck + punchy sub thump!
-        const ctx = this.ctx;
-        if (ctx && this.bgmGain && !this.muted) {
-          const now = ctx.currentTime;
-          this.bgmGain.gain.cancelScheduledValues(now);
-          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
-          this.bgmGain.gain.linearRampToValueAtTime(0.05, now + 0.05);
-          this.bgmGain.gain.setValueAtTime(0.05, now + 0.92);
-          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 1.32);
-        }
-        if (!this.playSample('millChant', { vol: 1.0, maxDur: 1.05, fadeOut: 0.28 })) {
+        this.duckBgm(0.95, 0.40, 0.05);
+        if (!this.playSample('millChant', { vol: 0.94, maxDur: 1.05, fadeOut: 0.28 })) {
           this.playTone(146.83, 138, 0.44, 'sawtooth', 0.26, 0.02);
           this.playTone(220.0, 208, 0.42, 'sawtooth', 0.20, 0.02);
           this.playNoise(0.46, 1350, 0.34, 0.75, 0.02, 'bandpass', 260);
@@ -783,17 +762,8 @@ class SoundEngine {
       }
       case 'daleSuper': {
         // Massive stadium Millwall climax chant + low horn swell + triple bass booms!
-        const ctx = this.ctx;
-        if (!ctx || this.muted) break;
-        const now = ctx.currentTime;
-        if (this.bgmGain) {
-          this.bgmGain.gain.cancelScheduledValues(now);
-          this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
-          this.bgmGain.gain.linearRampToValueAtTime(0.025, now + 0.06);
-          this.bgmGain.gain.setValueAtTime(0.025, now + 2.9);
-          this.bgmGain.gain.linearRampToValueAtTime(0.14, now + 3.5);
-        }
-        if (!this.playSample('millChantSuper', { vol: 1.08, fadeOut: 0.65 })) {
+        this.duckBgm(3.6, 0.60);
+        if (!this.playSample('millChantSuper', { vol: 0.96, fadeOut: 0.65 })) {
           this.playNoise(1.25, 1650, 0.34, 0.65, 0.02, 'bandpass', 420);
         }
         [110, 164.81, 220].forEach((f) => {
@@ -907,9 +877,9 @@ class SoundEngine {
       }
       case 'warpSnap': {
         // Blinding energized warp light-streak snap + exploding cloud of plastic LEGO bricks clattering!
-        this.playImpact({ subStart: 220, subEnd: 26, subDur: 0.42, bodyStart: 620, bodyEnd: 95, bodyDur: 0.22, crackFreq: 3200, crackDur: 0.16, vol: 1.05, reverbEcho: true });
-        this.playTone(1760, 140, 0.18, 'sawtooth', 0.36, 0);
-        this.playNoise(0.22, 4200, 0.36, 1.1, 0, 'highpass', 1800);
+        this.playImpact({ subStart: 220, subEnd: 26, subDur: 0.42, bodyStart: 620, bodyEnd: 95, bodyDur: 0.22, crackFreq: 3200, crackDur: 0.16, vol: 0.96, reverbEcho: true });
+        this.playTone(1760, 140, 0.18, 'sawtooth', 0.34, 0);
+        this.playNoise(0.22, 4200, 0.34, 1.1, 0, 'highpass', 1800);
         // Cascading plastic LEGO brick scatter clatter (14 tiny clicks & taps)
         for (let i = 0; i < 14; i++) {
           const delay = 0.06 + i * 0.036 + Math.random() * 0.024;
@@ -940,13 +910,248 @@ class SoundEngine {
         this.playNoise(0.82, 1650, 0.36, 1.1, 0, 'bandpass', 420);
         this.playNoise(0.70, 620, 0.32, 0.8, 0.05, 'lowpass', 240);
         break;
-      case 'dogBark':
-        // Playful cute cartoon Poochon "yip-bark!" (non-human synth chirp!)
-        this.playTone(540, 920, 0.06, 'triangle', 0.26, 0);
-        this.playTone(920, 460, 0.08, 'triangle', 0.22, 0.05);
-        this.playTone(580, 980, 0.055, 'triangle', 0.22, 0.17);
-        this.playTone(980, 490, 0.075, 'triangle', 0.18, 0.22);
+      case 'ultimateJanice': {
+        // Alpine blizzard wind sweep + crisp glass/ice chime + low avalanche rumble swell
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        this.duckBgm(5.4, 0.60);
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.9, now + 0.08);
+        bus.gain.setValueAtTime(0.82, now + 1.4);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 2.45);
+        bus.connect(this.sampleBus || this.comp || this.master);
+        // Dual blizzard gusts sweeping across the stage
+        this.playNoise(1.85, 680, 0.34, 1.5, 0.0, 'bandpass', 2450, bus);
+        this.playNoise(1.65, 2200, 0.20, 1.1, 0.22, 'highpass', 920, bus);
+        // Low avalanche rumble swell beneath the wind
+        this.playNoise(1.95, 360, 0.48, 0.75, 0.06, 'lowpass', 95, bus);
+        this.playTone(92, 36, 1.35, 'sine', 0.48, 0.08, bus);
+        this.playTone(138, 52, 0.95, 'triangle', 0.20, 0.14, bus);
+        // Crisp crystal bell / glass chime chord (D6 / F#6 / A6 / D7)
+        [[1174.66, 0.02], [1479.98, 0.09], [1760.00, 0.16], [2349.32, 0.24]].forEach(([f, dt], i) => {
+          this.playTone(f, f * 0.996, 0.95, 'sine', 0.22 - i * 0.025, dt, bus);
+          this.playTone(f * 2.01, f * 1.995, 0.42, 'triangle', 0.065, dt, bus);
+        });
         break;
+      }
+      case 'ultimateAndrew': {
+        // Sci-fi bridge red-alert two-tone klaxon + warm warp-core hum + shimmering transporter arpeggio
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        this.duckBgm(5.2, 0.60);
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.88, now + 0.06);
+        bus.gain.setValueAtTime(0.76, now + 1.5);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 2.35);
+        bus.connect(this.sampleBus || this.comp || this.master);
+        // Warm low-passed red-alert two-tone klaxon (x2)
+        const klaxLp = ctx.createBiquadFilter();
+        klaxLp.type = 'lowpass';
+        klaxLp.frequency.setValueAtTime(1650, now);
+        klaxLp.Q.value = 1.6;
+        klaxLp.connect(bus);
+        [0.0, 0.44].forEach((dt) => {
+          this.playTone(698.46, 523.25, 0.24, 'sawtooth', 0.19, dt, klaxLp);
+          this.playTone(702.0, 526.0, 0.24, 'triangle', 0.14, dt, klaxLp);
+        });
+        // Warm warp-core hum swell
+        const coreLp = ctx.createBiquadFilter();
+        coreLp.type = 'lowpass';
+        coreLp.frequency.setValueAtTime(170, now);
+        coreLp.frequency.exponentialRampToValueAtTime(560, now + 0.85);
+        coreLp.frequency.exponentialRampToValueAtTime(220, now + 1.95);
+        coreLp.Q.value = 2.4;
+        coreLp.connect(bus);
+        [[55, 58, 'sine', 0.48], [110, 114, 'sawtooth', 0.22], [164.81, 168, 'triangle', 0.16]].forEach(([f0, f1, type, vol]) => {
+          this.playTone(f0, f1, 1.9, type, vol, 0.02, coreLp);
+        });
+        // Shimmering transporter arpeggio (C5 -> E5 -> G5 -> B5 -> D6 -> G6)
+        [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => {
+          const dt = 0.26 + i * 0.095;
+          this.playTone(f, f * 1.03, 0.42, 'sine', 0.17, dt, bus);
+          this.playTone(f * 2, f * 2.02, 0.26, 'triangle', 0.06, dt + 0.015, bus);
+        });
+        this.playNoise(1.05, 3400, 0.20, 2.0, 0.24, 'bandpass', 1550, bus);
+        break;
+      }
+      case 'ultimatePaul': {
+        // Warm airport departure ding-dong chime + punchy brassy stadium swell + luggage whoosh
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        this.duckBgm(5.0, 0.60);
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.92, now + 0.04);
+        bus.gain.setValueAtTime(0.84, now + 1.35);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 2.35);
+        bus.connect(this.sampleBus || this.comp || this.master);
+        // Classic warm airport terminal 3-note chime (G5 -> E5 -> C5)
+        [[783.99, 0.0], [659.25, 0.22], [523.25, 0.44]].forEach(([f, dt]) => {
+          this.playTone(f, f * 0.998, 0.72, 'sine', 0.28, dt, bus);
+          this.playTone(f * 2, f * 1.996, 0.34, 'triangle', 0.11, dt, bus);
+          this.playTone(f * 0.5, f * 0.5, 0.58, 'triangle', 0.10, dt, bus);
+        });
+        // Luggage zip / swoosh
+        this.playNoise(0.28, 720, 0.30, 1.3, 0.26, 'bandpass', 2600, bus);
+        // Punchy brassy stadium swell (F major warm horn chord)
+        const brassLp = ctx.createBiquadFilter();
+        brassLp.type = 'lowpass';
+        brassLp.frequency.setValueAtTime(750, now + 0.48);
+        brassLp.frequency.exponentialRampToValueAtTime(3000, now + 0.72);
+        brassLp.frequency.exponentialRampToValueAtTime(1100, now + 1.9);
+        brassLp.Q.value = 1.1;
+        brassLp.connect(bus);
+        [174.61, 220.00, 261.63, 349.23, 523.25].forEach((f) => {
+          this.playTone(f, f * 1.003, 1.25, 'sawtooth', 0.10, 0.52, brassLp);
+          this.playTone(f * 0.996, f, 1.25, 'sawtooth', 0.08, 0.52, brassLp);
+        });
+        this.playTone(116, 42, 0.48, 'sine', 0.52, 0.52, bus);
+        break;
+      }
+      case 'ultimateCatherine': {
+        // Crisp F1 pit-radio double-beep + wheelgun bursts + high-rev engine scream
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        this.duckBgm(5.8, 0.60);
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.90, now + 0.03);
+        bus.gain.setValueAtTime(0.82, now + 1.35);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+        bus.connect(this.sampleBus || this.comp || this.master);
+        // Pit-radio double-beep (distinctive team-radio chirp)
+        [0.0, 0.10].forEach((dt) => {
+          this.playTone(1340, 1340, 0.065, 'sine', 0.24, dt, bus);
+          this.playTone(2680, 2680, 0.05, 'triangle', 0.07, dt, bus);
+        });
+        this.playNoise(0.04, 2400, 0.16, 2.2, 0.18, 'bandpass', 1200, bus);
+        // Dual pneumatic wheelgun bursts
+        [0.24, 0.46].forEach((dt) => {
+          this.playTone(920, 1480, 0.12, 'sawtooth', 0.14, dt, bus);
+          this.playNoise(0.14, 2800, 0.22, 1.8, dt, 'bandpass', 1800, bus);
+        });
+        // High-rev F1 engine scream layered from MP3 bank with tasteful volume
+        const hasRev = this.playSample('hwRevStart', { vol: 0.60, rate: 1.20, maxDur: 1.5, fadeOut: 0.45 });
+        this.playSample('hwF1Pass', { vol: 0.62, rate: 1.08, delay: 0.26, fadeOut: 0.4 });
+        if (!hasRev) {
+          this.playTone(210, 690, 0.85, 'sawtooth', 0.18, 0.18, bus);
+          this.playTone(420, 1380, 0.72, 'triangle', 0.12, 0.24, bus);
+          this.playNoise(0.95, 1900, 0.24, 1.2, 0.20, 'bandpass', 720, bus);
+        }
+        break;
+      }
+      case 'ultimateSebastian': {
+        // Crisp digital rangefinder lock chime + sharp driver whoosh + muted fairway crowd "ooh!" swell
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        this.duckBgm(5.0, 0.60);
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.92, now + 0.03);
+        bus.gain.setValueAtTime(0.84, now + 1.2);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 2.05);
+        bus.connect(this.sampleBus || this.comp || this.master);
+        // Digital rangefinder laser lock beep-beep-LOCK
+        this.playTone(1046.5, 1046.5, 0.055, 'sine', 0.20, 0.0, bus);
+        this.playTone(1567.98, 1567.98, 0.055, 'sine', 0.22, 0.075, bus);
+        this.playTone(2093.0, 2093.0, 0.24, 'sine', 0.20, 0.15, bus);
+        this.playTone(3135.96, 3135.96, 0.18, 'triangle', 0.08, 0.155, bus);
+        // Sharp carbon driver whoosh + pure titanium tee-crack
+        this.playNoise(0.22, 2600, 0.34, 1.4, 0.26, 'bandpass', 480, bus);
+        this.playTone(195, 58, 0.18, 'sine', 0.44, 0.36, bus);
+        this.playTone(1480, 920, 0.09, 'triangle', 0.24, 0.36, bus);
+        this.playNoise(0.06, 3600, 0.30, 1.8, 0.36, 'bandpass', 1400, bus);
+        // Muted fairway gallery "ooh!" swell
+        this.playNoise(1.25, 580, 0.24, 1.4, 0.42, 'bandpass', 1020, bus);
+        this.playNoise(1.15, 1180, 0.16, 1.8, 0.48, 'bandpass', 1580, bus);
+        break;
+      }
+      case 'ultimateAmelia': {
+        // Swirling mixer/wind-tunnel rising crescendo + sparkling glockenspiel/pastry chime chord + whoosh
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        this.duckBgm(7.2, 0.65);
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.88, now + 0.06);
+        bus.gain.setValueAtTime(0.84, now + 1.45);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 2.45);
+        bus.connect(this.sampleBus || this.comp || this.master);
+        // Swirling mixer motor rising crescendo
+        const mixLp = ctx.createBiquadFilter();
+        mixLp.type = 'lowpass';
+        mixLp.frequency.setValueAtTime(420, now);
+        mixLp.frequency.exponentialRampToValueAtTime(2800, now + 1.35);
+        mixLp.frequency.exponentialRampToValueAtTime(900, now + 2.2);
+        mixLp.Q.value = 2.0;
+        mixLp.connect(bus);
+        this.playTone(165, 520, 1.35, 'sawtooth', 0.18, 0.0, mixLp);
+        this.playTone(330, 1040, 1.25, 'triangle', 0.12, 0.05, mixLp);
+        // Wind-tunnel vortex sweep whoosh
+        this.playNoise(1.65, 620, 0.34, 1.15, 0.0, 'bandpass', 2500, bus);
+        this.playNoise(1.05, 1900, 0.22, 1.0, 0.55, 'highpass', 880, bus);
+        // Sparkling glockenspiel / pastry chime chord (C6 major-9th celesta cascade)
+        [1046.5, 1318.51, 1567.98, 1975.53, 2349.32, 3135.96].forEach((f, i) => {
+          const dt = 0.22 + i * 0.11;
+          this.playTone(f, f * 1.002, 0.68, 'sine', 0.18 - i * 0.012, dt, bus);
+          this.playTone(f * 2.0, f * 1.995, 0.32, 'triangle', 0.06, dt, bus);
+        });
+        // Warm base thump at crescendo peak
+        this.playTone(118, 44, 0.44, 'sine', 0.42, 1.18, bus);
+        break;
+      }
+      case 'dogBark': {
+        // Organic, playful layered Poochon "woof-yap!" (formant-filtered saw + breath puff + chest bump)
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        const bark = (delay, f0, fPeak, fEnd, formant, vol) => {
+          const t0 = now + delay;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(formant, t0);
+          bp.frequency.exponentialRampToValueAtTime(formant * 0.68, t0 + 0.11);
+          bp.Q.value = 2.6;
+          const out = ctx.createGain();
+          out.gain.setValueAtTime(0.001, t0);
+          out.gain.linearRampToValueAtTime(vol, t0 + 0.016);
+          out.gain.exponentialRampToValueAtTime(0.001, t0 + 0.125);
+          bp.connect(out);
+          out.connect(this.sampleBus || this.comp || this.master);
+          // Vocal chord saw + subtle chest triangle
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f0, t0);
+          osc.frequency.exponentialRampToValueAtTime(fPeak, t0 + 0.028);
+          osc.frequency.exponentialRampToValueAtTime(fEnd, t0 + 0.11);
+          osc.connect(bp);
+          osc.start(t0);
+          osc.stop(t0 + 0.14);
+          // Subtle chest thump + breathy snout puff
+          this.playTone(f0 * 0.52, fEnd * 0.42, 0.09, 'sine', vol * 0.42, delay, this.sampleBus || this.master);
+          this.playNoise(0.065, formant * 1.15, vol * 0.34, 1.3, delay, 'bandpass', formant * 0.58, this.sampleBus || this.master);
+        };
+        bark(0.0, 390, 620, 290, 1080, 0.56);
+        bark(0.16, 440, 690, 310, 1220, 0.48);
+        break;
+      }
+      case 'footstep': {
+        // Soft, subtle grounded step tap with slight natural pitch variation
+        const pitch = 0.88 + Math.random() * 0.26;
+        const target = this.sampleBus || this.comp || this.master;
+        this.playNoise(0.048, 340 * pitch, 0.095, 0.9, 0, 'lowpass', 140 * pitch, target);
+        this.playNoise(0.028, 1250 * pitch, 0.045, 1.4, 0, 'bandpass', 620 * pitch, target);
+        this.playTone(92 * pitch, 48 * pitch, 0.042, 'sine', 0.08, 0, target);
+        break;
+      }
       case 'suitcaseFling':
         // Snappy cartoon whip-zip as Paul flings random Easter eggs over his shoulder!
         this.playTone(280, 820, 0.07, 'triangle', 0.20, 0);
@@ -960,7 +1165,7 @@ class SoundEngine {
         this.playImpact({
           subStart: 155, subEnd: 28, subDur: 0.65,
           bodyStart: 210, bodyEnd: 46, bodyDur: 0.48,
-          crackFreq: 1450, crackDur: 0.24, vol: 1.24,
+          crackFreq: 1450, crackDur: 0.24, vol: 1.06,
           reverbEcho: true,
         });
         // Resonant arcade gong/bell ring (bright triumphant metallic shimmer)
@@ -971,7 +1176,7 @@ class SoundEngine {
         // Punchy heroic brass hit (warm lowpass sawtooth chord)
         const koBus = ctx.createGain();
         koBus.gain.setValueAtTime(0.001, now);
-        koBus.gain.linearRampToValueAtTime(0.62, now + 0.03);
+        koBus.gain.linearRampToValueAtTime(0.58, now + 0.03);
         koBus.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
         const koLp = ctx.createBiquadFilter();
         koLp.type = 'lowpass';
@@ -989,16 +1194,47 @@ class SoundEngine {
         });
         // Subtle stadium roar swell behind the bell
         this.playNoise(0.95, 1900, 0.24, 0.65, 0.04, 'bandpass', 720);
-        this.playTone(98, 28, 0.72, 'sine', 0.68, 0.03, this.sampleBus || this.master);
+        this.playTone(98, 28, 0.72, 'sine', 0.62, 0.03, this.sampleBus || this.master);
         break;
       }
       case 'victory': {
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((n, i) => {
-          this.playTone(n, n, 0.2, 'square', 0.2, i * 0.11);
-          this.playTone(n / 2, n / 2, 0.22, 'triangle', 0.22, i * 0.11);
-          this.playTone(n / 4, n / 4, 0.2, 'sine', 0.35, i * 0.11);
+        // Warm triumphant brass/bell victory fanfare with chord progression and shimmering harmonic tail
+        const ctx = this.ctx;
+        if (!ctx || this.muted) break;
+        const now = ctx.currentTime;
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.001, now);
+        bus.gain.linearRampToValueAtTime(0.76, now + 0.03);
+        bus.gain.setValueAtTime(0.68, now + 1.05);
+        bus.gain.exponentialRampToValueAtTime(0.001, now + 2.15);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(2900, now);
+        lp.frequency.exponentialRampToValueAtTime(1600, now + 2.0);
+        bus.connect(lp);
+        lp.connect(this.sampleBus || this.comp || this.master);
+        // Pickup fanfare -> C -> F -> G -> ringing Cmaj9
+        const hits = [
+          [0.00, 0.14, [392.00, 493.88, 587.33]],
+          [0.14, 0.20, [523.25, 659.25]],
+          [0.34, 0.20, [587.33, 783.99]],
+          [0.54, 0.22, [698.46, 880.00]],
+          [0.76, 1.32, [261.63, 392.00, 523.25, 659.25, 783.99, 1046.5, 1174.66]],
+        ];
+        hits.forEach(([dt, dur, freqs], idx) => {
+          const isFinal = idx === hits.length - 1;
+          freqs.forEach((f, j) => {
+            this.playTone(f, f * 1.001, dur, 'triangle', (isFinal ? 0.11 : 0.14), dt, bus);
+            if (j < 3) this.playTone(f * 0.5, f * 0.5, dur * 0.92, 'sawtooth', (isFinal ? 0.055 : 0.07), dt, bus);
+          });
+          // Harmonic bell sparkle on the sustained closing chord
+          if (isFinal) {
+            this.playTone(1567.98, 1564.0, 1.15, 'sine', 0.09, dt + 0.02, bus);
+            this.playTone(2093.0, 2088.0, 0.95, 'sine', 0.06, dt + 0.05, bus);
+          }
         });
+        this.playTone(130.81, 65.41, 0.52, 'sine', 0.42, 0.76, bus);
+        this.playNoise(0.95, 2200, 0.12, 0.9, 0.72, 'bandpass', 1400, bus);
         break;
       }
       case 'land':
@@ -1009,7 +1245,7 @@ class SoundEngine {
         this.playImpact({
           subStart: 135, subEnd: 28, subDur: 0.28,
           bodyStart: 160, bodyEnd: 42, bodyDur: 0.18,
-          crackFreq: 520, crackDur: 0.11, vol: 1.05,
+          crackFreq: 520, crackDur: 0.11, vol: 0.98,
         });
         break;
       case 'jump':
@@ -1030,26 +1266,76 @@ class SoundEngine {
     const bpm = mode === 'battle' ? 142 : 112;
     const stepMs = (60 / bpm / 2) * 1000;
 
-    // Punchy classic arcade chord/bass pattern (E minor / G / A / C)
-    const bassBattle = [82.4, 82.4, 98, 82.4, 110, 110, 98, 73.4, 65.4, 65.4, 73.4, 82.4, 98, 110, 123.5, 98];
-    const leadBattle = [329.6, 0, 392, 0, 440, 392, 329.6, 0, 261.6, 0, 329.6, 392, 493.9, 440, 392, 329.6];
-    const bassMenu   = [130.8, 0, 146.8, 0, 164.8, 0, 146.8, 0];
+    // Punchy classic arcade bass & melody with 4-bar phrase variation (E minor / G / A / C)
+    const bassA = [82.4, 82.4, 98, 82.4, 110, 110, 98, 73.4, 65.4, 65.4, 73.4, 82.4, 98, 110, 123.5, 98];
+    const bassB = [82.4, 164.8, 98, 82.4, 110, 110, 123.5, 98, 65.4, 130.8, 73.4, 82.4, 98, 123.5, 146.8, 123.5];
+    const leadA = [329.6, 0, 392, 0, 440, 392, 329.6, 0, 261.6, 0, 329.6, 392, 493.9, 440, 392, 329.6];
+    const leadB = [392, 0, 440, 493.9, 523.2, 493.9, 440, 0, 329.6, 0, 392, 440, 587.3, 493.9, 440, 392];
+    const bassMenu = [130.8, 0, 146.8, 0, 164.8, 0, 196.0, 146.8];
+    const padMenu  = [261.6, 0, 293.7, 0, 329.6, 0, 392.0, 0];
+
+    // Dedicated warm lowpass filter on battle bass/lead so BGM grooves without harsh buzz
+    let bassFilter = null;
+    let leadFilter = null;
+    if (this.ctx && this.bgmGain) {
+      bassFilter = this.ctx.createBiquadFilter();
+      bassFilter.type = 'lowpass';
+      bassFilter.frequency.value = 540;
+      bassFilter.Q.value = 1.1;
+      bassFilter.connect(this.bgmGain);
+      leadFilter = this.ctx.createBiquadFilter();
+      leadFilter.type = 'lowpass';
+      leadFilter.frequency.value = 1650;
+      leadFilter.Q.value = 0.8;
+      leadFilter.connect(this.bgmGain);
+    }
 
     this.bgmTimer = setInterval(() => {
       if (!this.bgmPlaying || !this.ctx || this.muted || this.ctx.state !== 'running') return;
+      const tgt = this.bgmGain;
+      const bassTgt = bassFilter || tgt;
+      const leadTgt = leadFilter || tgt;
       if (mode === 'battle') {
-        const i = this.bgmStep % bassBattle.length;
-        this.playTone(bassBattle[i], bassBattle[i], 0.12, 'sawtooth', 0.28, 0, this.bgmGain);
-        if (leadBattle[i]) {
-          this.playTone(leadBattle[i], leadBattle[i], 0.11, 'square', 0.12, 0, this.bgmGain);
+        const i = this.bgmStep % 16;
+        const bar = Math.floor(this.bgmStep / 16) % 4;
+        const bass = (bar === 1 || bar === 3) ? bassB[i] : bassA[i];
+        const lead = (bar === 2 || bar === 3) ? leadB[i] : leadA[i];
+
+        // Warm punchy bass
+        this.playTone(bass, bass * 0.995, 0.14, 'sawtooth', 0.28, 0, bassTgt);
+        this.playTone(bass, bass, 0.13, 'triangle', 0.14, 0, tgt);
+        // Smoothed lead phrase
+        if (lead && (bar !== 0 || i % 2 === 0)) {
+          this.playTone(lead, lead, 0.11, 'triangle', 0.16, 0, leadTgt);
+          if (bar >= 2) this.playTone(lead, lead, 0.09, 'square', 0.05, 0, leadTgt);
         }
+        // Subtle punchy kick (routed through bgmGain!)
+        if (i === 0 || i === 4 || i === 8 || i === 10 || i === 12) {
+          this.playTone(138, 42, 0.11, 'sine', 0.42, 0, tgt);
+          this.playNoise(0.025, 220, 0.14, 0.9, 0, 'lowpass', 90, tgt);
+        }
+        // Crisp filtered snare on 4 & 12 (+ light ghost tap on 15 on turnarounds)
+        if (i === 4 || i === 12 || (bar === 3 && i === 15)) {
+          const snVol = i === 15 ? 0.12 : 0.22;
+          this.playNoise(0.095, 1950, snVol, 1.15, 0, 'bandpass', 780, tgt);
+          this.playTone(195, 118, 0.06, 'triangle', snVol * 0.72, 0, tgt);
+        }
+        // Hi-hat groove routed cleanly through bgmGain (ducks with BGM, bypasses sfxBus!)
         if (i % 2 === 0) {
-          this.playNoise(0.03, 5500, 0.06, 2.0); // soft hi-hat pulse
+          this.playNoise(0.032, 6200, 0.075, 2.0, 0, 'highpass', null, tgt);
+        } else if (bar >= 1 && (i === 7 || i === 15)) {
+          this.playNoise(0.075, 6800, 0.06, 1.4, 0, 'highpass', null, tgt);
         }
       } else {
         const i = this.bgmStep % bassMenu.length;
         if (bassMenu[i]) {
-          this.playTone(bassMenu[i], bassMenu[i], 0.2, 'triangle', 0.22, 0, this.bgmGain);
+          this.playTone(bassMenu[i], bassMenu[i], 0.22, 'triangle', 0.22, 0, tgt);
+        }
+        if (padMenu[i]) {
+          this.playTone(padMenu[i], padMenu[i], 0.28, 'sine', 0.10, 0, tgt);
+        }
+        if (i % 2 === 1) {
+          this.playNoise(0.03, 5200, 0.038, 1.6, 0, 'highpass', null, tgt);
         }
       }
       this.bgmStep++;

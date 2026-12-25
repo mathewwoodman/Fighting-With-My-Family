@@ -116,7 +116,8 @@
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "drawScale": 0.83
     },
     "walkForward": {
       "src": "assets/fighters/robin/walkForward.png",
@@ -390,7 +391,8 @@
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "drawScale": 0.85
     },
     "hitAirBack": {
       "src": "assets/fighters/robin/hitAirBack.png",
@@ -401,7 +403,8 @@
       "anchorX": 140,
       "baselineY": 224,
       "cellWidth": 280,
-      "cellHeight": 240
+      "cellHeight": 240,
+      "drawScale": 0.85
     },
     "flyingSpiral": {
       "src": "assets/fighters/robin/flyingSpiral.png",

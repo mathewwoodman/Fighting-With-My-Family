@@ -21,7 +21,7 @@ export const P2_KEYS = {
   s1: ['Numpad2', 'KeyL'],
   throw: ['Numpad3', 'KeyN'],
   super: ['Numpad0', 'KeyP', 'Slash'],
-  ex: ['ShiftRight', 'KeyM', 'NumpadAdd'],
+  ex: ['ShiftRight', 'NumpadAdd'],
 };
 
 // In 1P modes (Arcade / Training), P1 can use EITHER WASD or Arrow keys + 1/2/3/Space seamlessly!

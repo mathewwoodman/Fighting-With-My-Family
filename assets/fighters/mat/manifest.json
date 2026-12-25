@@ -3,7 +3,7 @@
   "name": "Mat",
   "cellWidth": 280,
   "cellHeight": 240,
-  "anchorX": 126,
+  "anchorX": 140,
   "baselineY": 224,
   "standHeight": 192,
   "targetArea": 9250,
@@ -54,7 +54,7 @@
       "rows": 1,
       "cellWidth": 420,
       "cellHeight": 280,
-      "anchorX": 210,
+      "anchorX": 204,
       "baselineY": 252,
       "fps": 13,
       "loop": false,
@@ -488,7 +488,8 @@
       "cellWidth": 280,
       "cellHeight": 240,
       "cols": 11,
-      "rows": 1
+      "rows": 1,
+      "drawScale": 1.1
     },
     "chargeNeutral": {
       "src": "assets/fighters/mat/chargeNeutral.png",

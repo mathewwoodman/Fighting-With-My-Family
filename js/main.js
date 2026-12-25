@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261224k';
-import { assets } from './sprites.js?v=20261224k';
-import { sound } from './audio.js?v=20261224k';
-import { InputManager } from './input.js?v=20261224k';
-import { FightingEngine } from './engine.js?v=20261224k';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261225c';
+import { assets } from './sprites.js?v=20261225c';
+import { sound } from './audio.js?v=20261225c';
+import { InputManager } from './input.js?v=20261225c';
+import { FightingEngine } from './engine.js?v=20261225c';
 
 const $ = (id) => document.getElementById(id);
 
@@ -87,10 +87,14 @@ function drawPreviewSprite(ctx, fighterId, animKey, tick, fpsOverride = null) {
   ctx.imageSmoothingEnabled = false;
   const cw = meta.cellWidth || fAssets.manifest.cellWidth;
   const ch = meta.cellHeight || fAssets.manifest.cellHeight;
+  const cols = meta.cols || meta.frames || 1;
+  const safeFi = Math.min(Math.max(0, meta.frames - 1), Math.max(0, fi));
+  const sx = (safeFi % cols) * cw;
+  const sy = Math.floor(safeFi / cols) * ch;
   ctx.drawImage(
     img,
-    fi * cw,
-    0,
+    sx,
+    sy,
     cw,
     ch,
     0,

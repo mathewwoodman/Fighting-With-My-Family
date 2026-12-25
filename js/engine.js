@@ -1,15 +1,30 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224k';
-import { assets } from './sprites.js?v=20261224k';
-import { sound } from './audio.js?v=20261224k';
-import { FighterAI } from './ai.js?v=20261224k';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225c';
+import { assets } from './sprites.js?v=20261225c';
+import { sound } from './audio.js?v=20261225c';
+import { FighterAI } from './ai.js?v=20261225c';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
 const CHARGEABLE_KEYS = new Set(['lightPunch', 'lightKick', 'heavyPunch', 'heavyKick', 'crouchPunch', 'crouchKick']);
+
+function hexToRgb(hex) {
+  if (!hex || typeof hex !== 'string') return [255, 255, 255];
+  const h = hex.replace('#', '');
+  if (h.length === 3) {
+    return [parseInt(h[0] + h[0], 16) || 255, parseInt(h[1] + h[1], 16) || 255, parseInt(h[2] + h[2], 16) || 255];
+  }
+  if (h.length >= 6) {
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return [Number.isFinite(r) ? r : 255, Number.isFinite(g) ? g : 255, Number.isFinite(b) ? b : 255];
+  }
+  return [255, 255, 255];
+}
 
 class Fighter {
   constructor(def, slot, x, facing, isCpu, isMirror) {
@@ -48,6 +63,7 @@ class Fighter {
     this.dashTimer = 0;
     this.invulnTimer = 0;
     this.flashTimer = 0;
+    this.flashMax = 6;
     this.flashColor = '#ffffff';
     this.comboCount = 0;
     this.comboTimer = 0;
@@ -61,7 +77,7 @@ class Fighter {
     this.holdHeavy = false;
     this.spiralTimer = 0;
     this.spiralAngle = 0;
-    this.spiralMode = 'horizontal';
+    this.spiralMode = null;
     this.otgHitUsed = false;
   }
 
@@ -93,6 +109,7 @@ class Fighter {
       wakeup: 'crouch',
       throw: 'heavyPunch',
       hitAirFront: 'hitAir',
+      hitAirBack: 'hitAir',
       airKickBack: 'airKickForward',
       selectConfirm: 'victory',
     };
@@ -171,6 +188,7 @@ class Fighter {
     } else if (canEX) {
       this.meter = Math.max(0, this.meter - GAME_CONFIG.exCost);
       this.flashTimer = 8;
+      this.flashMax = 8;
       this.flashColor = '#fde047';
       sound.play('exFlash');
     }
@@ -448,13 +466,14 @@ export class FightingEngine {
       f.bigBootTriggered = false;
       f.chargeHoldFrames = 0;
       f.specialPending = null;
-      f.spiralMode = 'horizontal';
+      f.spiralMode = null;
       f.multiHitsDone = new Set();
       f.paniniQueue = null;
       f.throwData = null;
       f.saberTrail = [];
       f.afterImages = [];
       f.hideOffscreen = false;
+      f.hiddenForBakedThrow = false;
       f._superPaceTick = 0;
       f.superHitsDone = null;
       f.spawnedVehicles = null;
@@ -472,6 +491,8 @@ export class FightingEngine {
     this.hitstop = 0;
     this.superFlashTimer = 0;
     this.shakeTimer = 0;
+    this.shakeMaxTimer = 1;
+    this.shakeIntensity = 0;
     this.cameraZoom = 1;
     this.cameraX = cx;
     this.timeLeft = this.roundTime;
@@ -557,12 +578,18 @@ export class FightingEngine {
     // Hitstop freeze frames (classic punchy impact!)
     if (this.hitstop > 0) {
       this.hitstop--;
-      if (this.shakeTimer > 0) this.shakeTimer--;
+      if (this.shakeTimer > 0) {
+        this.shakeTimer--;
+        if (this.shakeTimer === 0) this.shakeIntensity = 0;
+      }
       this.updateParticles();
       return;
     }
 
-    if (this.shakeTimer > 0) this.shakeTimer--;
+    if (this.shakeTimer > 0) {
+      this.shakeTimer--;
+      if (this.shakeTimer === 0) this.shakeIntensity = 0;
+    }
 
     // Phase timers
     if (this.phase === 'roundCall') {
@@ -588,6 +615,18 @@ export class FightingEngine {
       return;
     }
 
+    const tickBrittVictoryFlash = (f) => {
+      if (f.def.id === 'britt' && f.state === 'victory' && f.anim === 'victory') {
+        if (f.animFrame === 2 && !f._brittFlashPlayed) {
+          f._brittFlashPlayed = true;
+          if (this.mode !== 'demo') sound.play('cameraFlash');
+          this.spawnSpark(f.x + f.facing * 26, f.y - 210, 'flash');
+        } else if (f.animFrame !== 2) {
+          f._brittFlashPlayed = false;
+        }
+      }
+    };
+
     if (this.phase === 'roundOver') {
       this.phaseTimer--;
       for (const f of [this.p1, this.p2]) {
@@ -600,6 +639,8 @@ export class FightingEngine {
       this.updateFighterPhysics(this.p2);
       this.p1.tickAnim(GAME_CONFIG.fixedDt);
       this.p2.tickAnim(GAME_CONFIG.fixedDt);
+      tickBrittVictoryFlash(this.p1);
+      tickBrittVictoryFlash(this.p2);
       this.updateParticles();
       if (this.phaseTimer <= 0) {
         if (this.p1.wins >= GAME_CONFIG.maxWins || this.p2.wins >= GAME_CONFIG.maxWins) {
@@ -622,6 +663,8 @@ export class FightingEngine {
     if (this.phase === 'matchOver') {
       this.p1.tickAnim(GAME_CONFIG.fixedDt);
       this.p2.tickAnim(GAME_CONFIG.fixedDt);
+      tickBrittVictoryFlash(this.p1);
+      tickBrittVictoryFlash(this.p2);
       this.updateParticles();
       return;
     }
@@ -743,8 +786,9 @@ export class FightingEngine {
     const tryList = ['super', 's1', 'throw', 'atk'];
     for (const a of tryList) {
       if (inp.peek(a)) {
-        // Don't prematurely consume if we're strictly unable to act/cancel
-        if (f.canAct || !f.grounded || (f.isAttacking && f.hasHitCurrentMove)) {
+        const airborneOk = a === 'atk';
+        const canBufferNow = f.canAct || (f.isAttacking && f.hasHitCurrentMove) || (!f.grounded && airborneOk);
+        if (canBufferNow) {
           inp.consume(a);
           action = a;
           break;
@@ -1026,14 +1070,25 @@ export class FightingEngine {
       f.vx = f.facing * f.def.walkForwardSpeed * g2Spd * slowMult;
       f.state = 'walkForward';
       f.setAnim('walkForward');
+      f._footstepCooldown = (f._footstepCooldown || 0) - 1;
+      if (f.grounded && this.mode !== 'demo' && f._footstepCooldown <= 0) {
+        sound.play('footstep');
+        f._footstepCooldown = 22;
+      }
     } else if (dirs.back) {
       f.vx = -f.facing * f.def.walkBackSpeed * g2Spd * slowMult;
       f.state = 'walkBack';
       f.setAnim('walkBack');
+      f._footstepCooldown = (f._footstepCooldown || 0) - 1;
+      if (f.grounded && this.mode !== 'demo' && f._footstepCooldown <= 0) {
+        sound.play('footstep');
+        f._footstepCooldown = 24;
+      }
     } else {
       f.vx = 0;
       f.state = 'idle';
       f.setAnim('idle');
+      f._footstepCooldown = 6;
     }
   }
 
@@ -1062,6 +1117,7 @@ export class FightingEngine {
     defender.stunTimer = Math.max(move.hitstun, 42);
     defender.vx = 0;
     defender.vy = 0;
+    defender.hiddenForBakedThrow = false;
     defender.setAnim('hitAir', true);
 
     const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
@@ -1123,11 +1179,11 @@ export class FightingEngine {
         slamFrames: 18,
         duration: 32,
         startX: clampX(attacker.x + oldFacing * 115),
-        startY: this.stage.floorY - 50,
-        slamX: clampX(attacker.x + oldFacing * 90),
+        startY: this.stage.floorY - 26,
+        slamX: clampX(attacker.x + oldFacing * 86),
         endX: clampX(attacker.x - oldFacing * 165),
-        peakY: this.stage.floorY - 285,
-        endY: this.stage.floorY - 160,
+        peakY: this.stage.floorY - 275,
+        endY: this.stage.floorY - 155,
         launchVx: -oldFacing * 640,
         launchVy: -520,
         slammed: false,
@@ -1171,6 +1227,115 @@ export class FightingEngine {
       this.superEffects.push({
         kind: 'transporterBeam', x: attStartX, y: this.stage.floorY, life: 28, maxLife: 28, tall: true,
       });
+    } else if (attacker.def.id === 'janice') {
+      // Janice Tidy Toss: throw.webp has a baked-in grapple/toss dummy on frames #0..#10 (moveFrame 0..32 of 35),
+      // so keep the live defender hidden until frame #11 (Janice alone) and release them cleanly behind her!
+      defender.hiddenForBakedThrow = true;
+      defender.throwData = {
+        kind: 'tidyToss',
+        attacker,
+        oldFacing,
+        frame: 0,
+        hideUntil: 33,
+        duration: 33,
+        startX: clampX(attacker.x + oldFacing * 56),
+        startY: this.stage.floorY - 40,
+        endX: clampX(attacker.x - oldFacing * 175),
+        peakY: this.stage.floorY - 220,
+        endY: this.stage.floorY - 125,
+        launchVx: -oldFacing * (move.knockback * 0.72),
+        launchVy: -360,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'TIDY TOSS!';
+      this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 150, 'heavy');
+      sound.play('throw');
+    } else if (attacker.def.id === 'paul') {
+      // Paul Holiday Heave: brisk shoulder heave synced with his heavyPunch fallback animation!
+      defender.throwData = {
+        kind: 'holidayHeave',
+        attacker,
+        oldFacing,
+        frame: 0,
+        duration: 16,
+        startX: clampX(attacker.x + oldFacing * 64),
+        startY: this.stage.floorY - 30,
+        endX: clampX(attacker.x - oldFacing * 128),
+        peakY: this.stage.floorY - 210,
+        endY: this.stage.floorY - 125,
+        launchVx: -oldFacing * (move.knockback * 0.78),
+        launchVy: -410,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'HOLIDAY HEAVE!';
+      this.spawnSpark(attacker.x + oldFacing * 56, this.stage.floorY - 160, 'heavy');
+      sound.play('throw');
+    } else if (attacker.def.id === 'catherine') {
+      // Catherine Express Delivery: crisp pit-lane low-arc toss behind!
+      defender.throwData = {
+        kind: 'expressDelivery',
+        attacker,
+        oldFacing,
+        frame: 0,
+        duration: 15,
+        startX: clampX(attacker.x + oldFacing * 62),
+        startY: this.stage.floorY - 36,
+        endX: clampX(attacker.x - oldFacing * 132),
+        peakY: this.stage.floorY - 225,
+        endY: this.stage.floorY - 120,
+        launchVx: -oldFacing * (move.knockback * 0.75),
+        launchVy: -380,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'EXPRESS DELIVERY!';
+      this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 160, 'heavy');
+      sound.play('throw');
+    } else if (attacker.def.id === 'sebastian') {
+      // Sebastian Sand Wedge Flip: crisp high wedge chip toss behind with turf dust!
+      defender.throwData = {
+        kind: 'sandWedgeFlip',
+        attacker,
+        oldFacing,
+        frame: 0,
+        duration: 16,
+        startX: clampX(attacker.x + oldFacing * 62),
+        startY: this.stage.floorY - 34,
+        endX: clampX(attacker.x - oldFacing * 124),
+        peakY: this.stage.floorY - 255,
+        endY: this.stage.floorY - 140,
+        launchVx: -oldFacing * (move.knockback * 0.70),
+        launchVy: -440,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'SAND WEDGE FLIP!';
+      this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 160, 'heavy');
+      this.spawnDust(attacker.x + oldFacing * 56, this.stage.floorY, 6);
+      sound.play('golfSwing');
+    } else if (attacker.def.id === 'amelia') {
+      // Amelia Pastry Toss: airy spinning toss with pastel sprinkles!
+      defender.throwData = {
+        kind: 'pastryToss',
+        attacker,
+        oldFacing,
+        frame: 0,
+        duration: 15,
+        startX: clampX(attacker.x + oldFacing * 60),
+        startY: this.stage.floorY - 38,
+        endX: clampX(attacker.x - oldFacing * 124),
+        peakY: this.stage.floorY - 245,
+        endY: this.stage.floorY - 135,
+        launchVx: -oldFacing * (move.knockback * 0.70),
+        launchVy: -410,
+      };
+      defender.x = defender.throwData.startX;
+      defender.y = defender.throwData.startY;
+      throwLabel = 'PASTRY TOSS!';
+      this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 165, 'flash');
+      sound.play('throw');
     } else {
       // Robin Monkey Flip: fast low duck-under overhead boot toss!
       defender.throwData = {
@@ -1208,7 +1373,7 @@ export class FightingEngine {
   }
 
   triggerExBurst(f) {
-    this.spawnCallout(f.x, f.y - 305, `EX!`, '#fde047', 1.25);
+    this.spawnCallout(f.x, f.y - 318, `EX!`, '#fde047', 1.25);
     this.particles.push({
       kind: 'ring', x: f.x, y: f.y - 160, r: 48,
       vr: 13, life: 15, maxLife: 15, color: '#fde047',
@@ -1345,6 +1510,23 @@ export class FightingEngine {
         if (f.usingBespokeChargeAnim) {
           f.animFrame = Math.min(5, Math.floor(f.chargeLevel * 5.99));
         }
+        // Subtle edge-feather mask while holding Janice/Britt fwd/neutral charge sheets (keeps cropped beam edge soft)
+        if ((f.def.id === 'janice' || f.def.id === 'britt') && (f.chargeDir === 'fwd' || f.chargeDir === 'neutral') && f.chargeFrames % 6 === 1) {
+          const isJaniceC = f.def.id === 'janice';
+          this.superEffects.push({
+            kind: 'sonicBoomWave',
+            trackFighter: f,
+            offX: isJaniceC ? 168 : 162,
+            offY: isJaniceC ? -156 : -148,
+            x: f.x + f.facing * (isJaniceC ? 168 : 162),
+            y: f.y + (isJaniceC ? -156 : -148),
+            facing: f.facing,
+            size: 320 + Math.round(f.chargeLevel * 60),
+            hue: isJaniceC ? 340 : 315,
+            alphaScale: 0.26,
+            life: 8, maxLife: 8,
+          });
+        }
         if (f.chargeFrames % 12 === 0 && this.mode !== 'demo') sound.play('chargeTick');
         const col = f.chargeLevel >= 0.85 ? '#f97316' : (f.chargeLevel >= 0.5 ? '#facc15' : '#fde047');
         if (f.chargeFrames % 2 === 0) {
@@ -1391,6 +1573,8 @@ export class FightingEngine {
           const isMax = f.chargeLevel >= 0.85;
           const relCol = isMax ? '#f97316' : '#fde047';
           f.flashTimer = 5;
+          f.flashMax = 5;
+          f.flashColor = relCol;
           f.vx = f.facing * (isMax ? 540 : 420);
           f._chargeLungeActive = true;
           // Upgrade light/crouch charge starts to full heavy-charge potency (Down Charge stays low!)
@@ -1489,7 +1673,7 @@ export class FightingEngine {
         }
       }
       // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
-      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
+      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates' && m.superKind !== 'packingLight' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
         f._superPaceTick = (f._superPaceTick || 0) + 1;
         if (f._superPaceTick % 5 === 0) {
           f.vx = 0;
@@ -1565,8 +1749,9 @@ export class FightingEngine {
         f.gear2Timer = m.buffDuration;
         f.gear2Max = m.buffDuration;
         f.flashTimer = 10;
+        f.flashMax = 10;
         f.flashColor = '#fb7185';
-        this.spawnCallout(f.x, f.y - 295, m.isEX ? 'EX GEAR 2!' : 'GEAR 2!', '#fb7185', 1.15);
+        this.spawnCallout(f.x, m.isEX ? f.y - 258 : f.y - 295, m.isEX ? 'EX GEAR 2!' : 'GEAR 2!', '#fb7185', 1.15);
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 140, r: 44, vr: 18, life: 20, maxLife: 20, color: '#ffffff' });
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 140, r: 28, vr: 14, life: 16, maxLife: 16, color: '#fb7185' });
         for (let s = 0; s < 18; s++) {
@@ -1599,6 +1784,7 @@ export class FightingEngine {
       if (m.id === 'hulkamaniaBigBoot' && !f.bigBootTriggered && f.moveFrame >= 5) {
         f.bigBootTriggered = true;
         f.flashTimer = 8;
+        f.flashMax = 8;
         f.flashColor = '#fde047';
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 160, r: 36, vr: 18, life: 16, maxLife: 16, color: '#facc15' });
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 160, r: 22, vr: 12, life: 14, maxLife: 14, color: '#ef4444' });
@@ -1778,10 +1964,10 @@ export class FightingEngine {
         // Pass 4 (240..298): COLOSSAL boulder slams LEFT -> launches opponent SKY-HIGH! (super_3 F8..15)
         const baseDir = f.avalancheStartDir || 1;
         const passes = [
-          { idx: 0, s: 44,  e: 92,  dir: baseDir,  anim: 'super_2', fStart: 0, fCount: 8, halfW: 118, halfH: 155, dmg: 64, launchY: -360 },
-          { idx: 1, s: 106, e: 158, dir: -baseDir, anim: 'super_2', fStart: 8, fCount: 8, halfW: 148, halfH: 195, dmg: 70, launchY: -440 },
-          { idx: 2, s: 172, e: 226, dir: baseDir,  anim: 'super_3', fStart: 0, fCount: 8, halfW: 175, halfH: 235, dmg: 74, launchY: -520 },
-          { idx: 3, s: 240, e: 298, dir: -baseDir, anim: 'super_3', fStart: 8, fCount: 8, halfW: 210, halfH: 280, dmg: 86, launchY: -780 },
+          { idx: 0, s: 44,  e: 92,  dir: baseDir,  anim: 'super_2', fStart: 0, fCount: 8, halfW: 132, halfH: 185, dmg: 64, launchY: -280 },
+          { idx: 1, s: 106, e: 158, dir: -baseDir, anim: 'super_2', fStart: 8, fCount: 8, halfW: 162, halfH: 235, dmg: 70, launchY: -330 },
+          { idx: 2, s: 172, e: 226, dir: baseDir,  anim: 'super_3', fStart: 0, fCount: 8, halfW: 192, halfH: 295, dmg: 74, launchY: -380 },
+          { idx: 3, s: 240, e: 298, dir: -baseDir, anim: 'super_3', fStart: 8, fCount: 8, halfW: 265, halfH: 500, dmg: 86, launchY: -760 },
         ];
         let inAnyPass = false;
         for (const p of passes) {
@@ -1789,8 +1975,8 @@ export class FightingEngine {
             inAnyPass = true;
             f.hideOffscreen = false;
             const pt = (f.moveFrame - p.s) / (p.e - p.s);
-            const fromX = p.dir > 0 ? leftEdge - 260 : rightEdge + 260;
-            const toX = p.dir > 0 ? rightEdge + 260 : leftEdge - 260;
+            const fromX = p.dir > 0 ? leftEdge - 120 : rightEdge + 120;
+            const toX = p.dir > 0 ? rightEdge + 120 : leftEdge - 120;
             f.x = p.idx === 0
               ? f.avalancheStartX + (toX - f.avalancheStartX) * pt
               : fromX + (toX - fromX) * pt;
@@ -1804,12 +1990,14 @@ export class FightingEngine {
             if (f.moveFrame === p.s) {
               this.triggerShake(8 + p.idx * 3, 10 + p.idx * 2);
               sound.play('avalancheRoll');
-              if (p.idx === 1) this.spawnCallout(this.cameraX, 230, 'PASS 2!', '#7dd3fc', 1.15);
+            }
+            if (f.moveFrame === p.s + 6) {
+              if (p.idx === 1) this.spawnCallout(this.cameraX, 220, 'PASS 2!', '#7dd3fc', 1.15);
               if (p.idx === 2) {
                 sound.play('dogBark');
-                this.spawnCallout(this.cameraX, 230, 'WOOF! POOCHON!', '#fef08a', 1.25);
+                this.spawnCallout(this.cameraX, 220, 'WOOF! POOCHON!', '#fef08a', 1.25);
               }
-              if (p.idx === 3) this.spawnCallout(this.cameraX, 210, 'AVALANCHE!!!', '#38bdf8', 1.45);
+              if (p.idx === 3) this.spawnCallout(this.cameraX, 195, 'AVALANCHE!!!', '#38bdf8', 1.45);
             }
             // Snow spray & bush debris trail!
             if (f.moveFrame % 2 === 0) {
@@ -1825,6 +2013,8 @@ export class FightingEngine {
             }
             // Pinball hit check (hits once per pass, OTG supported, ZERO super meter gain!)
             if (opp && !f.avalancheHits.has(p.idx)) {
+              // Keep combo chain unbroken across the 14F off-screen gaps so all 4 passes connect fairly (~246 dmg total)
+              if (f.avalancheHits.size > 0 && opp.invulnTimer > 0) opp.invulnTimer = 0;
               const hurt = opp.getHurtbox(true, f.avalancheHits.size > 0);
               const box = { x: f.x - p.halfW, y: f.y - p.halfH, w: p.halfW * 2, h: p.halfH };
               if (hurt && rectsOverlap(box, hurt)) {
@@ -1835,12 +2025,17 @@ export class FightingEngine {
                   ...m,
                   damage: p.dmg,
                   meterGain: 0,
-                  knockback: isFinal ? m.finalKnockback : 140 * p.dir * f.facing,
+                  hitstun: isFinal ? 52 : 76,
+                  knockback: isFinal ? m.finalKnockback : 70 * p.dir * f.facing,
                   launchY: p.launchY,
                   knockdown: isFinal,
                   sound: isFinal ? 'snowBurst' : 'punchHeavy',
                   hitstop: isFinal ? 13 : 6,
                 }, opp.x, opp.y - 120, 'heavy');
+                if (!isFinal) {
+                  f.comboTimer = Math.max(f.comboTimer, 82);
+                  opp.stunTimer = Math.max(opp.stunTimer, 78);
+                }
                 this.triggerShake(isFinal ? 18 : 10, isFinal ? 20 : 12);
               }
             }
@@ -1951,20 +2146,20 @@ export class FightingEngine {
           this.triggerShake(14, 34);
           this.spawnCallout(f.x + f.facing * 250, 210, 'PHASERS TO BRICK!', '#fbbf24', 1.32);
         }
-        if (mf >= 122 && mf <= 196) {
-          const t = (mf - 122) / 74;
+        if (mf >= 122 && mf <= 174) {
+          const t = (mf - 122) / 52;
           const beamTargetX = opp ? (opp.x + (Math.sin(t * Math.PI * 2) * 30)) : (f.x + f.facing * (180 + t * 440));
           const sx = (f.entX ?? shipBaseX) + f.facing * 124;
           const sy = (f.entY ?? shipBaseY) - 6;
-          if ((mf - 122) % 16 === 0) {
+          if (mf <= 164 && (mf - 122) % 14 === 0) {
             this.superEffects.push({
               kind: 'andrewPhaserBeam',
               x: sx,
               y: sy,
               ex: beamTargetX,
               ey: this.stage.floorY - 40,
-              life: 22,
-              maxLife: 22,
+              life: 16,
+              maxLife: 16,
             });
           }
           if (mf % 3 === 0) {
@@ -1987,6 +2182,7 @@ export class FightingEngine {
         }
         // Warp charge-up hum & shaking cyan rings during the LONG super_4b brace!
         if (mf === 176) {
+          this.superEffects = this.superEffects.filter((e) => e.kind !== 'andrewPhaserBeam');
           sound.play('warpCharge');
           this.triggerShake(12, 34);
           this.spawnCallout(f.entX ?? shipBaseX, 240, 'WARP SPEED!', '#38bdf8', 1.38);
@@ -2081,9 +2277,10 @@ export class FightingEngine {
       // ========= PAUL: TRAVELLING LIGHT! (5 MAIN sheets = 80F + 7 SUPP prop/barrel/VFX sheets!) =========
       if (m.superKind === 'packingLight') {
         const mf = f.moveFrame;
-        // Open suitcase cavity matched to normalized super_2..4 (~0.84x scale: raw x=76, y=200 vs Paul legs x=174)
-        const suitX = f.x - f.facing * 119;
-        const suitY = f.y - 66;
+        // Open suitcase cavity matched to normalized super_2..4 (scales dynamically if manifest drawScale changes!)
+        const paulSupDs = assets.getFighterAssets(f.def.id)?.manifest?.animations?.super_1?.drawScale || 1;
+        const suitX = f.x - f.facing * Math.round(119 * paulSupDs);
+        const suitY = f.y - Math.round(66 * paulSupDs);
 
         // Deliberate comedic non-linear pacing: fast frantic rummaging, slower dramatic grip/barrel heave & cheeky finish!
         if (mf < 64) {
@@ -2193,8 +2390,8 @@ export class FightingEngine {
           const speedBase = inSportsWave ? 520 : 570;
           const speed = speedBase + (waveIdx % 3) * 45 + (isBig ? -40 : 15);
           const targetY = opp
-            ? (opp.grounded ? (opp.y - 95 - lane * 55) : Math.min(this.stage.floorY - 75, opp.y - 95 - (lane - 1) * 35))
-            : (this.stage.floorY - 100 - lane * 50);
+            ? (opp.grounded ? (opp.y - 95 - lane * 36) : Math.min(this.stage.floorY - 75, opp.y - 95 - (lane - 1) * 24))
+            : (this.stage.floorY - 100 - lane * 36);
           const dxEst = opp ? Math.max(220, Math.abs(opp.x - (suitX + f.facing * 20))) : 560;
           const estT = Math.max(0.32, Math.min(1.15, dxEst / speed));
           const grav = 155 + (waveIdx % 3) * 35;
@@ -2206,7 +2403,7 @@ export class FightingEngine {
               name: 'SUITCASE BARRAGE', kind: 'paulItem', propKind: 'paulItem',
               isSuperProp: true, meterGain: 0,
               height: lane === 0 ? 'low' : 'mid', gravity: grav,
-              damage: isBig ? 18 : 11, chip: 2, hitstun: 24, blockstun: 8, hitstop: 2,
+              damage: isBig ? 22 : 14, chip: 2, hitstun: 24, blockstun: 8, hitstop: 2,
               knockback: isBig ? 54 : 28, launchY: -220, guardDmg: isBig ? 5 : 3, otg: true,
             },
             kind: 'paulItem', propKind: 'paulItem', itemIdx, itemSize: sz,
@@ -2262,9 +2459,9 @@ export class FightingEngine {
             owner: f.slot,
             def: {
               name: 'GIANT BEER BARREL!', kind: 'paulSpriteProp', propKind: 'beerBarrelSprite',
-              isSuperProp: true, meterGain: 0,
+              isSuperProp: true, isSuperFinisher: true, meterGain: 0,
               height: 'mid', gravity,
-              damage: 98, chip: 18, hitstun: 38, blockstun: 18, hitstop: 12,
+              damage: 112, chip: 18, hitstun: 38, blockstun: 18, hitstop: 12,
               knockback: 740, launchY: -680, knockdown: true, guardDmg: 30, otg: true,
             },
             kind: 'paulSpriteProp', propKind: 'beerBarrelSprite',
@@ -2447,7 +2644,7 @@ export class FightingEngine {
               blockstun: 16,
               hitstop: activePass.final ? 10 : 6,
               knockback: activePass.final ? 680 : 120,
-              launchY: activePass.final ? -560 : -640,
+              launchY: activePass.final ? -680 : -650,
               knockdown: activePass.final,
               wallBounce: activePass.final,
               guardDmg: activePass.final ? 24 : 10,
@@ -2478,7 +2675,7 @@ export class FightingEngine {
           }
         }
 
-        // Trophy spawn-in back at pit spot at full 1.0x standing size!
+        // Trophy spawn-in back at pit spot with crisp Petronas-teal/white flash & ease-in!
         if (mf === 328) {
           f.hideOffscreen = false;
           f.facing = dir;
@@ -2488,6 +2685,20 @@ export class FightingEngine {
           f.grounded = true;
           f.inCockpit = false;
           f.cockpitBlend = 0;
+          f.pitExitFrames = 8;
+          this.spawnDust(f.x, this.stage.floorY, 16);
+          this.particles.push({ kind: 'ring', x: f.x, y: f.y - 155, r: 42, vr: 22, life: 16, maxLife: 16, color: '#00d2be' });
+          this.particles.push({ kind: 'ring', x: f.x, y: f.y - 155, r: 24, vr: 18, life: 12, maxLife: 12, color: '#ffffff' });
+          for (let k = 0; k < 14; k++) {
+            const ang = (Math.PI * 2 * k) / 14;
+            const spd = 160 + (k % 3) * 85;
+            this.particles.push({
+              x: f.x, y: f.y - 155,
+              vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd * 0.85,
+              r: 5 + (k % 3) * 2, life: 16, maxLife: 16,
+              color: k % 2 === 0 ? '#00d2be' : '#fef08a',
+            });
+          }
           this.spawnCallout(f.x, f.y - 345, 'P1 FINISH!', '#fde047', 1.32);
           sound.play('cameraFlash');
         } else if (mf > 328) {
@@ -2498,6 +2709,7 @@ export class FightingEngine {
           f.grounded = true;
           f.inCockpit = false;
           f.cockpitBlend = 0;
+          if (f.pitExitFrames > 0) f.pitExitFrames--;
         }
       }
       // ========= SEBASTIAN: FORE! BUGGY BLITZ (5 MAIN sheets = 318F — MP4-accurate lens laser, 34-ball ricochet barrage (25+ hits), mirrored buggy ride!) =========
@@ -2554,21 +2766,23 @@ export class FightingEngine {
           }, opp.x, Math.min(opp.y - 160, this.stage.floorY - 120), 'flash');
         }
 
-        // Basket toss skyward -> fountain of 30 small crisp white golf balls!
+        // Basket toss skyward -> deterministic symmetric fountain of 30 small crisp white golf balls!
         if (mf === 66) {
           const bx = f.x + f.facing * 64;
           const by = f.y - 328;
           for (let k = 0; k < 30; k++) {
-            const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 0.85;
-            const spd = 420 + Math.random() * 290;
+            const sym = ((k % 15) / 14 - 0.5) * 0.85 * f.facing;
+            const ang = -Math.PI * 0.5 + sym;
+            const spd = 435 + (k % 5) * 65;
             this.sebBalls.push({
               owner: f.slot,
               kind: 'float',
-              x: bx + (Math.random() - 0.5) * 44,
-              y: by + (Math.random() - 0.5) * 26,
+              seedIdx: k,
+              x: bx + ((k % 7) - 3) * 7 * f.facing,
+              y: by + ((k % 5) - 2) * 5,
               vx: Math.cos(ang) * spd + f.facing * 50,
               vy: Math.sin(ang) * spd,
-              r: 10 + Math.random() * 2,
+              r: 10 + (k % 3) * 0.8,
               life: 52 + (k % 12),
               maxLife: 64,
               bouncesLeft: 1,
@@ -2588,19 +2802,23 @@ export class FightingEngine {
           this.spawnCallout(this.cameraX, 168, 'FORE!', '#10b981', 1.56);
         }
 
-        // Machine-gun barrage: 34 rapid-fire ricocheting golf balls with glowing trails (25+ impacts!)
+        // Machine-gun barrage: 34 deterministic symmetric ricocheting golf balls (EXACT equal dmg R/L!)
         if (mf >= 112 && mf <= 178 && (mf - 112) % 2 === 0) {
+          const bIdx = Math.floor((mf - 112) / 2);
+          const yPattern = [-24, -8, 12, 26, -18, 4, 18, -12, 0];
+          const tPattern = [-30, 14, -18, 28, 0, -24, 22, -8, 10];
           const sx = f.x + f.facing * 72;
-          const sy = f.y - 205 + (Math.random() - 0.5) * 58;
+          const sy = f.y - 205 + yPattern[bIdx % yPattern.length];
           const tx = opp ? opp.x : (f.x + f.facing * 420);
-          const ty = opp ? Math.min(this.stage.floorY - 68, Math.max(this.stage.floorY - 260, opp.y - 148 + (Math.random() - 0.5) * 76)) : (this.stage.floorY - 155);
+          const ty = opp ? Math.min(this.stage.floorY - 68, Math.max(this.stage.floorY - 260, opp.y - 148 + tPattern[bIdx % tPattern.length])) : (this.stage.floorY - 155);
           const dx = tx - sx;
           const dy = ty - sy;
           const dist = Math.max(60, Math.hypot(dx, dy));
-          const spd = 1120 + Math.random() * 240;
+          const spd = 1140 + (bIdx % 4) * 58;
           this.sebBalls.push({
             owner: f.slot,
             kind: 'barrage',
+            seedIdx: bIdx,
             x: sx,
             y: sy,
             vx: (dx / dist) * spd,
@@ -2638,10 +2856,11 @@ export class FightingEngine {
           dust.x = buggy.x - buggy.facing * 175;
           dust.y = this.stage.floorY;
         }
-        // Track Sebastian seamlessly locked onto the rear bar/footplate of the moving buggy!
+        // Track Sebastian seamlessly locked onto the rear bar/footplate of the moving buggy (clamped visible near walls!)
         if (mf >= 208 && mf < 268 && buggy) {
           const rideT = Math.min(1, (mf - 208) / 12);
-          const targetRideX = buggy.x - f.facing * 185;
+          const rawRideX = buggy.x - f.facing * 185;
+          const targetRideX = Math.max(this.stageLeft + 44, Math.min(this.stageRight - 44, rawRideX));
           const targetRideY = this.stage.floorY - 12 + Math.sin(mf * 0.65) * 3;
           if (rideT < 1) {
             f.x = f.sebStartX + (targetRideX - f.sebStartX) * rideT;
@@ -2884,9 +3103,13 @@ export class FightingEngine {
             });
           }
           if (opp) {
+            if (Math.abs(opp.x - f.x) < 140) {
+              const pushDir = f.facing || 1;
+              opp.x = Math.max(this.stageLeft + 48, Math.min(this.stageRight - 48, f.x + pushDir * 145));
+            }
             this.resolveHit(f, opp, {
               id: 'cakeCometFinish', damage: 108, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
-              knockback: 420, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
+              knockback: 460, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
             }, opp.x, opp.y - 120, 'flash');
           }
         }
@@ -3075,6 +3298,9 @@ export class FightingEngine {
         });
       }
       if (m.superKind === 'millwallSuper') {
+        if (f.moveFrame === 6 && this.mode !== 'demo') {
+          sound.play('pintCheer');
+        }
         // Real vertical physics arc synced pixel-for-pixel to super_3.png!
         // Frames 59..67: explosive launch straight into the sky
         // Frames 67..75: somersault apex -> blazing diagonal meteor dive
@@ -3298,11 +3524,11 @@ export class FightingEngine {
         if (td.frame <= td.scoopFrames) {
           const st = td.frame / td.scoopFrames;
           f.x = td.startX + (td.slamX - td.startX) * st;
-          f.y = this.stage.floorY - 68 + Math.sin(st * Math.PI) * -45;
+          f.y = this.stage.floorY - 38 + Math.sin(st * Math.PI) * -32;
         } else if (td.frame <= td.slamFrames) {
           const slt = (td.frame - td.scoopFrames) / (td.slamFrames - td.scoopFrames);
           f.x = td.slamX;
-          f.y = this.stage.floorY - 68 * (1 - slt) - 10 * slt;
+          f.y = this.stage.floorY - 38 * (1 - slt) - 8 * slt;
           if (!td.slammed && slt >= 0.72) {
             td.slammed = true;
             this.spawnDust(f.x, this.stage.floorY, 10);
@@ -3366,8 +3592,25 @@ export class FightingEngine {
           td.attacker.y = this.stage.floorY;
           td.attacker.beamAlpha = Math.min(1, 0.1 + rt * 0.9);
         }
+      } else if (td.kind === 'tidyToss') {
+        // Keep real defender hidden across ALL baked-in grapple/toss frames (#0..#10) of janice/throw.webp,
+        // then pop them cleanly out behind Janice on frame #11 (Janice alone) with zero double-opponent overlap!
+        const attackerStillThrowing = td.attacker.state === 'attack' && td.attacker.anim === 'throw';
+        const hideUntil = td.hideUntil ?? 33;
+        if (attackerStillThrowing && td.frame < hideUntil) {
+          f.hiddenForBakedThrow = true;
+          f.x = td.endX;
+          f.y = td.endY;
+        } else {
+          f.hiddenForBakedThrow = false;
+          f.x = td.endX;
+          f.y = td.endY;
+          if (!attackerStillThrowing && td.frame < td.duration) {
+            td.frame = td.duration;
+          }
+        }
       } else {
-        // Robin Monkey Flip quadratic overhead arc
+        // Quadratic overhead arc (Robin Monkey Flip, Paul Holiday Heave, Catherine Express Delivery, Sebastian Sand Wedge Flip, Amelia Pastry Toss)
         const t = Math.min(1, td.frame / td.duration);
         const u = 1 - t;
         f.x = u * u * td.startX + 2 * u * t * td.attacker.x + t * t * td.endX;
@@ -3375,6 +3618,7 @@ export class FightingEngine {
       }
       f.x = Math.max(this.stageLeft + 18, Math.min(this.stageRight - 18, f.x));
       if (td.frame >= td.duration) {
+        f.hiddenForBakedThrow = false;
         if (td.kind === 'bearHug') {
           td.attacker.y = this.stage.floorY;
           td.attacker.grounded = true;
@@ -3512,7 +3756,7 @@ export class FightingEngine {
     } else if (f.grounded && f.spiralTimer > 0) {
       f.spiralTimer = 0;
       f.spiralAngle = 0;
-      f.spiralMode = 'horizontal';
+      f.spiralMode = null;
     }
 
     // Stage floor landing (skip while Dale is in his millwallSuper sky-launch/meteor-dive arc!)
@@ -3594,6 +3838,9 @@ export class FightingEngine {
           f.stunTimer = Math.max(f.stunTimer, 44);
           f.pendingWallBounce = false;
           f.wallBounceUsed = true;
+          f.spiralTimer = 0;
+          f.spiralAngle = 0;
+          f.spiralMode = null;
           f.setAnim('hitAir', true);
           this.spawnCallout(f.x + 64, f.y - 240, 'WALL BOUNCE!', '#fde047', 1.2);
           this.spawnDust(f.x, f.y - 110, 12);
@@ -3614,6 +3861,9 @@ export class FightingEngine {
           f.stunTimer = Math.max(f.stunTimer, 44);
           f.pendingWallBounce = false;
           f.wallBounceUsed = true;
+          f.spiralTimer = 0;
+          f.spiralAngle = 0;
+          f.spiralMode = null;
           f.setAnim('hitAir', true);
           this.spawnCallout(f.x - 64, f.y - 240, 'WALL BOUNCE!', '#fde047', 1.2);
           this.spawnDust(f.x, f.y - 110, 12);
@@ -3846,8 +4096,8 @@ export class FightingEngine {
             attacker.moveFrame = 0;
             attacker.hasHitCurrentMove = true;
             attacker.setAnim('special2_part2', true);
-            const hookGain = Math.max(1, Math.round((pr.def.meterGain ?? 10) * 0.50));
-            attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + hookGain);
+            const hookGain = pr.def.isEX ? 0 : Math.max(0, Math.round((pr.def.meterGain ?? 10) * 0.50));
+            if (hookGain > 0) attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + hookGain);
             attacker.comboCount++;
             attacker.comboTimer = 52;
             attacker.comboDamage += pr.def.damage;
@@ -3999,10 +4249,14 @@ export class FightingEngine {
           if (hurt && rectsOverlap(prBox, hurt)) {
             b.hitsLeft--;
             b.hitCooldown = 10;
-            // Ricochet sharply off opponent for chaotic crisscrossing map bounces!
-            const ricAng = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.2;
-            const ricSpd = 760 + Math.random() * 260;
-            b.vx = Math.cos(ricAng) * ricSpd * (Math.random() < 0.5 ? 1 : -1);
+            // Deterministic symmetric ricochet mirrored cleanly by atk.facing (identical dmg R & L!)
+            const rSeed = (b.seedIdx || 0) + (b.bouncesLeft || 0) * 3;
+            const ricAngles = [-1.95, -1.15, -2.30, -0.85, -1.55, -2.10, -1.00];
+            const ricSpeeds = [790, 860, 930, 820];
+            const ricAng = ricAngles[rSeed % ricAngles.length];
+            const ricSpd = ricSpeeds[rSeed % ricSpeeds.length];
+            const sign = ((rSeed % 2 === 0) ? 1 : -1) * atk.facing;
+            b.vx = Math.cos(ricAng) * ricSpd * sign;
             b.vy = Math.sin(ricAng) * ricSpd * 0.72 - 140;
             b.trailColor = b.trailColor === '#34d399' ? '#fde047' : '#34d399';
             b.life = Math.min(b.life, 46);
@@ -4014,14 +4268,18 @@ export class FightingEngine {
             atk.comboDamage += dmg;
             def.hp = Math.max(1, def.hp - dmg);
             def.flashTimer = 3;
+            def.flashMax = 3;
             def.flashColor = '#ffffff';
             def.state = 'hit';
+            def.spiralTimer = 0;
+            def.spiralAngle = 0;
+            def.spiralMode = null;
             def.stunTimer = Math.max(def.stunTimer || 0, 22);
             if (def.grounded) {
               def.vx = atk.facing * 24;
               def.vy = -120;
               def.grounded = false;
-              def.setAnim('hitStand', true);
+              def.setAnim('hitAir', true);
             } else {
               def.vx = atk.facing * 20;
               def.vy = Math.min(def.vy, -170);
@@ -4413,8 +4671,14 @@ export class FightingEngine {
           attacker.hasHitCurrentMove = true;
           const isFinal = i === m.hitSchedule.length - 1;
           const perHitSound = m.superKind === 'duelOfFates'
-            ? 'saber'
-            : (m.superKind === 'erasEncore' ? (isFinal ? 'cameraFlash' : 'punchHeavy') : m.superKind === 'millwallSuper' ? 'punchHeavy' : (m.sound || 'punchHeavy'));
+            ? (isFinal ? 'saberSuper' : 'saber')
+            : (m.superKind === 'erasEncore'
+              ? (isFinal ? 'cameraFlash' : 'punchHeavy')
+              : m.superKind === 'millwallSuper'
+                ? (['punchLight', 'punchHeavy', 'knockdownSlam', 'millRoar'][i] || 'punchHeavy')
+                : m.superKind === 'phasersToBrick'
+                  ? (isFinal ? 'knockdownSlam' : 'punchHeavy')
+                  : (m.sound || 'punchHeavy'));
           const hitMove = isFinal
             ? { ...m, damage: m.finalDamage ?? m.damage, sound: perHitSound, knockback: m.finalKnockback ?? m.knockback, launchY: m.finalLaunchY ?? m.launchY, hitstop: 12, knockdown: true }
             : { ...m, sound: perHitSound, knockdown: false };
@@ -4423,6 +4687,11 @@ export class FightingEngine {
           this.resolveHit(attacker, defender, hitMove, ix, iy, m.spark || 'heavy');
           if (m.superKind === 'duelOfFates') {
             this.spawnSaberSwoosh(ix, iy, (i % 2 === 0 ? -0.55 : 0.45) * attacker.facing);
+            if (isFinal) {
+              if (this.mode !== 'demo') sound.play('knockdownSlam');
+              this.spawnSpark(ix, iy, 'flash');
+              this.triggerShake(16, 18);
+            }
           }
           if (m.superKind === 'erasEncore') {
             this.spawnTaylorLightning(ix, this.stage.floorY, isFinal ? 2 : i);
@@ -4493,8 +4762,9 @@ export class FightingEngine {
       move.propKind === 'nostalgiaCluster' ||
       attacker.currentMoveKey === 'super'
     );
+    const isExOrSuper = isSuperMove || !!move.isEX || !!attacker.currentMove?.isEX;
     const rawGain = move.meterGain ?? 6;
-    const atkMeterGain = isSuperMove ? 0 : Math.max(1, Math.round(rawGain * 0.50));
+    const atkMeterGain = isExOrSuper ? 0 : (rawGain > 0 ? Math.max(1, Math.round(rawGain * 0.50)) : 0);
     if (atkMeterGain > 0) {
       attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + atkMeterGain);
     }
@@ -4504,7 +4774,7 @@ export class FightingEngine {
     const charge = attacker.chargeLevel >= 0.30 ? attacker.chargeLevel : 0;
     const canBlock =
       defender.grounded &&
-      (defender.isBlocking || (defender.state === 'walkBack' && true)) &&
+      (defender.isBlocking || defender.state === 'walkBack') &&
       defender.state !== 'attack' &&
       defender.state !== 'hit' &&
       defender.state !== 'guardBreak' &&
@@ -4526,6 +4796,7 @@ export class FightingEngine {
         defender.stunTimer = 4;
         defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 15);
         defender.flashTimer = 8;
+        defender.flashMax = 8;
         defender.flashColor = '#fde047';
         defender.vx = attacker.facing * ((move.pushback || 22) * 4);
         this.hitstop = Math.max(8, (move.hitstop || 5) + 4);
@@ -4596,8 +4867,11 @@ export class FightingEngine {
       const cLabel = defMove.counterLabel || 'SHAKE IT OFF!';
       const cColor = defMove.counterColor || '#f472b6';
       defender.flashTimer = 10;
+      defender.flashMax = 10;
       defender.flashColor = cColor;
-      defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 12);
+      if (!defMove.isEX) {
+        defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 12);
+      }
       if (defMove.counterHeal) {
         defender.hp = Math.min(defender.def.maxHp, defender.hp + defMove.counterHeal);
         defender.displayHp = Math.max(defender.displayHp, defender.hp);
@@ -4661,6 +4935,7 @@ export class FightingEngine {
       const armorDmg = Math.max(1, Math.round((move.damage || 50) * (1 + charge * 0.75) * 0.45));
       defender.hp = Math.max(1, defender.hp - armorDmg);
       defender.flashTimer = 5;
+      defender.flashMax = 5;
       defender.flashColor = '#60a5fa';
       this.spawnSpark(impactX, impactY, 'block');
       this.spawnCallout(defender.x, defender.y - 295, 'ARMOR!', '#60a5fa', 1.05);
@@ -4673,7 +4948,8 @@ export class FightingEngine {
     const isOTG = defender.state === 'knockdown';
     if (isOTG) {
       defender.otgHitUsed = true;
-      this.spawnCallout(impactX, impactY - 88, 'OTG!', '#38bdf8', 0.98);
+      const otgOffY = attacker.currentMove?.superKind === 'boxBoxPitStop' ? 128 : 88;
+      this.spawnCallout(impactX, impactY - otgOffY, 'OTG!', '#38bdf8', 0.98);
     }
     const isCounter = defender.state === 'attack';
     let dmg = (move.damage || 50) * (1 + charge * 0.75);
@@ -4689,10 +4965,11 @@ export class FightingEngine {
       this.spawnCallout(impactX, impactY - 65, 'COUNTER!', '#fb923c', 1.0);
     }
 
-    // Combo scaling (classic Street Fighter scaling: 100%, 90%, 80%, 70%...)
+    // Combo scaling (classic Street Fighter scaling: 100%, 90%, 80%, 70%..., fairer floor on super finishers)
     attacker.comboCount++;
     attacker.comboTimer = 52;
-    const scale = Math.max(0.45, 1 - (attacker.comboCount - 1) * 0.1);
+    const minScale = move.isSuperFinisher ? 0.85 : 0.45;
+    const scale = Math.max(minScale, 1 - (attacker.comboCount - 1) * 0.1);
     const finalDmg = Math.round(dmg * scale);
     attacker.comboDamage += finalDmg;
     defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + (isSuperMove ? 3 : 4));
@@ -4765,6 +5042,9 @@ export class FightingEngine {
           const defAssets = assets.getFighterAssets(defender.def.id);
           defender.setAnim(defAssets?.images?.flyingSpiral ? 'flyingSpiral' : 'hitAir', true);
         } else {
+          defender.spiralTimer = 0;
+          defender.spiralAngle = 0;
+          defender.spiralMode = null;
           defender.setAnim('hitAir', true);
         }
       }
@@ -4776,6 +5056,9 @@ export class FightingEngine {
         vr: 12, life: 16, maxLife: 16, color: cFlavor?.color || (isVerticalSpiral ? '#38bdf8' : '#f97316'),
       });
     } else if (isOTG || move.launchY || !defender.grounded || move.knockdown) {
+      defender.spiralTimer = 0;
+      defender.spiralAngle = 0;
+      defender.spiralMode = null;
       let launchVel = move.launchY || -360;
       // True juggle gravity decay on long non-super combos (keeps 4-8 hit combos crisp & curbs infinite corner loops!)
       if (!isSuperMove && !defender.grounded && attacker.comboCount >= 4) {
@@ -4787,8 +5070,14 @@ export class FightingEngine {
       defender.grounded = false;
       defender.setAnim('hitAir', true);
     } else if (defender.crouching) {
+      defender.spiralTimer = 0;
+      defender.spiralAngle = 0;
+      defender.spiralMode = null;
       defender.setAnim('hitCrouch', true);
     } else {
+      defender.spiralTimer = 0;
+      defender.spiralAngle = 0;
+      defender.spiralMode = null;
       defender.setAnim('hitStand', true);
     }
 
@@ -4815,6 +5104,7 @@ export class FightingEngine {
   applyDamage(attacker, defender, amount, hitstop = 6, isThrow = false, label = null) {
     defender.hp = Math.max(0, defender.hp - amount);
     defender.flashTimer = 6;
+    defender.flashMax = 6;
     defender.flashColor = '#ffffff';
     if (label) {
       this.spawnCallout(defender.x, defender.y - 295, label, '#ffd43b', 1.15);
@@ -4872,6 +5162,8 @@ export class FightingEngine {
 
     const loser = winner === this.p1 ? this.p2 : this.p1;
     winner.wins++;
+    winner.hiddenForBakedThrow = false;
+    loser.hiddenForBakedThrow = false;
     winner.state = 'victory';
     winner.vx = winner.def.id === 'robin' ? winner.facing * 360 : 0;
     winner.setAnim('victory', true);
@@ -4894,9 +5186,7 @@ export class FightingEngine {
       } else if (winner.def.id === 'robin') {
         sound.play('slideTackle');
       } else if (winner.def.id === 'britt') {
-        setTimeout(() => {
-          if (this.phase === 'roundOver') sound.play('cameraFlash');
-        }, 900);
+        winner._brittFlashPlayed = false; // Frame-synced to victory#2 in step()!
       } else if (winner.def.id === 'dale') {
         sound.play('millRoar');
       }
@@ -4924,6 +5214,9 @@ export class FightingEngine {
   triggerShake(intensity, frames) {
     const scaled = intensity * 0.65;
     const scaledFrames = Math.max(1, Math.round(frames * 0.8));
+    if (this.shakeTimer <= 0 || scaledFrames > this.shakeTimer) {
+      this.shakeMaxTimer = scaledFrames;
+    }
     this.shakeIntensity = Math.max(this.shakeIntensity, scaled);
     this.shakeTimer = Math.max(this.shakeTimer, scaledFrames);
   }
@@ -5072,8 +5365,9 @@ export class FightingEngine {
     const clampedCamX = isWide
       ? Math.max(W / 2 / this.cameraZoom, Math.min(this.worldWidth - W / 2 / this.cameraZoom, this.cameraX))
       : Math.max(W / 2 - maxOffset, Math.min(W / 2 + maxOffset, this.cameraX));
-    const sx = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 : 0;
-    const sy = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 : 0;
+    const shakeDecay = this.shakeTimer > 0 ? Math.min(1, this.shakeTimer / Math.max(1, this.shakeMaxTimer || 10)) : 0;
+    const sx = shakeDecay > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 * shakeDecay : 0;
+    const sy = shakeDecay > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 * shakeDecay : 0;
     ctx.translate(W / 2 + sx, H / 2 + sy);
     ctx.scale(this.cameraZoom, this.cameraZoom);
     ctx.translate(-clampedCamX, -H / 2);
@@ -5380,66 +5674,200 @@ export class FightingEngine {
       }
     }
 
-    // Active Cinematic Multi-Super Stage Atmospheres (all 10 fighters!)
+    // Active Cinematic Multi-Super Stage Atmospheres (ALL 10 fighters, smooth fade-in/out envelopes!)
     const isActiveSuper = (f) => f && f.state === 'attack' && (f.currentMoveKey === 'super' || !!f.currentMove?.superKind);
     const activeSuperF = isActiveSuper(this.p1) ? this.p1 : isActiveSuper(this.p2) ? this.p2 : null;
     if (activeSuperF || this.hwVehicles.length > 0) {
       const sm = activeSuperF?.currentMove;
       const sf = activeSuperF?.moveFrame || 0;
+      const oppF = activeSuperF ? (activeSuperF.slot === 1 ? this.p2 : this.p1) : null;
+      const totalF = sm ? Math.max(90, (sm.startup || 0) + (sm.active || 0) + (sm.recovery || 0)) : 200;
+      const fadeEnv = (fNow, tot, inF = 16, outF = 24) =>
+        Math.max(0, Math.min(1, fNow / Math.max(1, inF)) * Math.min(1, (tot - fNow) / Math.max(1, outF)));
       const ovX = clampedCamX - W * 0.7;
       const ovW = W * 1.4;
+      const flY = this.stage.floorY - 6;
       ctx.save();
       if (sm?.superKind === 'duelOfFates') {
-        // Moody Sith crimson-midnight duel rim light + dramatic horizontal laser speed lines!
-        ctx.fillStyle = 'rgba(18, 6, 14, 0.56)';
+        // === DUEL OF THE FATES: Naboo Plasma Reactor Crimson-Midnight Duel ===
+        const env = fadeEnv(sf, totalF, 14, 24);
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(18, 4, 14, ${0.74 * env})`);
+        bgGrad.addColorStop(0.55, `rgba(46, 8, 22, ${0.58 * env})`);
+        bgGrad.addColorStop(1, `rgba(127, 29, 29, ${0.42 * env})`);
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
-        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 180, 20, activeSuperF.x, activeSuperF.y - 180, 440);
-        rg.addColorStop(0, 'rgba(239, 68, 68, 0.38)');
-        rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
-        ctx.fillStyle = rg;
-        ctx.fillRect(ovX, -100, ovW, H + 200);
-        // Subtle stylized crimson speed-streaks during flurry sheets 2 & 3
-        if (sf >= 24 && sf <= 96) {
-          ctx.strokeStyle = 'rgba(248, 113, 113, 0.25)';
-          ctx.lineWidth = 3;
-          for (let l = 0; l < 10; l++) {
-            const ly = 90 + ((l * 63 + sf * 7) % (H - 180));
-            const lx = ovX + ((l * 197 + sf * 58) % ovW);
-            ctx.beginPath();
-            ctx.moveTo(lx, ly);
-            ctx.lineTo(lx + 180, ly);
-            ctx.stroke();
-          }
-        }
-      } else if (sm?.superKind === 'millwallSuper') {
-        // Dramatic Millwall royal-blue stadium floodlight backdrop!
-        ctx.fillStyle = 'rgba(8, 16, 44, 0.62)';
-        ctx.fillRect(ovX, -100, ovW, H + 200);
-        const beamCols = ['rgba(59,130,246,0.34)', 'rgba(255,255,255,0.22)', 'rgba(37,99,235,0.34)'];
+
+        // Sweeping crimson & cyan plasma reactor light cones
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const coneRGB = [[239, 68, 68], [248, 113, 113], [56, 189, 248]];
         for (let b = 0; b < 3; b++) {
-          const anchorX = clampedCamX - W * 0.4 + b * (W * 0.4);
-          const targetX = activeSuperF.x + activeSuperF.facing * (120 + Math.sin(sf * 0.16 + b * 2) * 140);
-          ctx.fillStyle = beamCols[b];
+          const anchorX = clampedCamX - W * 0.36 + b * (W * 0.36);
+          const sweep = Math.sin(sf * 0.10 + b * 2.1) * 180;
+          const targetX = activeSuperF.x + activeSuperF.facing * 60 + sweep;
+          const [rr, gg, bb] = coneRGB[b];
+          const cg = ctx.createLinearGradient(anchorX, -20, targetX, H + 40);
+          cg.addColorStop(0, `rgba(${rr},${gg},${bb},${0.30 * env})`);
+          cg.addColorStop(0.55, `rgba(${rr},${gg},${bb},${0.16 * env})`);
+          cg.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
+          ctx.fillStyle = cg;
           ctx.beginPath();
-          ctx.moveTo(anchorX - 24, -40);
-          ctx.lineTo(anchorX + 24, -40);
-          ctx.lineTo(targetX + 160, H + 40);
-          ctx.lineTo(targetX - 160, H + 40);
+          ctx.moveTo(anchorX - 18, -40);
+          ctx.lineTo(anchorX + 18, -40);
+          ctx.lineTo(targetX + 170, H + 40);
+          ctx.lineTo(targetX - 170, H + 40);
           ctx.closePath();
           ctx.fill();
         }
-        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 175, 25, activeSuperF.x, activeSuperF.y - 175, 480);
-        rg.addColorStop(0, 'rgba(96, 165, 250, 0.42)');
+        // Hero crimson rim glow behind Mat
+        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 175, 18, activeSuperF.x, activeSuperF.y - 175, 420);
+        rg.addColorStop(0, `rgba(254, 202, 202, ${0.30 * env})`);
+        rg.addColorStop(0.32, `rgba(239, 68, 68, ${0.36 * env})`);
+        rg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+
+        // Soft feathered plasma streaks during flurry
+        if (sf >= 18 && sf <= 156) {
+          ctx.lineCap = 'round';
+          for (let l = 0; l < 14; l++) {
+            const ly = 80 + ((l * 57 + sf * 6) % (this.stage.floorY - 100));
+            const lx = ovX + ((((l * 197 + sf * 48 * activeSuperF.facing) % ovW) + ovW) % ovW);
+            const len = 150 + (l % 4) * 55;
+            const sg = ctx.createLinearGradient(lx, ly, lx + len * activeSuperF.facing, ly);
+            sg.addColorStop(0, 'rgba(239, 68, 68, 0)');
+            sg.addColorStop(0.5, l % 4 === 0 ? `rgba(255, 255, 255, ${0.36 * env})` : `rgba(248, 113, 113, ${0.42 * env})`);
+            sg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = l % 4 === 0 ? 4 : 2.5;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx + len * activeSuperF.facing, ly);
+            ctx.stroke();
+          }
+        }
+        // Subtle saber-clash energy flash pulses synced to hitSchedule!
+        const schedM = sm.hitSchedule || [];
+        for (let hi = 0; hi < schedM.length; hi++) {
+          const hf = schedM[hi];
+          if (sf >= hf && sf < hf + 4) {
+            const fp = (1 - (sf - hf) / 4) * env;
+            ctx.fillStyle = hi === schedM.length - 1
+              ? `rgba(254, 226, 226, ${0.36 * fp})`
+              : `rgba(248, 113, 113, ${0.14 * fp})`;
+            ctx.fillRect(ovX, -100, ovW, H + 200);
+          }
+        }
+        // Drifting Naboo reactor embers
+        for (let e = 0; e < 24; e++) {
+          const ex = ovX + ((e * 131 + sf * 4) % ovW);
+          const ey = this.stage.floorY - ((e * 67 + sf * 2.8) % (this.stage.floorY - 40));
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(sf * 0.2 + e));
+          ctx.fillStyle = e % 3 === 0 ? `rgba(254, 202, 202, ${0.7 * tw * env})` : `rgba(239, 68, 68, ${0.65 * tw * env})`;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2 + (e % 3) * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Glowing crimson plasma floor rail
+        const fGradM = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
+        fGradM.addColorStop(0, 'rgba(239, 68, 68, 0)');
+        fGradM.addColorStop(0.5, `rgba(248, 113, 113, ${0.62 * env})`);
+        fGradM.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = fGradM;
+        ctx.fillRect(ovX, flY - 10, ovW, 30);
+        ctx.fillStyle = `rgba(254, 202, 202, ${0.58 * env})`;
+        ctx.fillRect(ovX, flY - 2, ovW, 2.5);
+        ctx.restore();
+      } else if (sm?.superKind === 'millwallSuper') {
+        // === MILLWALL LIONS' ROAR: The Den Night Stadium Floodlights ===
+        const env = fadeEnv(sf, totalF, 14, 24);
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(6, 14, 42, ${0.74 * env})`);
+        bgGrad.addColorStop(0.62, `rgba(12, 28, 76, ${0.58 * env})`);
+        bgGrad.addColorStop(1, `rgba(29, 78, 216, ${0.38 * env})`);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+
+        // Twinkling stadium crowd camera flashes
+        for (let c = 0; c < 42; c++) {
+          const cx = ovX + ((c * 149 + Math.sin(c * 3.1) * 35) % ovW);
+          const cy = 210 + ((c * 61) % 330);
+          const tw = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(sf * 0.24 + c * 2.1)), 2);
+          ctx.fillStyle = c % 3 === 0 ? '#ffffff' : c % 3 === 1 ? '#93c5fd' : '#60a5fa';
+          ctx.globalAlpha = tw * 0.72 * env;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 2 + (c % 3) * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Additive feathered volumetric floodlight cones + top gantry lamps!
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const beamRGB = [[59, 130, 246], [255, 255, 255], [37, 99, 235], [147, 197, 253]];
+        for (let b = 0; b < 4; b++) {
+          const anchorX = clampedCamX - W * 0.42 + b * (W * 0.28);
+          const targetX = activeSuperF.x + activeSuperF.facing * (70 + Math.sin(sf * 0.14 + b * 1.8) * 170);
+          const [rr, gg, bb] = beamRGB[b];
+          const coneGrad = ctx.createLinearGradient(anchorX, -20, targetX, H + 40);
+          coneGrad.addColorStop(0, `rgba(255, 255, 255, ${0.42 * env})`);
+          coneGrad.addColorStop(0.28, `rgba(${rr}, ${gg}, ${bb}, ${0.28 * env})`);
+          coneGrad.addColorStop(0.82, `rgba(${rr}, ${gg}, ${bb}, ${0.09 * env})`);
+          coneGrad.addColorStop(1, `rgba(${rr}, ${gg}, ${bb}, 0)`);
+          ctx.fillStyle = coneGrad;
+          ctx.beginPath();
+          ctx.moveTo(anchorX - 12, -40);
+          ctx.lineTo(anchorX + 12, -40);
+          ctx.lineTo(targetX + 165, H + 40);
+          ctx.lineTo(targetX - 165, H + 40);
+          ctx.closePath();
+          ctx.fill();
+          const rig = ctx.createRadialGradient(anchorX, 20, 2, anchorX, 20, 50);
+          rig.addColorStop(0, `rgba(255,255,255,${0.86 * env})`);
+          rig.addColorStop(0.45, `rgba(${rr},${gg},${bb},${0.42 * env})`);
+          rig.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rig;
+          ctx.beginPath();
+          ctx.arc(anchorX, 20, 50, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Hero royal-blue halo behind Dale
+        const rg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 175, 24, activeSuperF.x, activeSuperF.y - 175, 430);
+        rg.addColorStop(0, `rgba(191, 219, 254, ${0.34 * env})`);
+        rg.addColorStop(0.45, `rgba(59, 130, 246, ${0.34 * env})`);
         rg.addColorStop(1, 'rgba(37, 99, 235, 0)');
         ctx.fillStyle = rg;
         ctx.fillRect(ovX, -100, ovW, H + 200);
+        // Royal-blue & white pitch glow rail
+        const fGradD = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
+        fGradD.addColorStop(0, 'rgba(37,99,235,0)');
+        fGradD.addColorStop(0.3, `rgba(59,130,246,${0.48 * env})`);
+        fGradD.addColorStop(0.5, `rgba(255,255,255,${0.62 * env})`);
+        fGradD.addColorStop(0.7, `rgba(59,130,246,${0.48 * env})`);
+        fGradD.addColorStop(1, 'rgba(37,99,235,0)');
+        ctx.fillStyle = fGradD;
+        ctx.fillRect(ovX, flY - 12, ovW, 34);
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.58 * env})`;
+        ctx.fillRect(ovX, flY - 2, ovW, 2.5);
+        // Stadium strobe pulse on strikes!
+        const schedD = sm.hitSchedule || [32, 46, 75, 88];
+        for (let hi = 0; hi < schedD.length; hi++) {
+          const hf = schedD[hi];
+          if (sf >= hf && sf < hf + 5) {
+            const fp = (1 - (sf - hf) / 5) * env;
+            ctx.fillStyle = `rgba(219, 234, 254, ${(hi === schedD.length - 1 ? 0.34 : 0.16) * fp})`;
+            ctx.fillRect(ovX, -100, ovW, H + 200);
+          }
+        }
+        ctx.restore();
       } else if (sm?.superKind === 'erasEncore') {
-        // === THE ERAS ENCORE: Full Stadium Concert Spectacle! ===
-        // Deep violet-midnight concert wash
+        // === THE ERAS ENCORE: Full Stadium Concert Spectacle (with smooth fade-in/out!) ===
+        const env = fadeEnv(sf, totalF, 14, 24);
         const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
-        bgGrad.addColorStop(0, 'rgba(30, 8, 56, 0.72)');
-        bgGrad.addColorStop(0.65, 'rgba(46, 12, 62, 0.56)');
-        bgGrad.addColorStop(1, 'rgba(131, 24, 67, 0.42)');
+        bgGrad.addColorStop(0, `rgba(30, 8, 56, ${0.72 * env})`);
+        bgGrad.addColorStop(0.65, `rgba(46, 12, 62, ${0.56 * env})`);
+        bgGrad.addColorStop(1, `rgba(131, 24, 67, ${0.42 * env})`);
         ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
 
@@ -5450,7 +5878,7 @@ export class FightingEngine {
           const cy = 220 + ((c * 71) % 340);
           const tw = 0.28 + 0.72 * Math.max(0, Math.sin(sf * 0.22 + c * 1.9));
           ctx.fillStyle = crowdCols[c % crowdCols.length];
-          ctx.globalAlpha = tw * 0.75;
+          ctx.globalAlpha = tw * 0.75 * env;
           ctx.beginPath();
           ctx.arc(cx, cy, 2.2 + (c % 3) * 1.1, 0, Math.PI * 2);
           ctx.fill();
@@ -5472,9 +5900,9 @@ export class FightingEngine {
           const targetX = activeSuperF.x + activeSuperF.facing * 75 + sweep;
           const [rr, gg, bb] = beamRGB[b];
           const coneGrad = ctx.createLinearGradient(anchorX, -20, targetX, H + 40);
-          coneGrad.addColorStop(0, `rgba(255,255,255,0.42)`);
-          coneGrad.addColorStop(0.25, `rgba(${rr},${gg},${bb},0.28)`);
-          coneGrad.addColorStop(0.85, `rgba(${rr},${gg},${bb},0.10)`);
+          coneGrad.addColorStop(0, `rgba(255,255,255,${0.42 * env})`);
+          coneGrad.addColorStop(0.25, `rgba(${rr},${gg},${bb},${0.28 * env})`);
+          coneGrad.addColorStop(0.85, `rgba(${rr},${gg},${bb},${0.10 * env})`);
           coneGrad.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
           ctx.fillStyle = coneGrad;
           ctx.beginPath();
@@ -5486,8 +5914,8 @@ export class FightingEngine {
           ctx.fill();
           // Bright truss light emitter halo at top
           const rigGlow = ctx.createRadialGradient(anchorX, 24, 2, anchorX, 24, 48);
-          rigGlow.addColorStop(0, 'rgba(255,255,255,0.85)');
-          rigGlow.addColorStop(0.4, `rgba(${rr},${gg},${bb},0.45)`);
+          rigGlow.addColorStop(0, `rgba(255,255,255,${0.85 * env})`);
+          rigGlow.addColorStop(0.4, `rgba(${rr},${gg},${bb},${0.45 * env})`);
           rigGlow.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = rigGlow;
           ctx.beginPath();
@@ -5502,20 +5930,19 @@ export class FightingEngine {
         ctx.translate(mbX, mbY);
         const mbPulse = 0.85 + 0.15 * Math.sin(sf * 0.25);
         const mbGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 145 * mbPulse);
-        mbGrad.addColorStop(0, 'rgba(255,255,255,0.82)');
-        mbGrad.addColorStop(0.22, 'rgba(253,224,71,0.45)');
-        mbGrad.addColorStop(0.55, 'rgba(244,114,182,0.18)');
+        mbGrad.addColorStop(0, `rgba(255,255,255,${0.82 * env})`);
+        mbGrad.addColorStop(0.22, `rgba(253,224,71,${0.45 * env})`);
+        mbGrad.addColorStop(0.55, `rgba(244,114,182,${0.18 * env})`);
         mbGrad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = mbGrad;
         ctx.beginPath();
         ctx.arc(0, 0, 145 * mbPulse, 0, Math.PI * 2);
         ctx.fill();
-        // Rotating tapered diamond mirrorball star rays!
         ctx.rotate(sf * 0.04);
         for (let r = 0; r < 6; r++) {
           ctx.rotate(Math.PI / 6);
           const rLen = (r % 2 === 0 ? 132 : 92) * mbPulse;
-          ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(253,224,71,0.32)';
+          ctx.fillStyle = r % 2 === 0 ? `rgba(255,255,255,${0.42 * env})` : `rgba(253,224,71,${0.32 * env})`;
           ctx.beginPath();
           ctx.moveTo(0, -rLen);
           ctx.lineTo(5, 0);
@@ -5526,10 +5953,10 @@ export class FightingEngine {
         }
         ctx.restore();
 
-        // Warm radiant spotlight pool straight behind Britt herself (full circle — zero seam!)
+        // Warm radiant spotlight pool straight behind Britt herself
         const heroGlow = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 165, 18, activeSuperF.x, activeSuperF.y - 165, 310);
-        heroGlow.addColorStop(0, 'rgba(254, 240, 138, 0.30)');
-        heroGlow.addColorStop(0.5, 'rgba(244, 114, 182, 0.16)');
+        heroGlow.addColorStop(0, `rgba(254, 240, 138, ${0.30 * env})`);
+        heroGlow.addColorStop(0.5, `rgba(244, 114, 182, ${0.16 * env})`);
         heroGlow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = heroGlow;
         ctx.beginPath();
@@ -5537,17 +5964,15 @@ export class FightingEngine {
         ctx.fill();
 
         // Illuminated Eras Tour LED diamond catwalk stage floor!
-        const flY = this.stage.floorY - 6;
         const floorGrad = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
         floorGrad.addColorStop(0, 'rgba(125,211,252,0)');
-        floorGrad.addColorStop(0.25, 'rgba(244,114,182,0.52)');
-        floorGrad.addColorStop(0.5, 'rgba(253,224,71,0.65)');
-        floorGrad.addColorStop(0.75, 'rgba(192,132,252,0.52)');
+        floorGrad.addColorStop(0.25, `rgba(244,114,182,${0.52 * env})`);
+        floorGrad.addColorStop(0.5, `rgba(253,224,71,${0.65 * env})`);
+        floorGrad.addColorStop(0.75, `rgba(192,132,252,${0.52 * env})`);
         floorGrad.addColorStop(1, 'rgba(125,211,252,0)');
         ctx.fillStyle = floorGrad;
         ctx.fillRect(ovX, flY - 14, ovW, 38);
-        // Bright shimmering top edge rail of the LED stage
-        ctx.fillStyle = 'rgba(255,255,255,0.62)';
+        ctx.fillStyle = `rgba(255,255,255,${0.62 * env})`;
         ctx.fillRect(ovX, flY - 2, ovW, 3);
 
         // 3 Escalating Triple-Layered Glowing Era Shockwave Rings synced to hitSchedule [30, 50, 70]!
@@ -5555,50 +5980,504 @@ export class FightingEngine {
         sched.forEach((hf, idx) => {
           if (sf >= hf - 4 && sf <= hf + 28) {
             const p = (sf - (hf - 4)) / 32;
-            const alpha = Math.max(0, 1 - p);
+            const alpha = Math.max(0, 1 - p) * env;
             const wx = activeSuperF.x + (idx === 1 ? activeSuperF.facing * (120 + p * 360) : idx === 2 ? activeSuperF.facing * (180 + p * 320) : activeSuperF.facing * 40);
             const wy = activeSuperF.y - 165;
             const rad = idx === 0 ? 75 + p * 280 : idx === 1 ? 95 + p * 370 : 120 + p * 560;
             const outer = idx === 0 ? [253, 224, 71] : idx === 1 ? [244, 114, 182] : [192, 132, 252];
-            // Soft outer halo
             ctx.strokeStyle = `rgba(${outer[0]},${outer[1]},${outer[2]},${alpha * 0.55})`;
             ctx.lineWidth = (idx === 2 ? 42 : 28) * alpha;
             ctx.beginPath();
             ctx.ellipse(wx, wy, rad, rad * 0.68, 0, 0, Math.PI * 2);
             ctx.stroke();
-            // Bright mid core
             ctx.strokeStyle = `rgba(${outer[0]},${outer[1]},${outer[2]},${alpha * 0.92})`;
             ctx.lineWidth = (idx === 2 ? 16 : 11) * alpha;
             ctx.beginPath();
             ctx.ellipse(wx, wy, rad, rad * 0.68, 0, 0, Math.PI * 2);
             ctx.stroke();
-            // Crisp white shimmer ring
             ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
             ctx.lineWidth = (idx === 2 ? 6 : 4) * alpha;
             ctx.beginPath();
             ctx.ellipse(wx, wy, rad * 0.96, rad * 0.64, 0, 0, Math.PI * 2);
             ctx.stroke();
-            // Finale ENCORE! stadium strobe flash!
             if (idx === 2 && p < 0.34) {
-              const fa = (0.34 - p) * 1.45;
+              const fa = (0.34 - p) * 1.45 * env;
               ctx.fillStyle = `rgba(255, 240, 248, ${fa * 0.72})`;
               ctx.fillRect(ovX, -100, ovW, H + 200);
             }
           }
         });
         ctx.restore();
+      } else if (sm?.superKind === 'avalancheDisaster') {
+        // === AVALANCHE DISASTER: Alpine Blizzard Whiteout Spectacle ===
+        const env = fadeEnv(sf, 366, 20, 28);
+        const snowDir = activeSuperF.facing || 1;
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(12, 34, 68, ${0.72 * env})`);
+        bgGrad.addColorStop(0.55, `rgba(30, 64, 110, ${0.52 * env})`);
+        bgGrad.addColorStop(1, `rgba(186, 230, 253, ${0.34 * env})`);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+
+        // Swirling snow ceiling storm clouds
+        for (let c = 0; c < 8; c++) {
+          const drift = ((c * 260 + sf * 4.5 * snowDir) % (ovW + 380) + (ovW + 380)) % (ovW + 380) - 190;
+          const cx = ovX + drift;
+          const cy = 24 + (c % 2) * 24 + Math.sin(sf * 0.08 + c) * 14;
+          const cg = ctx.createRadialGradient(cx, cy + 12, 10, cx, cy, 195);
+          cg.addColorStop(0, `rgba(224, 242, 254, ${0.30 * env})`);
+          cg.addColorStop(0.55, `rgba(148, 163, 184, ${0.28 * env})`);
+          cg.addColorStop(1, 'rgba(15, 23, 42, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 195, 72, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Additive icy aurora shafts + driving diagonal blizzard streaks + snowflakes
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let b = 0; b < 3; b++) {
+          const ax = clampedCamX - W * 0.36 + b * (W * 0.36);
+          const tx = clampedCamX + snowDir * 160 + Math.sin(sf * 0.1 + b * 2) * 120;
+          const ag = ctx.createLinearGradient(ax, -20, tx, H + 20);
+          ag.addColorStop(0, `rgba(186, 230, 253, ${0.24 * env})`);
+          ag.addColorStop(0.5, b === 1 ? `rgba(244, 114, 182, ${0.14 * env})` : `rgba(56, 189, 248, ${0.20 * env})`);
+          ag.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = ag;
+          ctx.beginPath();
+          ctx.moveTo(ax - 24, -40);
+          ctx.lineTo(ax + 24, -40);
+          ctx.lineTo(tx + 185, H + 40);
+          ctx.lineTo(tx - 185, H + 40);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Driving diagonal blizzard streaks
+        ctx.lineCap = 'round';
+        for (let s = 0; s < 20; s++) {
+          const ly = 20 + ((s * 39 + sf * 7) % (H - 40));
+          const lx = ovX + ((((s * 173 + sf * 38 * snowDir) % ovW) + ovW) % ovW);
+          ctx.strokeStyle = s % 3 === 0 ? `rgba(255,255,255,${0.48 * env})` : `rgba(186,230,253,${0.34 * env})`;
+          ctx.lineWidth = s % 3 === 0 ? 3.2 : 2;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx + 115 * snowDir, ly + 28);
+          ctx.stroke();
+        }
+        // Parallax snowflakes
+        for (let k = 0; k < 44; k++) {
+          const fx = ovX + ((((k * 127 + sf * (10 + (k % 3) * 6) * snowDir) % ovW) + ovW) % ovW);
+          const fy = ((k * 73 + sf * (3.5 + (k % 3) * 1.6)) % (this.stage.floorY + 20));
+          ctx.fillStyle = `rgba(255, 255, 255, ${(0.35 + (k % 3) * 0.2) * env})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 2 + (k % 3) * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Crystalline frost floor rail & snow drift haze
+        const fGradJ = ctx.createLinearGradient(ovX, flY - 14, ovX, flY + 28);
+        fGradJ.addColorStop(0, 'rgba(186, 230, 253, 0)');
+        fGradJ.addColorStop(0.5, `rgba(224, 242, 254, ${0.56 * env})`);
+        fGradJ.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.fillStyle = fGradJ;
+        ctx.fillRect(ovX, flY - 14, ovW, 42);
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.65 * env})`;
+        ctx.fillRect(ovX, flY - 2, ovW, 2.5);
+        // Pass-entry & Poochon finale whiteout strobe pulses!
+        if ([44, 106, 172, 240, 298].some((pt) => sf >= pt && sf < pt + 8)) {
+          const near = [44, 106, 172, 240, 298].find((pt) => sf >= pt && sf < pt + 8);
+          const fa = (1 - (sf - near) / 8) * (near === 298 ? 0.42 : 0.20) * env;
+          ctx.fillStyle = `rgba(240, 249, 255, ${fa})`;
+          ctx.fillRect(ovX, -100, ovW, H + 200);
+        }
+        // Warm hero halo behind Janice on super_4 Poochon recovery
+        if (sf >= 298) {
+          const hg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 155, 16, activeSuperF.x, activeSuperF.y - 155, 250);
+          hg.addColorStop(0, `rgba(254, 240, 138, ${0.32 * env})`);
+          hg.addColorStop(0.55, `rgba(186, 230, 253, ${0.18 * env})`);
+          hg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(activeSuperF.x, activeSuperF.y - 155, 250, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (sm?.superKind === 'phasersToBrick') {
+        // === PHASERS TO BRICK: Starfleet Orbital Bridge & Warp Tunnel ===
+        const env = fadeEnv(sf, 300, 18, 28);
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(4, 9, 28, ${0.80 * env})`);
+        bgGrad.addColorStop(0.58, `rgba(10, 24, 58, ${0.64 * env})`);
+        bgGrad.addColorStop(1, `rgba(14, 116, 144, ${0.34 * env})`);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+
+        // Twinkling deep-space starfield
+        for (let s = 0; s < 52; s++) {
+          const sx = ovX + ((s * 163 + 19) % ovW);
+          const sy = 20 + ((s * 89) % (this.stage.floorY - 60));
+          const tw = 0.25 + 0.75 * Math.abs(Math.sin(sf * 0.16 + s * 1.7));
+          ctx.fillStyle = s % 5 === 0 ? '#7dd3fc' : s % 7 === 0 ? '#fef08a' : '#ffffff';
+          ctx.globalAlpha = tw * 0.85 * env;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.5 + (s % 3) * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Subtle cyan nebula rim behind Enterprise
+        const entX = activeSuperF.entX ?? (activeSuperF.x + activeSuperF.facing * 24);
+        const entY = activeSuperF.entY ?? 212;
+        const neb = ctx.createRadialGradient(entX, entY, 20, entX, entY, 340);
+        neb.addColorStop(0, `rgba(56, 189, 248, ${0.32 * env})`);
+        neb.addColorStop(0.55, `rgba(99, 102, 241, ${0.18 * env})`);
+        neb.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = neb;
+        ctx.beginPath();
+        ctx.arc(entX, entY, 340, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Targeting reticle lock on opponent during phaser phase (mf 116..174)
+        if (sf >= 116 && sf <= 174 && oppF) {
+          const rx = oppF.x;
+          const ry = oppF.y - 160;
+          const rr = 78 + Math.sin(sf * 0.35) * 6;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${0.58 * env})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(251, 191, 36, ${0.55 * env})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(rx - rr - 14, ry); ctx.lineTo(rx - rr + 14, ry);
+          ctx.moveTo(rx + rr - 14, ry); ctx.lineTo(rx + rr + 14, ry);
+          ctx.moveTo(rx, ry - rr - 14); ctx.lineTo(rx, ry - rr + 14);
+          ctx.moveTo(rx, ry + rr - 14); ctx.lineTo(rx, ry + rr + 14);
+          ctx.stroke();
+          // Amber/red alert rim pulse synced to phaser hits
+          if ((sf - 122) % 14 < 3) {
+            ctx.fillStyle = `rgba(251, 191, 36, ${0.16 * env})`;
+            ctx.fillRect(ovX, -100, ovW, H + 200);
+          }
+        }
+        // Electric cyan radial warp-tunnel streaks during WARP SPEED! (mf 168..210)
+        if (sf >= 168 && sf <= 212) {
+          const wp = Math.min(1, (sf - 168) / 14) * Math.min(1, (212 - sf) / 8);
+          ctx.lineCap = 'round';
+          for (let r = 0; r < 24; r++) {
+            const ang = (Math.PI * 2 * r) / 24 + sf * 0.025;
+            const inner = 70 + ((sf * 18 + r * 29) % 160);
+            const outer = inner + 160 + (r % 3) * 85;
+            ctx.strokeStyle = r % 3 === 0 ? `rgba(255,255,255,${0.62 * wp})` : `rgba(56,189,248,${0.55 * wp})`;
+            ctx.lineWidth = r % 3 === 0 ? 3.5 : 2.2;
+            ctx.beginPath();
+            ctx.moveTo(entX + Math.cos(ang) * inner, entY + Math.sin(ang) * inner);
+            ctx.lineTo(entX + Math.cos(ang) * outer, entY + Math.sin(ang) * outer);
+            ctx.stroke();
+          }
+        }
+        // ENGAGE! radial flash & LEGO brick confetti shimmer climax
+        if (sf >= 202 && sf < 220) {
+          const fa = (1 - (sf - 202) / 18) * 0.48 * env;
+          ctx.fillStyle = `rgba(224, 242, 254, ${fa})`;
+          ctx.fillRect(ovX, -100, ovW, H + 200);
+        }
+        // Cyan transporter deck floor rail
+        const fGradA = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
+        fGradA.addColorStop(0, 'rgba(56,189,248,0)');
+        fGradA.addColorStop(0.5, `rgba(56,189,248,${0.58 * env})`);
+        fGradA.addColorStop(1, 'rgba(56,189,248,0)');
+        ctx.fillStyle = fGradA;
+        ctx.fillRect(ovX, flY - 12, ovW, 34);
+        ctx.fillStyle = `rgba(224, 242, 254, ${0.62 * env})`;
+        ctx.fillRect(ovX, flY - 2, ovW, 2.5);
+        ctx.restore();
+      } else if (sm?.superKind === 'packingLight') {
+        // === TRAVELLING LIGHT: Departure Lounge & Villa Floodlights ===
+        const env = fadeEnv(sf, 292, 18, 26);
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(58, 12, 28, ${0.74 * env})`); // Aston Villa claret sky
+        bgGrad.addColorStop(0.55, `rgba(24, 34, 62, ${0.56 * env})`);
+        bgGrad.addColorStop(1, `rgba(56, 189, 248, ${0.34 * env})`); // Villa sky-blue horizon
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(ovX, -100, ovW, H + 200);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Diagonal airport / Villa stadium floodlight cones sweeping toward the suitcase
+        const suitX = activeSuperF.x - activeSuperF.facing * 90;
+        const pCols = [[125, 211, 252], [253, 224, 71], [244, 63, 94]];
+        for (let b = 0; b < 3; b++) {
+          const ax = clampedCamX - W * 0.36 + b * (W * 0.36);
+          const tx = suitX + activeSuperF.facing * 80 + Math.sin(sf * 0.11 + b * 2) * 140;
+          const [rr, gg, bb] = pCols[b];
+          const cg = ctx.createLinearGradient(ax, -20, tx, H + 30);
+          cg.addColorStop(0, `rgba(${rr},${gg},${bb},${0.30 * env})`);
+          cg.addColorStop(0.6, `rgba(${rr},${gg},${bb},${0.14 * env})`);
+          cg.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.moveTo(ax - 16, -40);
+          ctx.lineTo(ax + 16, -40);
+          ctx.lineTo(tx + 175, H + 40);
+          ctx.lineTo(tx - 175, H + 40);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Golden starburst glow behind open suitcase mouth during overdrive barrage (mf 64..152)
+        if (sf >= 60 && sf <= 156) {
+          const bp = Math.sin(Math.min(1, (sf - 60) / 14) * Math.PI * 0.5) * Math.min(1, (156 - sf) / 12);
+          const sg = ctx.createRadialGradient(suitX, this.stage.floorY - 90, 14, suitX, this.stage.floorY - 90, 290);
+          sg.addColorStop(0, `rgba(254, 240, 138, ${0.42 * bp * env})`);
+          sg.addColorStop(0.5, `rgba(56, 189, 248, ${0.22 * bp * env})`);
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(suitX, this.stage.floorY - 90, 290, 0, Math.PI * 2);
+          ctx.fill();
+          // Rushing baggage / boarding-pass speed streaks
+          ctx.lineCap = 'round';
+          for (let l = 0; l < 14; l++) {
+            const ly = 90 + ((l * 49 + sf * 5) % (this.stage.floorY - 120));
+            const lx = ovX + ((((l * 181 + sf * 44 * activeSuperF.facing) % ovW) + ovW) % ovW);
+            ctx.strokeStyle = l % 2 === 0 ? `rgba(253, 224, 71, ${0.34 * bp * env})` : `rgba(125, 211, 252, ${0.34 * bp * env})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx + 125 * activeSuperF.facing, ly);
+            ctx.stroke();
+          }
+        }
+        // Departure-gate amber floor rail
+        const fGradP = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
+        fGradP.addColorStop(0, 'rgba(245,158,11,0)');
+        fGradP.addColorStop(0.3, `rgba(125,211,252,${0.44 * env})`);
+        fGradP.addColorStop(0.5, `rgba(253,224,71,${0.62 * env})`);
+        fGradP.addColorStop(0.7, `rgba(190,18,60,${0.44 * env})`);
+        fGradP.addColorStop(1, 'rgba(245,158,11,0)');
+        ctx.fillStyle = fGradP;
+        ctx.fillRect(ovX, flY - 12, ovW, 34);
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.58 * env})`;
+        ctx.fillRect(ovX, flY - 2, ovW, 2.5);
+        // Golden beer-barrel climax shockwave + strobe (mf 204..234)
+        if (sf >= 204 && sf < 234) {
+          const p = (sf - 204) / 30;
+          const alpha = (1 - p) * env;
+          if (p < 0.25) {
+            ctx.fillStyle = `rgba(254, 243, 199, ${(0.25 - p) * 1.4 * env})`;
+            ctx.fillRect(ovX, -100, ovW, H + 200);
+          }
+          ctx.strokeStyle = `rgba(251, 146, 60, ${alpha * 0.7})`;
+          ctx.lineWidth = 22 * alpha;
+          ctx.beginPath();
+          ctx.ellipse(activeSuperF.x + activeSuperF.facing * 90, this.stage.floorY - 160, 100 + p * 460, 70 + p * 260, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Warm hero spotlight on smug shrug (mf >= 256)
+        if (sf >= 256) {
+          const hg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 160, 18, activeSuperF.x, activeSuperF.y - 160, 260);
+          hg.addColorStop(0, `rgba(254, 240, 138, ${0.32 * env})`);
+          hg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(activeSuperF.x, activeSuperF.y - 160, 260, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       } else if (sm?.superKind === 'boxBoxPitStop') {
-        ctx.fillStyle = 'rgba(0, 26, 28, 0.42)';
+        // === BOX, BOX! PIT STOP: F1 Night-Race Pit-Lane Spectacle ===
+        const env = fadeEnv(sf, 390, 16, 26);
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(2, 18, 22, ${0.78 * env})`);
+        bgGrad.addColorStop(0.58, `rgba(6, 42, 46, ${0.60 * env})`);
+        bgGrad.addColorStop(1, `rgba(0, 168, 152, ${0.36 * env})`);
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
-        const stripY = this.stage.floorY - 8;
-        ctx.fillStyle = 'rgba(0, 210, 190, 0.36)';
-        ctx.fillRect(ovX, stripY, ovW, 12);
+
+        // Overhead F1 Start / Pit-Lane Gantry with 5 sequential red lights -> LIGHTS OUT at mf=194!
+        if (sf >= 150 && sf < 210) {
+          const gEnv = Math.min(1, (sf - 150) / 10) * Math.min(1, (210 - sf) / 10) * env;
+          const gW = 340;
+          const gX = clampedCamX - gW * 0.5;
+          const gY = 86;
+          ctx.fillStyle = `rgba(15, 23, 42, ${0.88 * gEnv})`;
+          ctx.fillRect(gX, gY, gW, 56);
+          ctx.strokeStyle = `rgba(0, 210, 190, ${0.75 * gEnv})`;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(gX, gY, gW, 56);
+          const litCount = sf < 194 ? Math.min(5, Math.floor((sf - 160) / 6) + 1) : 0;
+          for (let li = 0; li < 5; li++) {
+            const lx = gX + 46 + li * 62;
+            const ly = gY + 28;
+            const isRed = li < litCount && sf >= 160 && sf < 194;
+            const isGreen = sf >= 194;
+            ctx.fillStyle = isGreen
+              ? `rgba(16, 185, 129, ${0.95 * gEnv})`
+              : isRed
+                ? `rgba(239, 68, 68, ${0.95 * gEnv})`
+                : `rgba(51, 65, 85, ${0.7 * gEnv})`;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 15, 0, Math.PI * 2);
+            ctx.fill();
+            if (isRed || isGreen) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
+              lg.addColorStop(0, isGreen ? `rgba(110, 231, 183, ${0.65 * gEnv})` : `rgba(252, 165, 165, ${0.65 * gEnv})`);
+              lg.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = lg;
+              ctx.beginPath();
+              ctx.arc(lx, ly, 36, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+
+        // Additive Petronas-teal floodlight beams & aero speed streaks during passes 1-3!
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let b = 0; b < 3; b++) {
+          const ax = clampedCamX - W * 0.36 + b * (W * 0.36);
+          const tx = activeSuperF.x + Math.sin(sf * 0.14 + b * 2) * 140;
+          const cg = ctx.createLinearGradient(ax, -20, tx, H + 20);
+          cg.addColorStop(0, `rgba(0, 210, 190, ${0.28 * env})`);
+          cg.addColorStop(0.55, `rgba(226, 232, 240, ${0.12 * env})`);
+          cg.addColorStop(1, 'rgba(0, 210, 190, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.moveTo(ax - 16, -40);
+          ctx.lineTo(ax + 16, -40);
+          ctx.lineTo(tx + 170, H + 40);
+          ctx.lineTo(tx - 170, H + 40);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Directional aerodynamic speed streaks synced to alternating F1 passes!
+        if (sf >= 194 && sf < 328) {
+          const passDir = activeSuperF.facing || 1;
+          ctx.lineCap = 'round';
+          for (let l = 0; l < 18; l++) {
+            const ly = 70 + ((l * 36 + sf * 4) % (this.stage.floorY - 80));
+            const lx = ovX + ((((l * 167 + sf * 64 * passDir) % ovW) + ovW) % ovW);
+            ctx.strokeStyle = l % 3 === 0 ? `rgba(255,255,255,${0.48 * env})` : `rgba(0,210,190,${0.46 * env})`;
+            ctx.lineWidth = l % 3 === 0 ? 4 : 2.5;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx + 190 * passDir, ly);
+            ctx.stroke();
+          }
+        }
+        // Checkered carbon/Petronas-teal kerb floor rail
+        const segW = 48;
+        for (let kx = ovX; kx < ovX + ovW; kx += segW) {
+          const isTeal = (Math.floor((kx - ovX) / segW) % 2) === 0;
+          ctx.fillStyle = isTeal ? `rgba(0, 210, 190, ${0.56 * env})` : `rgba(226, 232, 240, ${0.32 * env})`;
+          ctx.fillRect(kx, flY, segW, 10);
+        }
+        // Trophy finish golden shockwave + strobe at mf=328!
+        if (sf >= 328 && sf < 358) {
+          const p = (sf - 328) / 30;
+          const alpha = (1 - p) * env;
+          if (p < 0.25) {
+            ctx.fillStyle = `rgba(240, 253, 250, ${(0.25 - p) * 1.45 * env})`;
+            ctx.fillRect(ovX, -100, ovW, H + 200);
+          }
+          ctx.strokeStyle = `rgba(253, 224, 71, ${alpha * 0.78})`;
+          ctx.lineWidth = 20 * alpha;
+          ctx.beginPath();
+          ctx.ellipse(activeSuperF.x, this.stage.floorY - 150, 90 + p * 430, 65 + p * 230, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (sm?.superKind === 'foreBuggyBlitz') {
-        ctx.fillStyle = 'rgba(6, 28, 18, 0.36)';
+        // === FORE! BUGGY BLITZ: Golden-Hour Championship Fairway ===
+        const env = fadeEnv(sf, 318, 16, 26);
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(6, 36, 24, ${0.74 * env})`);
+        bgGrad.addColorStop(0.55, `rgba(16, 68, 42, ${0.52 * env})`);
+        bgGrad.addColorStop(1, `rgba(217, 169, 44, ${0.32 * env})`);
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
-        const stripY = this.stage.floorY - 6;
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.32)';
-        ctx.fillRect(ovX, stripY, ovW, 10);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Feathered golden-hour championship floodlight cones
+        const gCols = [[253, 224, 71], [52, 211, 153], [254, 240, 138]];
+        for (let b = 0; b < 3; b++) {
+          const ax = clampedCamX - W * 0.36 + b * (W * 0.36);
+          const tx = activeSuperF.x + activeSuperF.facing * 90 + Math.sin(sf * 0.11 + b * 2) * 150;
+          const [rr, gg, bb] = gCols[b];
+          const cg = ctx.createLinearGradient(ax, -20, tx, H + 20);
+          cg.addColorStop(0, `rgba(${rr},${gg},${bb},${0.28 * env})`);
+          cg.addColorStop(0.55, `rgba(${rr},${gg},${bb},${0.13 * env})`);
+          cg.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.moveTo(ax - 18, -40);
+          ctx.lineTo(ax + 18, -40);
+          ctx.lineTo(tx + 175, H + 40);
+          ctx.lineTo(tx - 175, H + 40);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Subtle red rangefinder lock vignette + reticle glow during laser phase (mf 10..30)
+        if (sf >= 10 && sf <= 30) {
+          const lp = Math.sin(Math.min(1, (sf - 10) / 8) * Math.PI * 0.5) * Math.min(1, (30 - sf) / 8);
+          const vig = ctx.createRadialGradient(clampedCamX, H * 0.5, 220, clampedCamX, H * 0.5, 760);
+          vig.addColorStop(0, 'rgba(239, 68, 68, 0)');
+          vig.addColorStop(1, `rgba(239, 68, 68, ${0.32 * lp * env})`);
+          ctx.fillStyle = vig;
+          ctx.fillRect(ovX, -100, ovW, H + 200);
+          if (oppF) {
+            ctx.strokeStyle = `rgba(239, 68, 68, ${0.72 * lp * env})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(oppF.x, oppF.y - 170, 62, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        // Green/white speed streaks during ricochet barrage & buggy blitz
+        if ((sf >= 112 && sf <= 186) || (sf >= 196 && sf <= 268)) {
+          const sDir = activeSuperF.facing || 1;
+          ctx.lineCap = 'round';
+          for (let l = 0; l < 15; l++) {
+            const ly = 75 + ((l * 43 + sf * 5) % (this.stage.floorY - 95));
+            const lx = ovX + ((((l * 179 + sf * 50 * sDir) % ovW) + ovW) % ovW);
+            ctx.strokeStyle = l % 3 === 0 ? `rgba(253, 224, 71, ${0.34 * env})` : `rgba(52, 211, 153, ${0.38 * env})`;
+            ctx.lineWidth = l % 3 === 0 ? 3.5 : 2.5;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx + 155 * sDir, ly);
+            ctx.stroke();
+          }
+        }
+        // Fairway-turf emerald & gold glow rail
+        const fGradS = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
+        fGradS.addColorStop(0, 'rgba(16,185,129,0)');
+        fGradS.addColorStop(0.5, `rgba(52,211,153,${0.60 * env})`);
+        fGradS.addColorStop(1, 'rgba(16,185,129,0)');
+        ctx.fillStyle = fGradS;
+        ctx.fillRect(ovX, flY - 12, ovW, 34);
+        ctx.fillStyle = `rgba(253, 224, 71, ${0.56 * env})`;
+        ctx.fillRect(ovX, flY - 2, ovW, 2.5);
+        // EAGLE! golden confetti flash on finale (mf 292..314)
+        if (sf >= 292 && sf < 314) {
+          const p = (sf - 292) / 22;
+          if (p < 0.3) {
+            ctx.fillStyle = `rgba(254, 249, 195, ${(0.3 - p) * 1.1 * env})`;
+            ctx.fillRect(ovX, -100, ovW, H + 200);
+          }
+          ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - p) * 0.72 * env})`;
+          ctx.lineWidth = 18 * (1 - p);
+          ctx.beginPath();
+          ctx.ellipse(activeSuperF.x, this.stage.floorY - 150, 80 + p * 380, 58 + p * 210, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (sm?.superKind === 'batterBlitzComet') {
         // === BATTER BLITZ COMET: Dynamic Stage-Wide Cake-Batter Hurricane Atmosphere! ===
         // Smooth intensity ramp during blender toss (0..64), full storm (64..358), comet climax (394..468), fade out (468..568)
@@ -5645,7 +6524,6 @@ export class FightingEngine {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
 
-        // Bright glowing atmospheric storm halo centered directly on the tornado/blender!
         if (inTornado) {
           const haloPulse = 0.88 + 0.12 * Math.sin(sf * 0.34);
           const vGlow = ctx.createRadialGradient(tX, this.stage.floorY - 260, 28, tX, this.stage.floorY - 260, 490 * haloPulse);
@@ -5658,7 +6536,6 @@ export class FightingEngine {
           ctx.arc(tX, this.stage.floorY - 260, 490 * haloPulse, 0, Math.PI * 2);
           ctx.fill();
 
-          // Sweeping sky-to-blender hurricane spotlight beams locking onto the roaring tornado!
           const beamRGB = [[244, 114, 182], [253, 224, 71], [192, 132, 252]];
           for (let b = 0; b < 3; b++) {
             const anchorX = clampedCamX - W * 0.36 + b * (W * 0.36) + Math.sin(sf * 0.14 + b * 2.1) * 55;
@@ -5677,13 +6554,11 @@ export class FightingEngine {
             ctx.fill();
           }
 
-          // Subtle pastel-lightning storm flickers synchronized to tornado hits / surges!
           if (Math.sin(sf * 0.85) > 0.94 || (sf >= 80 && sf <= 344 && (sf - 80) % 22 < 2)) {
             ctx.fillStyle = `rgba(254, 215, 236, ${0.18 * stormAmp})`;
             ctx.fillRect(ovX, -100, ovW, H + 200);
           }
 
-          // Dramatic whipping horizontal & diagonal wind ribbons across the whole stage!
           ctx.lineCap = 'round';
           for (let w = 0; w < 16; w++) {
             const ly = 75 + ((w * 43 + sf * 5) % (this.stage.floorY - 95));
@@ -5704,7 +6579,6 @@ export class FightingEngine {
           }
         }
 
-        // Subtle warm spotlight halo behind Amelia as she conducts the storm
         const amGlow = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 155, 16, activeSuperF.x, activeSuperF.y - 155, 240);
         amGlow.addColorStop(0, `rgba(253, 224, 71, ${0.24 * stormAmp})`);
         amGlow.addColorStop(0.55, `rgba(244, 114, 182, ${0.14 * stormAmp})`);
@@ -5714,7 +6588,6 @@ export class FightingEngine {
         ctx.arc(activeSuperF.x, activeSuperF.y - 155, 240, 0, Math.PI * 2);
         ctx.fill();
 
-        // Swirling pastel confetti/sprinkle sparkles sweeping across the entire viewport
         const spCols = ['#fde047', '#f9a8d4', '#ffffff', '#7dd3fc', '#fb7185'];
         for (let s = 0; s < 36; s++) {
           const sx = ovX + ((((s * 149 + sf * (inTornado ? 22 : 9) * tDir) % ovW) + ovW) % ovW);
@@ -5728,8 +6601,6 @@ export class FightingEngine {
         }
         ctx.globalAlpha = 1;
 
-        // Shimmering pink-gold frosting mist floor reflection rail!
-        const flY = this.stage.floorY - 6;
         const floorGrad = ctx.createLinearGradient(ovX, flY, ovX + ovW, flY);
         floorGrad.addColorStop(0, 'rgba(244, 114, 182, 0)');
         floorGrad.addColorStop(0.28, `rgba(244, 114, 182, ${0.46 * stormAmp})`);
@@ -5739,13 +6610,11 @@ export class FightingEngine {
         ctx.fillStyle = floorGrad;
         ctx.fillRect(ovX, flY - 12, ovW, 34);
 
-        // Colossal Cake Comet warning drop-beam & strawberry-cream impact shockwave strobe!
         if (inComet) {
           const ctxX = activeSuperF.cakeTargetX ?? (activeSuperF.x + activeSuperF.facing * 360);
           if (sf < 424) {
             const wp = (sf - 392) / 32;
             const halfW = 240 * (1 - 0.14 * wp);
-            // Soft feathered radial-width glow (zero sharp vertical edges!)
             const hFade = ctx.createLinearGradient(ctxX - halfW, 0, ctxX + halfW, 0);
             hFade.addColorStop(0, 'rgba(244, 114, 182, 0)');
             hFade.addColorStop(0.28, `rgba(244, 114, 182, ${0.26 * wp})`);
@@ -5754,7 +6623,6 @@ export class FightingEngine {
             hFade.addColorStop(1, 'rgba(244, 114, 182, 0)');
             ctx.fillStyle = hFade;
             ctx.fillRect(ctxX - halfW, -40, halfW * 2, this.stage.floorY + 50);
-            // Bright soft ground target glow ring right where the cake will slam!
             const tRing = ctx.createRadialGradient(ctxX, this.stage.floorY - 12, 12, ctxX, this.stage.floorY - 12, halfW * 0.9);
             tRing.addColorStop(0, `rgba(255, 255, 255, ${0.48 * wp})`);
             tRing.addColorStop(0.45, `rgba(253, 224, 71, ${0.32 * wp})`);
@@ -5766,12 +6634,10 @@ export class FightingEngine {
           } else {
             const cp = (sf - 424) / 28;
             const alpha = Math.max(0, 1 - cp);
-            // Blinding pastel cream strobe flash on impact!
             if (cp < 0.36) {
               ctx.fillStyle = `rgba(255, 240, 248, ${(0.36 - cp) * 1.9})`;
               ctx.fillRect(ovX, -100, ovW, H + 200);
             }
-            // Triple expanding frosting shockwave ring!
             const rad = 110 + cp * 620;
             ctx.strokeStyle = `rgba(244, 114, 182, ${alpha * 0.65})`;
             ctx.lineWidth = 38 * alpha;
@@ -5792,33 +6658,66 @@ export class FightingEngine {
         }
         ctx.restore();
       } else if (sm?.superKind === 'hotWheelsStampede' || this.hwVehicles.length > 0) {
-        // Dramatic dusk tint + glowing iconic ORANGE HOT WHEELS STUNT-TRACK lane across the floor!
-        ctx.fillStyle = 'rgba(24, 10, 6, 0.42)';
+        // === HOT WHEELS STAMPEDE: Glowing Orange Stunt-Track Gantry (smooth fade-in/out!) ===
+        const env = sm?.superKind === 'hotWheelsStampede'
+          ? fadeEnv(sf, totalF, 14, 24)
+          : Math.min(1, this.hwVehicles.length * 0.85);
+        const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
+        bgGrad.addColorStop(0, `rgba(28, 10, 6, ${0.62 * env})`);
+        bgGrad.addColorStop(0.65, `rgba(58, 18, 8, ${0.46 * env})`);
+        bgGrad.addColorStop(1, `rgba(234, 88, 12, ${0.34 * env})`);
+        ctx.fillStyle = bgGrad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
+
+        // Overhead orange/amber stunt-start gantry glow & flickering launch lights
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let b = 0; b < 3; b++) {
+          const ax = clampedCamX - W * 0.32 + b * (W * 0.32);
+          const lg = ctx.createRadialGradient(ax, 36, 6, ax, 36, 120);
+          const flick = 0.72 + 0.28 * Math.sin(this.frameCount * 0.45 + b * 2.2);
+          lg.addColorStop(0, `rgba(254, 240, 138, ${0.52 * flick * env})`);
+          lg.addColorStop(0.45, `rgba(249, 115, 22, ${0.28 * flick * env})`);
+          lg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(ax, 36, 120, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Iconic glowing orange stunt-track lane + dashed racing centerlines!
         const trackY = this.stage.floorY - 12;
-        const tg = ctx.createLinearGradient(0, trackY - 36, 0, trackY + 46);
+        const tg = ctx.createLinearGradient(0, trackY - 40, 0, trackY + 48);
         tg.addColorStop(0, 'rgba(249, 115, 22, 0)');
-        tg.addColorStop(0.5, 'rgba(249, 115, 22, 0.65)');
-        tg.addColorStop(1, 'rgba(250, 204, 21, 0.15)');
+        tg.addColorStop(0.5, `rgba(249, 115, 22, ${0.65 * env})`);
+        tg.addColorStop(1, `rgba(250, 204, 21, ${0.18 * env})`);
         ctx.fillStyle = tg;
-        ctx.fillRect(ovX, trackY - 36, ovW, 82);
-        // Glowing twin orange track guide rails!
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.75)';
-        ctx.fillRect(ovX, trackY - 3, ovW, 5);
-        ctx.fillStyle = 'rgba(234, 88, 12, 0.85)';
-        ctx.fillRect(ovX, trackY + 8, ovW, 6);
-        // High-speed horizontal arcade race speed-lines!
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.28)';
-        ctx.lineWidth = 3;
+        ctx.fillRect(ovX, trackY - 40, ovW, 88);
+        ctx.fillStyle = `rgba(253, 224, 71, ${0.78 * env})`;
+        ctx.fillRect(ovX, trackY - 4, ovW, 4);
+        ctx.fillStyle = `rgba(234, 88, 12, ${0.86 * env})`;
+        ctx.fillRect(ovX, trackY + 10, ovW, 5);
         const tDir = activeSuperF ? activeSuperF.facing : (this.hwVehicles[0]?.facing || 1);
-        for (let l = 0; l < 12; l++) {
+        for (let d = 0; d < 22; d++) {
+          const dx = ovX + ((((d * 98 + this.frameCount * 18 * tDir) % ovW) + ovW) % ovW);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.52 * env})`;
+          ctx.fillRect(dx, trackY + 2, 42, 4);
+        }
+        // High-speed arcade race speed-lines + fiery heat haze!
+        for (let l = 0; l < 14; l++) {
           const ly = 70 + ((l * 52 + this.frameCount * 5) % (H - 130));
           const lx = ovX + ((((l * 240 + this.frameCount * 46 * tDir) % ovW) + ovW) % ovW);
+          const sg = ctx.createLinearGradient(lx, ly, lx + 170 * tDir, ly);
+          sg.addColorStop(0, 'rgba(249, 115, 22, 0)');
+          sg.addColorStop(0.5, `rgba(254, 240, 138, ${0.34 * env})`);
+          sg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.moveTo(lx, ly);
-          ctx.lineTo(lx + 160 * tDir, ly);
+          ctx.lineTo(lx + 170 * tDir, ly);
           ctx.stroke();
         }
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -6020,26 +6919,36 @@ export class FightingEngine {
       if (f.state === 'attack' && mv?.counterFrames && f.moveFrame >= mv.counterFrames[0] && f.moveFrame <= mv.counterFrames[1]) {
         const gx = f.x;
         const gy = f.y - 175;
-        const rPulse = 58 + Math.sin(this.frameCount * 0.45) * 8;
+        const rPulse = 64 + Math.sin(this.frameCount * 0.45) * 9;
+        const isCath = f.def.id === 'catherine';
         ctx.save();
-        ctx.strokeStyle = '#f472b6';
-        ctx.lineWidth = 4;
+        ctx.globalCompositeOperation = 'lighter';
+        const shieldGlow = ctx.createRadialGradient(gx, gy, 10, gx, gy, rPulse + 32);
+        shieldGlow.addColorStop(0, isCath ? 'rgba(0, 210, 190, 0.24)' : 'rgba(244, 114, 182, 0.28)');
+        shieldGlow.addColorStop(0.55, isCath ? 'rgba(253, 224, 71, 0.16)' : 'rgba(253, 224, 71, 0.18)');
+        shieldGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = shieldGlow;
+        ctx.beginPath();
+        ctx.arc(gx, gy, rPulse + 32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isCath ? '#00d2be' : '#f472b6';
+        ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.arc(gx, gy, rPulse, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.92)';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(gx, gy, rPulse - 10, 0, Math.PI * 2);
+        ctx.arc(gx, gy, rPulse - 12, 0, Math.PI * 2);
         ctx.stroke();
-        // Orbiting Eras shimmer stars!
+        // Orbiting shimmer stars!
         for (let k = 0; k < 4; k++) {
-          const ang = this.frameCount * 0.16 + (Math.PI * k) / 2;
+          const ang = this.frameCount * 0.18 + (Math.PI * k) / 2;
           const sx = gx + Math.cos(ang) * rPulse;
           const sy = gy + Math.sin(ang) * rPulse;
-          ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#f9a8d4';
+          ctx.fillStyle = k % 2 === 0 ? '#fde047' : (isCath ? '#5eead4' : '#f9a8d4');
           ctx.beginPath();
-          ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+          ctx.arc(sx, sy, 6, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -6156,15 +7065,19 @@ export class FightingEngine {
     // Floating combat callouts
     for (const c of this.callouts) {
       const a = Math.min(1, (c.life / c.maxLife) * 2.2);
+      const cy = Math.max(106, c.y);
+      const fillCol = (c.color === '#dc2626' || c.color === '#991b1b' || c.color === '#7f1d1d' || c.color === '#b91c1c')
+        ? '#fecaca'
+        : c.color;
       ctx.save();
       ctx.globalAlpha = a;
       ctx.font = `900 ${Math.round(30 * c.scale)}px "Russo One", sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 6;
       ctx.strokeStyle = '#111827';
-      ctx.strokeText(c.text, c.x, c.y);
-      ctx.fillStyle = c.color;
-      ctx.fillText(c.text, c.x, c.y);
+      ctx.strokeText(c.text, c.x, cy);
+      ctx.fillStyle = fillCol;
+      ctx.fillText(c.text, c.x, cy);
       ctx.restore();
     }
 
@@ -6367,16 +7280,17 @@ export class FightingEngine {
   }
 
   drawFighter(f) {
-    if (f.hideOffscreen) return;
+    if (f.hideOffscreen || f.hiddenForBakedThrow) return;
     const ctx = this.ctx;
     const fAssets = assets.getFighterAssets(f.def.id);
     if (!fAssets) return;
     const animMeta = fAssets?.manifest?.animations?.[f.anim];
     const inCockpit = !!(f.inCockpit && f.def.id === 'catherine' && f.state === 'attack' && f.currentMove?.superKind === 'boxBoxPitStop');
     const cBlend = inCockpit ? (f.cockpitBlend ?? 1) : 0;
-    const scale = GAME_CONFIG.drawScale * (animMeta?.drawScale || 1) * (inCockpit ? (1 - 0.28 * cBlend) : 1);
+    const pitExitEase = f.pitExitFrames > 0 ? (0.84 + 0.16 * (1 - f.pitExitFrames / 8)) : 1;
+    const scale = GAME_CONFIG.drawScale * (animMeta?.drawScale || 1) * (inCockpit ? (1 - 0.28 * cBlend) : 1) * pitExitEase;
 
-    // Draw crimson ghost after-image echoes behind Mat during DUEL OF THE FATES flurry!
+    // Draw ghost after-image echoes behind fighter (each ghost uses its own frame's drawScale!)
     if (f.afterImages && f.afterImages.length > 0) {
       for (const ai of f.afterImages) {
         const aImg = fAssets.images[ai.anim] || fAssets.images.idle;
@@ -6387,12 +7301,13 @@ export class FightingEngine {
         const aby = aMeta.baselineY ?? fAssets.manifest.baselineY;
         const aCols = aMeta.cols || aMeta.frames || 1;
         const afi = Math.min(aMeta.frames - 1, Math.max(0, ai.animFrame));
+        const aScale = GAME_CONFIG.drawScale * (aMeta?.drawScale || 1);
         const sx = (afi % aCols) * acw;
         const sy = Math.floor(afi / aCols) * ach;
         const pct = ai.life / ai.maxLife;
         ctx.save();
         ctx.translate(ai.x, ai.y);
-        ctx.scale(ai.facing * scale, scale);
+        ctx.scale(ai.facing * aScale, aScale);
         ctx.globalAlpha = pct * 0.44;
         const c = ai.color || '#ef4444';
         ctx.filter = c === '#38bdf8' || c === '#2563eb'
@@ -6438,36 +7353,34 @@ export class FightingEngine {
     const seatOffY = inCockpit ? (-14 * cBlend) : 0;
     ctx.translate(f.x + jx, f.y + seatOffY + jy);
 
-    // Growing organic body-shaped glowing aura behind the charging fighter (never lingers when interrupted!)
+    // Growing organic body-shaped glowing aura behind the charging fighter (balanced so faces stay crisp!)
     const showChargeAura = f.isCharging && f.state === 'attack' && CHARGEABLE_KEYS.has(f.currentMoveKey) && f.chargeLevel > 0.06;
     if (showChargeAura) {
       const isMax = f.chargeLevel >= 0.85;
       const lvl = f.chargeLevel;
-      const pulse = 1 + Math.sin(this.frameCount * 0.55) * 0.08;
+      const pulse = 1 + Math.sin(this.frameCount * 0.55) * 0.06;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      // Wide soft outer vertical aura enveloping full fighter height
       ctx.save();
       ctx.translate(0, -152);
       ctx.scale(0.82, 1.38);
-      const outerR = (76 + lvl * 64) * pulse;
-      const outerAura = ctx.createRadialGradient(0, 0, 10, 0, 0, outerR);
-      outerAura.addColorStop(0, isMax ? 'rgba(255, 255, 255, 0.58)' : 'rgba(254, 240, 138, 0.48)');
-      outerAura.addColorStop(0.45, isMax ? 'rgba(249, 115, 22, 0.44)' : 'rgba(250, 204, 21, 0.30)');
-      outerAura.addColorStop(0.78, isMax ? 'rgba(234, 88, 12, 0.18)' : 'rgba(250, 204, 21, 0.12)');
+      const outerR = (74 + lvl * 58) * pulse;
+      const outerAura = ctx.createRadialGradient(0, 0, 12, 0, 0, outerR);
+      outerAura.addColorStop(0, isMax ? 'rgba(255, 245, 230, 0.28)' : 'rgba(254, 240, 138, 0.22)');
+      outerAura.addColorStop(0.45, isMax ? 'rgba(249, 115, 22, 0.22)' : 'rgba(250, 204, 21, 0.16)');
+      outerAura.addColorStop(0.78, isMax ? 'rgba(234, 88, 12, 0.11)' : 'rgba(250, 204, 21, 0.08)');
       outerAura.addColorStop(1, 'rgba(249, 115, 22, 0)');
       ctx.fillStyle = outerAura;
       ctx.beginPath();
       ctx.arc(0, 0, outerR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      // Ground bounce halo right beneath the fighter's feet
       ctx.save();
       ctx.scale(1.35, 0.34);
-      const gR = (58 + lvl * 48) * pulse;
+      const gR = (56 + lvl * 42) * pulse;
       const floorGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, gR);
-      floorGlow.addColorStop(0, isMax ? 'rgba(255, 247, 237, 0.6)' : 'rgba(254, 249, 195, 0.45)');
-      floorGlow.addColorStop(0.6, isMax ? 'rgba(249, 115, 22, 0.3)' : 'rgba(250, 204, 21, 0.22)');
+      floorGlow.addColorStop(0, isMax ? 'rgba(255, 247, 237, 0.34)' : 'rgba(254, 249, 195, 0.26)');
+      floorGlow.addColorStop(0.6, isMax ? 'rgba(249, 115, 22, 0.20)' : 'rgba(250, 204, 21, 0.14)');
       floorGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
       ctx.fillStyle = floorGlow;
       ctx.beginPath();
@@ -6481,7 +7394,7 @@ export class FightingEngine {
     const isHorizontalSpiral = f.spiralTimer > 0 && !f.grounded;
     if (isHorizontalSpiral) {
       const isVert = f.spiralMode === 'vertical';
-      const dir = f.vx >= 0 ? 1 : -1;
+      const dir = f.vx !== 0 ? (f.vx > 0 ? 1 : -1) : (f.facing || 1);
       const tilt = isVert
         ? Math.atan2(f.vy, 140)
         : Math.max(-0.20, Math.min(0.20, f.vy / 2100)) * dir;
@@ -6511,7 +7424,6 @@ export class FightingEngine {
       ctx.lineTo(axisDir * 102, 16);
       ctx.closePath();
       ctx.fill();
-      // 3 crisp spiraling bullet shock rings trailing along the flight axis
       for (let r = 0; r < 3; r++) {
         const off = -axisDir * (38 + r * 58 + ((this.frameCount * 9) % 24));
         const ry = 36 + r * 15;
@@ -6525,20 +7437,20 @@ export class FightingEngine {
 
       const usingBespokeSpiral = f.anim === 'flyingSpiral' && !!fAssets.images.flyingSpiral;
       if (usingBespokeSpiral) {
-        const spS = scale * 1.24;
+        const spS = scale * 1.0;
+        const liftY = Math.max(0, 62 - Math.max(0, this.stage.floorY - f.y)) * 0.55;
         if (isVert) {
-          // Point head straight along flight vector (UP rising, flipping at apex, DOWN falling!) + corkscrew roll
           const rc = Math.cos(f.spiralAngle * 2.4);
           const rollY = (rc >= 0 ? 1 : -1) * Math.max(0.42, Math.abs(rc));
-          ctx.translate(0, -148);
+          ctx.translate(0, -172 - liftY);
           ctx.rotate(tilt);
           ctx.scale(spS, spS * rollY);
-          ctx.translate(0, 104);
+          ctx.translate(0, 112);
         } else {
-          ctx.translate(0, -148);
+          ctx.translate(0, -172 - liftY);
           ctx.rotate(tilt * 0.5);
           ctx.scale(dir * spS, spS);
-          ctx.translate(0, 104);
+          ctx.translate(0, 112);
         }
       } else {
         ctx.translate(0, -168);
@@ -6561,34 +7473,37 @@ export class FightingEngine {
     if (inSnowRoll) {
       const ss = f.snowScale || 1;
       const pv = f.anim === 'super_3' ? 91 : 85;
+      ctx.translate(0, -Math.max(0, (ss - 1) * 32));
       ctx.scale(ss, ss);
       ctx.translate(0, -pv);
       ctx.rotate(f.snowRollAngle || 0);
       ctx.translate(0, pv);
     }
 
-    // Subtle mirror hue shift if P1 & P2 pick same fighter
+    // Compose ctx.filter cleanly so mirror hue-rotate is NEVER overwritten by charge/spiral/dissolve filters!
+    const filters = [];
     if (f.isMirror) {
-      ctx.filter = 'hue-rotate(140deg) saturate(1.15)';
-    } else if (isHorizontalSpiral) {
-      ctx.filter = f.spiralMode === 'vertical'
-        ? 'brightness(1.24) drop-shadow(0 0 16px rgba(56, 189, 248, 0.9))'
-        : 'brightness(1.22) drop-shadow(0 0 14px rgba(249, 115, 22, 0.85))';
-    } else if (f.isCharging && f.chargeLevel > 0.08) {
-      const br = 1.05 + f.chargeLevel * 0.45 + Math.sin(this.frameCount * 0.65) * 0.14;
-      ctx.filter = `brightness(${br.toFixed(2)}) saturate(1.4) drop-shadow(0 0 ${Math.round(8 + f.chargeLevel * 12)}px ${f.chargeLevel >= 0.85 ? '#f97316' : '#fde047'})`;
+      filters.push('hue-rotate(140deg) saturate(1.15)');
     }
-
+    if (isHorizontalSpiral) {
+      filters.push(f.spiralMode === 'vertical'
+        ? 'brightness(1.18) drop-shadow(0 0 16px rgba(56, 189, 248, 0.9))'
+        : 'brightness(1.16) drop-shadow(0 0 14px rgba(249, 115, 22, 0.85))');
+    } else if (f.isCharging && f.chargeLevel > 0.08) {
+      const br = 1.04 + f.chargeLevel * 0.22 + Math.sin(this.frameCount * 0.45) * 0.04;
+      filters.push(`brightness(${br.toFixed(2)}) saturate(1.22) drop-shadow(0 0 ${Math.round(6 + f.chargeLevel * 9)}px ${f.chargeLevel >= 0.85 ? '#f97316' : '#fde047'})`);
+    }
     // Blinding cyan glow flash during Andrew's "ENGAGE!" point climax!
     if (f.def.id === 'andrew' && f.state === 'attack' && f.currentMove?.superKind === 'phasersToBrick' && f.moveFrame >= 196 && f.moveFrame <= 220) {
       const p = 1 - Math.abs(f.moveFrame - 206) / 14;
-      ctx.filter = `brightness(${(1.25 + p * 0.55).toFixed(2)}) saturate(1.3) drop-shadow(0 0 ${Math.round(14 + p * 22)}px #38bdf8)`;
+      filters.push(`brightness(${(1.20 + p * 0.42).toFixed(2)}) saturate(1.25) drop-shadow(0 0 ${Math.round(14 + p * 20)}px #38bdf8)`);
     }
     // Star Trek transporter beam dissolve/rematerialize shimmer (Andrew's Beam Me Up throw!)
     if (f.beamAlpha !== undefined && f.beamAlpha < 0.99) {
       ctx.globalAlpha = Math.max(0.06, f.beamAlpha);
-      ctx.filter = `brightness(1.45) saturate(1.4) drop-shadow(0 0 12px #38bdf8)`;
+      filters.push('brightness(1.38) saturate(1.3) drop-shadow(0 0 12px #38bdf8)');
     }
+    ctx.filter = filters.length ? filters.join(' ') : 'none';
     // Invulnerability blink on wakeup (skip blinking on uninterruptible cinematic supers!)
     if (f.invulnTimer > 0 && f.state !== 'attack' && this.frameCount % 4 < 2) {
       ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.65);
@@ -6597,7 +7512,7 @@ export class FightingEngine {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, sx, sy, cw, ch, -ax, -by, cw, ch);
 
-    // White impact flash overlay strictly masked to fighter silhouette via offscreen canvas
+    // Impact / state flash overlay masked to fighter silhouette honoring f.flashColor!
     if (f.flashTimer > 0) {
       if (!this._flashCanvas) {
         this._flashCanvas = document.createElement('canvas');
@@ -6616,7 +7531,9 @@ export class FightingEngine {
       fctx.imageSmoothingEnabled = false;
       fctx.drawImage(img, sx, sy, cw, ch, 0, 0, cw, ch);
       fctx.globalCompositeOperation = 'source-in';
-      fctx.fillStyle = `rgba(255,255,255,${0.62 * (f.flashTimer / 6)})`;
+      const [fr, fg, fb] = hexToRgb(f.flashColor);
+      const flashRatio = Math.min(1, Math.max(0, f.flashTimer / Math.max(1, f.flashMax || 6)));
+      fctx.fillStyle = `rgba(${fr},${fg},${fb},${(0.62 * flashRatio).toFixed(3)})`;
       fctx.fillRect(0, 0, cw, ch);
       ctx.filter = 'none';
       ctx.drawImage(fc, -ax, -by, cw, ch);
@@ -7531,26 +8448,57 @@ export class FightingEngine {
       ctx.restore();
     } else if (fx.kind === 'transporterBeam') {
       ctx.translate(fx.x, fx.y);
-      // Shimmering cyan/violet Star Trek crystalline vertical transporter beam matching Andrew's throw.webp!
+      // Soft feathered cyan/violet Star Trek transporter beam (readable fighters & Poochon inside!)
       const p = Math.max(0, fx.life / fx.maxLife);
       const beamH = fx.tall ? 650 : 340;
-      const bw = 64 + Math.sin(this.frameCount * 0.65) * 14;
-      const grad = ctx.createLinearGradient(0, 0, 0, -beamH);
-      grad.addColorStop(0, `rgba(168, 85, 247, ${0.72 * p})`);
-      grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.88 * p})`);
-      grad.addColorStop(1, `rgba(196, 181, 253, 0)`);
-      ctx.fillStyle = grad;
+      const bw = 72 + Math.sin(this.frameCount * 0.65) * 12;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // Horizontal feathered outer column (zero hard side edges!)
+      const hGrad = ctx.createLinearGradient(-bw, 0, bw, 0);
+      hGrad.addColorStop(0, 'rgba(168, 85, 247, 0)');
+      hGrad.addColorStop(0.24, `rgba(168, 85, 247, ${0.32 * p})`);
+      hGrad.addColorStop(0.5, `rgba(56, 189, 248, ${0.52 * p})`);
+      hGrad.addColorStop(0.76, `rgba(168, 85, 247, ${0.32 * p})`);
+      hGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = hGrad;
       ctx.fillRect(-bw, -beamH, bw * 2, beamH);
-      // Bright inner white-cyan core column
-      ctx.fillStyle = `rgba(224, 242, 254, ${0.65 * p})`;
-      ctx.fillRect(-bw * 0.32, -beamH * 0.9, bw * 0.64, beamH * 0.9);
-      // Vertical crystalline sparkle shards
-      ctx.fillStyle = '#ffffff';
-      for (let s = 0; s < 14; s++) {
-        const sx = Math.sin(s * 2.3 + this.frameCount * 0.35) * bw * 0.85;
-        const sy = -((s * 39 + this.frameCount * 16) % beamH);
-        ctx.fillRect(sx - 2, sy - 8, 4, 16);
+      // Soft vertical fade mask near top
+      const vCore = ctx.createLinearGradient(0, 0, 0, -beamH * 0.92);
+      vCore.addColorStop(0, `rgba(224, 242, 254, ${0.34 * p})`);
+      vCore.addColorStop(0.55, `rgba(125, 211, 252, ${0.22 * p})`);
+      vCore.addColorStop(1, 'rgba(196, 181, 253, 0)');
+      ctx.fillStyle = vCore;
+      ctx.beginPath();
+      ctx.ellipse(0, -beamH * 0.44, bw * 0.36, beamH * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Subtle horizontal scanline shimmer bands
+      for (let r = 0; r < 6; r++) {
+        const sy = -((r * 62 + this.frameCount * 11) % beamH);
+        const fadeTop = Math.max(0, 1 + sy / beamH);
+        ctx.strokeStyle = `rgba(224, 242, 254, ${0.38 * p * fadeTop})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, sy, bw * 0.62, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
       }
+      // Elliptical glowing transporter pad on floor
+      const padGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, bw * 0.95);
+      padGrad.addColorStop(0, `rgba(255, 255, 255, ${0.58 * p})`);
+      padGrad.addColorStop(0.45, `rgba(56, 189, 248, ${0.42 * p})`);
+      padGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = padGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bw * 0.95, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Rising crystalline sparkle shards
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * p})`;
+      for (let s = 0; s < 14; s++) {
+        const sx = Math.sin(s * 2.3 + this.frameCount * 0.35) * bw * 0.72;
+        const sy = -((s * 39 + this.frameCount * 16) % beamH);
+        ctx.fillRect(sx - 1.5, sy - 7, 3, 14);
+      }
+      ctx.restore();
     } else if (fx.kind === 'legoEnterprise') {
       ctx.translate(fx.x, fx.y);
       const ship = assets.getSfxImage('legoEnterprise');
@@ -7738,7 +8686,7 @@ export class FightingEngine {
       const strip = assets.getSfxImage('andrewWarpStreak');
       if (strip) {
         const p = Math.max(0, 1 - fx.life / fx.maxLife);
-        const fi = Math.min(15, Math.floor(p * 16));
+        const fi = Math.min(13, Math.floor(p * 14));
         const tx = fx.ex ?? (fx.x + (fx.facing || 1) * 420);
         const ty = fx.ey ?? (fx.y + 220);
         const dx = tx - fx.x;
@@ -7962,6 +8910,10 @@ export class FightingEngine {
         } else {
           ctx.translate(fx.x, fx.y);
           ctx.scale(fx.facing, 1);
+          const tx = fx.tx ?? (fx.x + fx.facing * 420);
+          const ty = fx.ty ?? fx.y;
+          const aimAng = Math.max(-0.35, Math.min(0.35, Math.atan2(ty - fx.y, Math.max(40, (tx - fx.x) * fx.facing))));
+          ctx.rotate(aimAng);
           ctx.filter = 'drop-shadow(0 0 22px rgba(239, 68, 68, 0.95))';
           // Beam origin sits at raw x=20/320, y=90/180 -> (-51, -95) anchors flare right on lens!
           ctx.drawImage(strip, fi * 320, 0, 320, 180, -51, -95, 820, 190);
@@ -8100,7 +9052,6 @@ export class FightingEngine {
           fi = 9 + Math.min(2, Math.floor(d * 3));
           growX = 1.0 - 0.18 * d;
         }
-        const driftDir = fx.owner?.tornadoDir || fx.facing;
         const bFx = fx.owner ? this.superEffects.find((e) => e.kind === 'ameliaBlender' && e.owner === fx.owner) : null;
         const bTilt = bFx?.tilt || 0;
         const sway = Math.sin(this.frameCount * 0.28) * 0.03 + bTilt * 0.45;

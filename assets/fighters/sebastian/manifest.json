@@ -236,14 +236,15 @@
     },
     "airKickForward": {
       "src": "assets/fighters/sebastian/airKickForward.webp",
-      "frames": 14,
+      "frames": 13,
       "cellWidth": 280,
       "cellHeight": 240,
       "anchorX": 140,
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "cols": 13
     },
     "airKickBack": {
       "src": "assets/fighters/sebastian/airKickBack.webp",
@@ -387,7 +388,7 @@
       "fps": 13,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 0.78
+      "drawScale": 0.88
     },
     "special2": {
       "src": "assets/fighters/sebastian/special2.webp",

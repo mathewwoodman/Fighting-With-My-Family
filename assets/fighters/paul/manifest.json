@@ -79,7 +79,7 @@
       "scaleApplied": 0.39,
       "cols": 6,
       "rows": 1,
-      "drawScale": 1.18
+      "drawScale": 1.05
     },
     "jump": {
       "src": "assets/fighters/paul/jump.webp",
@@ -88,7 +88,10 @@
       "loop": false,
       "scaleApplied": 0.737,
       "cols": 12,
-      "rows": 1
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 260,
+      "baselineY": 244
     },
     "flipForward": {
       "src": "assets/fighters/paul/flipForward.webp",
@@ -159,7 +162,7 @@
       "fps": 18,
       "loop": false,
       "scaleApplied": 0.521,
-      "drawScale": 0.92
+      "drawScale": 1.0
     },
     "crouchKick": {
       "src": "assets/fighters/paul/crouchKick.webp",
@@ -169,7 +172,7 @@
       "scaleApplied": 0.453,
       "cols": 8,
       "rows": 1,
-      "drawScale": 1.16
+      "drawScale": 1.04
     },
     "block": {
       "src": "assets/fighters/paul/block.webp",
@@ -186,7 +189,7 @@
       "scaleApplied": 0.315,
       "cols": 6,
       "rows": 1,
-      "drawScale": 1.22
+      "drawScale": 1.08
     },
     "hitStand": {
       "src": "assets/fighters/paul/hitStand.webp",
@@ -203,7 +206,7 @@
       "scaleApplied": 0.322,
       "cols": 6,
       "rows": 1,
-      "drawScale": 1.24
+      "drawScale": 1.08
     },
     "hitAir": {
       "src": "assets/fighters/paul/hitAir.webp",
@@ -235,12 +238,15 @@
     },
     "knockdown": {
       "src": "assets/fighters/paul/knockdown.webp",
-      "frames": 12,
+      "frames": 7,
       "fps": 18,
       "loop": false,
       "scaleApplied": 0.697,
-      "cols": 12,
-      "rows": 1
+      "cols": 7,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 260,
+      "baselineY": 244
     },
     "ko": {
       "src": "assets/fighters/paul/ko.webp",
