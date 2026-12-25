@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225f';
-import { assets } from './sprites.js?v=20261225f';
-import { sound } from './audio.js?v=20261225f';
-import { FighterAI } from './ai.js?v=20261225f';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225g';
+import { assets } from './sprites.js?v=20261225g';
+import { sound } from './audio.js?v=20261225g';
+import { FighterAI } from './ai.js?v=20261225g';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -7349,19 +7349,55 @@ export class FightingEngine {
     ctx.save();
     if (inCockpit && cBlend >= 0.45) {
       // Clip hips & legs neatly inside the Mercedes F1 sidepod cockpit rim once seated!
+      // Wide horizontal span so high-speed trailing motion-blur ghosts behind Catherine stay unclipped!
       const clipBottom = this.stage.floorY - 126;
       ctx.beginPath();
-      ctx.rect(f.x - 180, -400, 360, clipBottom + 400);
+      ctx.rect(f.x - 320, -400, 640, clipBottom + 400);
       ctx.clip();
     }
-    // High-energy vibration while holding Charged Heavy Punch/Kick or F1 burnout!
+    // High-energy vibration while holding Charged Heavy Punch/Kick or F1 burnout/launch!
+    const inF1Zoom = inCockpit && f.moveFrame >= 194 && f.moveFrame < 328;
     const chargeShake = (f.isCharging && f.chargeLevel > 0.25)
       ? (f.chargeLevel >= 0.85 ? 4.2 : f.chargeLevel * 2.4)
-      : (inCockpit && f.moveFrame >= 164 && f.moveFrame < 196 ? 2.6 : 0);
+      : (inCockpit && f.moveFrame >= 164 && f.moveFrame < 196 ? 2.6 : (inF1Zoom ? 1.8 : 0));
     const jx = chargeShake ? (Math.random() - 0.5) * chargeShake * 2 : 0;
     const jy = chargeShake ? (Math.random() - 0.5) * chargeShake * 1.4 : 0;
     const seatOffY = inCockpit ? (-14 * cBlend) : 0;
     ctx.translate(f.x + jx, f.y + seatOffY + jy);
+
+    // Trailing horizontal motion-blur ghosts + wind streaks on Catherine's sprite during 200 mph F1 passes!
+    if (inF1Zoom) {
+      const ghosts = [
+        { dx: -f.facing * 92, a: 0.18 },
+        { dx: -f.facing * 58, a: 0.32 },
+        { dx: -f.facing * 28, a: 0.48 },
+      ];
+      for (const g of ghosts) {
+        ctx.save();
+        ctx.translate(g.dx, 0);
+        ctx.scale(f.facing * scale, scale);
+        ctx.globalAlpha = g.a;
+        ctx.filter = 'blur(2.4px) saturate(1.15) drop-shadow(0 0 10px rgba(0, 210, 190, 0.55))';
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img, sx, sy, cw, ch, -ax, -by, cw, ch);
+        ctx.restore();
+      }
+      // Crisp horizontal wind-slip ribbons whipping straight behind her helmet & hair!
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let w = 0; w < 6; w++) {
+        const wy = -238 + w * 21 + Math.sin(this.frameCount * 0.7 + w * 2.1) * 3;
+        const wx0 = -f.facing * (8 + (w % 2) * 14);
+        const wx1 = -f.facing * (95 + ((this.frameCount * 13 + w * 37) % 90));
+        ctx.strokeStyle = w % 2 === 0 ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 210, 190, 0.68)';
+        ctx.lineWidth = w % 2 === 0 ? 2.6 : 3.2;
+        ctx.beginPath();
+        ctx.moveTo(wx0, wy);
+        ctx.lineTo(wx1, wy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Growing organic body-shaped glowing aura behind the charging fighter (balanced so faces stay crisp!)
     const showChargeAura = f.isCharging && f.state === 'attack' && CHARGEABLE_KEYS.has(f.currentMoveKey) && f.chargeLevel > 0.06;
@@ -8850,19 +8886,11 @@ export class FightingEngine {
       }
     } else if (fx.kind === 'cathPitVfx') {
       const strip = assets.getSfxImage('cathPitVfx');
-      if (strip) {
+      if (strip && (fx.phase === 'smoke' || fx.phase === 'exhaust')) {
         const p = Math.max(0, 1 - fx.life / fx.maxLife);
-        let fi = 0;
-        let dw = 420;
-        let dh = 314;
-        if (fx.phase === 'smoke') fi = Math.min(5, Math.floor(p * 6));
-        else if (fx.phase === 'exhaust') fi = 6 + Math.min(5, Math.floor(p * 6));
-        else {
-          fi = 12 + Math.min(3, Math.floor(p * 4));
-          dw = 720;
-          dh = 310;
-          ctx.globalAlpha = 0.78;
-        }
+        const fi = fx.phase === 'smoke' ? Math.min(5, Math.floor(p * 6)) : 6 + Math.min(5, Math.floor(p * 6));
+        const dw = 420;
+        const dh = 314;
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing, 1);
         ctx.filter = 'drop-shadow(0 0 18px rgba(0, 210, 190, 0.7))';
