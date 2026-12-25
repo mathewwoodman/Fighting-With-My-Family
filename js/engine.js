@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225n';
-import { assets } from './sprites.js?v=20261225n';
-import { sound } from './audio.js?v=20261225n';
-import { FighterAI } from './ai.js?v=20261225n';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225o';
+import { assets } from './sprites.js?v=20261225o';
+import { sound } from './audio.js?v=20261225o';
+import { FighterAI } from './ai.js?v=20261225o';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -660,6 +660,7 @@ export class FightingEngine {
       if (this.phaseTimer <= 0 && (!loser.grounded || loser.state === 'thrown') && this.slowMoCounter < 240) {
         this.phaseTimer = 1;
       }
+      this.koAge = (this.koAge || 0) + 1;
       const baseZ = this.stage.baseZoom || 1;
       this.cameraZoom += (baseZ * 1.13 - this.cameraZoom) * 0.06;
       const p1Av = this.isInAvalancheRoll(this.p1) && this.p1.avalancheCamX != null;
@@ -3068,7 +3069,7 @@ export class FightingEngine {
             trail: [{ x: sx, y: sy }],
             trailColor: (mf % 6 === 0) ? '#fde047' : (mf % 4 === 0) ? '#34d399' : '#fb923c',
           });
-          if (mf === 112) sound.play('golfRicochet');
+          if ((mf - 112) % 15 === 0) sound.play('golfSwing');
         }
 
         // Mirrored white Golf Buggy rushes in & Sebastian hangs right onto the back!
@@ -5622,10 +5623,15 @@ export class FightingEngine {
       loser.setAnim('ko', true);
     }
 
+    this.koImpactX = (loser.x + attacker.x) * 0.5;
+    this.koImpactY = Math.min(this.stage.floorY - 120, Math.max(this.stage.floorY - 310, ((loser.y + attacker.y) * 0.5) - 165));
+    this.koAge = 0;
+    this.koSeed = Math.floor(Math.random() * 10000);
+    this.superFlashTimer = 0;
     this.bannerText = 'K.O.!';
     this.bannerSub = '';
     this.bannerColor = '#ff4d4d';
-    this.triggerShake(16, 22);
+    this.triggerShake(20, 26);
     if (this.mode !== 'demo') sound.play('ko');
   }
 
@@ -6344,6 +6350,115 @@ export class FightingEngine {
         ctx.fillStyle = grad;
         ctx.fillRect(ovX, -100, ovW, H + 200);
       }
+    }
+
+    // Street Fighter IV style K.O.! blazing golden sunburst & black Sumi-e ink splatter explosion (BEHIND fighters!)
+    if (this.phase === 'koSlow') {
+      const age = this.koAge || 0;
+      const seed = this.koSeed || 1337;
+      const hash = (n) => {
+        const s = Math.sin((n + seed) * 12.9898 + 78.233) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      const baseZ = this.stage.baseZoom || 1;
+      const spanW = (W / baseZ) * 1.45;
+      const spanH = (H / baseZ) * 1.45;
+      const ix = this.koImpactX ?? ((this.p1.x + this.p2.x) * 0.5);
+      const iy = this.koImpactY ?? (this.stage.floorY - 190);
+      // Punch in immediately, hold blazing through slow-mo, fade gracefully over last 26 frames
+      const fadeIn = Math.min(1, age / 4);
+      const fadeOut = this.phaseTimer < 26 ? Math.max(0, this.phaseTimer / 26) : 1;
+      const env = Math.max(0, Math.min(1, fadeIn * fadeOut));
+      const grow = 0.72 + Math.min(1, age / 14) * 0.42 + (age * 0.0022);
+      const maxR = Math.hypot(spanW, spanH) * 0.62;
+
+      ctx.save();
+      ctx.globalAlpha = env * 0.96;
+
+      // 1. Blazing white -> canary gold -> fiery amber -> crimson radial blast backdrop
+      const bg = ctx.createRadialGradient(ix, iy, 12, ix, iy, maxR * 0.92);
+      bg.addColorStop(0.00, '#ffffff');
+      bg.addColorStop(0.20, '#fef9c3');
+      bg.addColorStop(0.42, '#facc15');
+      bg.addColorStop(0.68, '#f97316');
+      bg.addColorStop(0.92, '#dc2626');
+      bg.addColorStop(1.00, '#991b1b');
+      ctx.fillStyle = bg;
+      ctx.fillRect(clampedCamX - spanW / 2, iy - spanH * 0.55, spanW, spanH * 1.15);
+
+      // 2. Radiant rotating sunburst speed rays (high-contrast white & warm gold wedges!)
+      ctx.save();
+      ctx.translate(ix, iy);
+      const rayCount = 40;
+      const spin = age * 0.0045;
+      for (let i = 0; i < rayCount; i++) {
+        const a0 = (Math.PI * 2 * i) / rayCount + spin + (hash(i * 3) - 0.5) * 0.05;
+        const wAng = 0.024 + hash(i * 5 + 1) * 0.055;
+        const len = maxR * (0.85 + hash(i * 7 + 2) * 0.35);
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.78)'
+          : i % 3 === 1 ? 'rgba(254, 240, 138, 0.52)'
+          : 'rgba(234, 88, 12, 0.38)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a0 - wAng) * len, Math.sin(a0 - wAng) * len);
+        ctx.lineTo(Math.cos(a0 + wAng) * len, Math.sin(a0 + wAng) * len);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 3. Iconic black Sumi-e calligraphy ink splatter bursting right behind the fighters!
+      ctx.save();
+      ctx.scale(grow, grow);
+      ctx.fillStyle = '#070709';
+      // Organic jagged ink core
+      const corePts = 28;
+      ctx.beginPath();
+      for (let i = 0; i < corePts; i++) {
+        const a = (Math.PI * 2 * i) / corePts;
+        const spike = hash(i * 11 + 19);
+        const r = spike > 0.72 ? (160 + spike * 210) : (68 + spike * 68);
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r * 0.88;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Razor-sharp calligraphic ink whip spikes blasting outward
+      const spikeCount = 26;
+      for (let i = 0; i < spikeCount; i++) {
+        const ang = (Math.PI * 2 * i) / spikeCount + (hash(i * 13 + 7) - 0.5) * 0.24;
+        const len = 185 + hash(i * 17 + 3) * 340;
+        const baseW = 7 + hash(i * 19 + 5) * 18;
+        const nx = -Math.sin(ang);
+        const ny = Math.cos(ang);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * 40 + nx * baseW, Math.sin(ang) * 40 + ny * baseW);
+        ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+        ctx.lineTo(Math.cos(ang) * 40 - nx * baseW, Math.sin(ang) * 40 - ny * baseW);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Scattered ink droplets spraying outward
+      for (let d = 0; d < 46; d++) {
+        const ang = hash(d * 23 + 2) * Math.PI * 2;
+        const dist = 120 + hash(d * 29 + 11) * 365;
+        const rad = 2.8 + hash(d * 31 + 17) * 9.5;
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(ang) * dist, Math.sin(ang) * dist * 0.9, rad * 1.45, rad * 0.82, ang, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.restore();
+
+      // 4. Crisp blinding white core flash on the very first 5 frames of impact!
+      if (age < 6) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - age / 6) * 0.78})`;
+        ctx.fillRect(clampedCamX - spanW / 2, iy - spanH * 0.55, spanW, spanH * 1.15);
+      }
+      ctx.restore();
     }
 
     // Active Cinematic Multi-Super Stage Atmospheres (ALL 10 fighters, smooth fade-in/out envelopes!)

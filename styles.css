@@ -992,6 +992,38 @@ html, body {
   from { transform: skewX(-8deg) scale(1.65); opacity: 0; }
   to { transform: skewX(-8deg) scale(1); opacity: 1; }
 }
+.announcer.is-ko {
+  justify-content: flex-start;
+  padding-top: 9.2cqw;
+}
+.announcer.is-ko .announcer-main {
+  position: relative;
+  font-size: 11.6cqw;
+  letter-spacing: 0.06em;
+  color: #09090b !important;
+  -webkit-text-fill-color: #09090b;
+  -webkit-text-stroke: 1.05cqw #09090b;
+  text-shadow: 0 10px 0 #09090b, 0 0 38px rgba(220, 38, 38, 0.85);
+  transform: skewX(-11deg) rotate(-2deg);
+  animation: koSlam 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.announcer.is-ko .announcer-main::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 30%, #fb923c 64%, #dc2626 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0 transparent;
+  text-shadow: none;
+}
+@keyframes koSlam {
+  0%   { transform: skewX(-11deg) rotate(-4deg) scale(2.45); opacity: 0; }
+  38%  { transform: skewX(-11deg) rotate(-1deg) scale(0.92); opacity: 1; }
+  62%  { transform: skewX(-11deg) rotate(-2.5deg) scale(1.06); opacity: 1; }
+  100% { transform: skewX(-11deg) rotate(-2deg) scale(1.0); opacity: 1; }
+}
 
 .hud-bottom {
   display: grid;

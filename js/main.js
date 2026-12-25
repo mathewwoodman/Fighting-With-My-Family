@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261225n';
-import { assets } from './sprites.js?v=20261225n';
-import { sound } from './audio.js?v=20261225n';
-import { InputManager } from './input.js?v=20261225n';
-import { FightingEngine } from './engine.js?v=20261225n';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261225o';
+import { assets } from './sprites.js?v=20261225o';
+import { sound } from './audio.js?v=20261225o';
+import { InputManager } from './input.js?v=20261225o';
+import { FightingEngine } from './engine.js?v=20261225o';
 
 const $ = (id) => document.getElementById(id);
 
@@ -534,10 +534,13 @@ function syncHUD() {
   if (engine.bannerText) {
     ann.classList.remove('hidden');
     const isVic = engine.phase === 'roundOver' || engine.phase === 'matchOver' || engine.bannerText.includes('WINS') || engine.bannerText.includes('PERFECT');
+    const isKo = engine.bannerText === 'K.O.!';
     ann.classList.toggle('is-victory', isVic);
+    ann.classList.toggle('is-ko', isKo);
     const main = $('announcer-main');
     if (main.textContent !== engine.bannerText) {
       main.textContent = engine.bannerText;
+      main.dataset.text = engine.bannerText;
       main.style.color = engine.bannerColor;
       main.style.animation = 'none';
       void main.offsetWidth;

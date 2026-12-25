@@ -89,7 +89,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261225n`;
+          const busted = url.includes('?') ? url : `${url}?v=20261225o`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -119,7 +119,28 @@ class SoundEngine {
     );
   }
 
-  playSample(key, { vol = 0.9, rate = 1.0, maxDur = null, delay = 0, fadeOut = 0 } = {}) {
+  getReverbNode() {
+    if (!this.ctx) return null;
+    if (this._reverbNode) return this._reverbNode;
+    const rate = this.ctx.sampleRate;
+    const len = Math.floor(rate * 2.1);
+    const ir = this.ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        // Lush smooth arena/stadium hall decay with crisp initial reflections
+        const env = Math.pow(1 - t, 2.35) * (i < 420 ? (i / 420) : 1);
+        data[i] = (Math.random() * 2 - 1) * env * 0.82;
+      }
+    }
+    const conv = this.ctx.createConvolver();
+    conv.buffer = ir;
+    this._reverbNode = conv;
+    return conv;
+  }
+
+  playSample(key, { vol = 0.9, rate = 1.0, maxDur = null, delay = 0, fadeOut = 0, bypassScale = false, reverb = 0 } = {}) {
     const buf = this.samples[key];
     if (!buf || !this.ctx || this.muted) return false;
     const t = this.ctx.currentTime + delay;
@@ -128,11 +149,21 @@ class SoundEngine {
     src.playbackRate.setValueAtTime(rate, t);
     const url = this.sampleUrls[key] || '';
     const isNewSfx = url.includes('/sfx_');
-    const adjVol = isNewSfx ? vol * 0.56 : vol;
+    const adjVol = (isNewSfx && !bypassScale) ? vol * 0.56 : vol;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(adjVol, t);
     src.connect(g);
     g.connect(this.sampleBus || this.master);
+    if (reverb > 0) {
+      const conv = this.getReverbNode();
+      if (conv) {
+        const wg = this.ctx.createGain();
+        wg.gain.setValueAtTime(adjVol * reverb, t);
+        src.connect(conv);
+        conv.connect(wg);
+        wg.connect(this.sampleBus || this.master);
+      }
+    }
     src.start(t);
     if (maxDur) {
       if (fadeOut > 0) {
@@ -950,6 +981,13 @@ class SoundEngine {
         this.playNoise(0.65, 3600, 0.26, 2.0, 0.02, 'bandpass', 1400);
         break;
       }
+      case 'laserBlast':
+        // Exact pre-photon laser sweep synth for Sebastian's rangefinder shot!
+        this.playTone(880, 140, 0.55, 'sawtooth', 0.34, 0);
+        this.playTone(440, 68, 0.65, 'square', 0.24, 0.04);
+        this.playNoise(0.75, 2200, 0.42, 0.8, 0, 'bandpass', 420);
+        this.playImpact({ subStart: 165, subEnd: 28, subDur: 0.45, bodyStart: 220, bodyEnd: 60, bodyDur: 0.30, crackFreq: 1900, crackDur: 0.20, vol: 0.95 });
+        break;
       case 'phaserBlast':
         if (!this.playSample('andrewPhoton', { vol: 0.86, maxDur: 1.45, fadeOut: 0.25 })) {
           this.playTone(880, 140, 0.55, 'sawtooth', 0.34, 0);
@@ -1343,9 +1381,9 @@ class SoundEngine {
         this.playNoise(0.09, 2100, 0.22, 1.4, 0, 'bandpass', 920);
         break;
       case 'ko': {
-        // Real K.O. finisher + subtle booming sub slam!
-        if (this.playSample('koSfx', { vol: 0.94, maxDur: 2.0, fadeOut: 0.25 })) {
-          this.playTone(105, 28, 0.55, 'sine', 0.44, 0.0, this.sampleBus || this.master);
+        // LOUD echoing arena K.O. finisher (bypasses new-SFX reduction + stereo stadium reverb!)
+        if (this.playSample('koSfx', { vol: 1.0, maxDur: 2.1, fadeOut: 0.25, bypassScale: true, reverb: 0.56 })) {
+          this.playTone(112, 26, 0.72, 'sine', 0.56, 0.0, this.sampleBus || this.master);
           break;
         }
         // Fallback: Dramatic heroic arcade K.O. finisher

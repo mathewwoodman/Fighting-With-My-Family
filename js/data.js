@@ -1821,7 +1821,7 @@ export const FIGHTERS = [
         guardDmg: 12,
         hitbox: { x: 35, y: -172, w: 720, h: 68 },
         spark: 'flash',
-        sound: 'phaserBlast',
+        sound: 'laserBlast',
         trailColor: '#ef4444',
         canCancelInto: ['super'],
       },
