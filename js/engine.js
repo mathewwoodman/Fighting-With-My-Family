@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225l';
-import { assets } from './sprites.js?v=20261225l';
-import { sound } from './audio.js?v=20261225l';
-import { FighterAI } from './ai.js?v=20261225l';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225m';
+import { assets } from './sprites.js?v=20261225m';
+import { sound } from './audio.js?v=20261225m';
+import { FighterAI } from './ai.js?v=20261225m';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -2818,7 +2818,7 @@ export class FightingEngine {
               name: 'OLD TYRE', kind: 'cathF1Tyre', height: 'low', gravity: 1360,
               damage: 18, chip: 3, hitstun: 34, blockstun: 11, hitstop: 3,
               knockback: 72, launchY: -470, guardDmg: 4, otg: true, isSuperProp: true,
-              sound: 'hwCrashLight',
+              sound: 'knockdownSlam',
             },
             kind: 'cathF1Tyre',
             x: pitX + dir * 195,
@@ -3343,7 +3343,7 @@ export class FightingEngine {
             }
             this.resolveHit(f, opp, {
               id: 'cakeCometFinish', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
-              knockback: 460, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, isSuperFinisher: true, sound: 'hwCrashHeavy',
+              knockback: 460, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, isSuperFinisher: true, sound: 'explosion',
             }, opp.x, opp.y - 120, 'flash');
           }
         }

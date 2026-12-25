@@ -45,6 +45,7 @@ class SoundEngine {
       swooshHeavy: 'assets/sfx/sfx_swoosh_heavy.mp3',
       arcadeShot: 'assets/sfx/sfx_arcade_shot.mp3',
       explosion: 'assets/sfx/sfx_explosion.mp3',
+      metalCrash: 'assets/sfx/sfx_metal_crash.mp3',
       // Announcer & KO
       round1: 'assets/sfx/sfx_round_1.mp3',
       round2: 'assets/sfx/sfx_round_2.mp3',
@@ -88,7 +89,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261225l`;
+          const busted = url.includes('?') ? url : `${url}?v=20261225m`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -733,25 +734,34 @@ class SoundEngine {
         });
         break;
       case 'hwCrashLight':
-        this.playSample('hwCrash1', { vol: 0.80, rate: 1.05, maxDur: 1.25 });
-        this.playSample('hwTireScreech', { vol: 0.40, rate: 1.32, delay: 0.03, maxDur: 0.65 });
-        this.playImpact({
-          subStart: 155, subEnd: 32, subDur: 0.26,
-          bodyStart: 220, bodyEnd: 58, bodyDur: 0.18,
-          crackFreq: 1400, crackDur: 0.12, vol: 0.72,
-        });
+        if (this.playSample('metalCrash', { vol: 0.86, rate: 1.04, maxDur: 1.1, fadeOut: 0.20 })) {
+          this.playTone(140, 34, 0.20, 'sine', 0.34);
+        } else {
+          this.playSample('hwCrash1', { vol: 0.80, rate: 1.05, maxDur: 1.25 });
+          this.playSample('hwTireScreech', { vol: 0.40, rate: 1.32, delay: 0.03, maxDur: 0.65 });
+          this.playImpact({
+            subStart: 155, subEnd: 32, subDur: 0.26,
+            bodyStart: 220, bodyEnd: 58, bodyDur: 0.18,
+            crackFreq: 1400, crackDur: 0.12, vol: 0.72,
+          });
+        }
         break;
       case 'hwCrashHeavy':
-        // Huge crashing & banging metal wreckage + low horn punch + engine sputter tail!
-        this.playSample('hwCrashHeavy', { vol: 0.92, rate: 0.96, maxDur: 1.75 });
-        this.playSample('hwCrash1', { vol: 0.70, rate: 0.82, delay: 0.05, maxDur: 1.2 });
-        this.playSample('hwSputter', { vol: 0.50, rate: 0.96, delay: 0.55, maxDur: 1.2 });
-        this.playImpact({
-          subStart: 135, subEnd: 22, subDur: 0.48,
-          bodyStart: 185, bodyEnd: 44, bodyDur: 0.36,
-          crackFreq: 1650, crackDur: 0.24, vol: 0.94,
-          reverbEcho: true,
-        });
+        // Huge real metal crash wreckage + deep sub punch + engine sputter tail!
+        if (this.playSample('metalCrash', { vol: 0.96, rate: 0.90, maxDur: 1.25, fadeOut: 0.22 })) {
+          this.playSample('hwCrashHeavy', { vol: 0.56, rate: 0.96, delay: 0.03, maxDur: 1.45 });
+          this.playTone(125, 24, 0.38, 'sine', 0.46);
+        } else {
+          this.playSample('hwCrashHeavy', { vol: 0.92, rate: 0.96, maxDur: 1.75 });
+          this.playSample('hwCrash1', { vol: 0.70, rate: 0.82, delay: 0.05, maxDur: 1.2 });
+          this.playSample('hwSputter', { vol: 0.50, rate: 0.96, delay: 0.55, maxDur: 1.2 });
+          this.playImpact({
+            subStart: 135, subEnd: 22, subDur: 0.48,
+            bodyStart: 185, bodyEnd: 44, bodyDur: 0.36,
+            crackFreq: 1650, crackDur: 0.24, vol: 0.94,
+            reverbEcho: true,
+          });
+        }
         break;
       case 'hwCarPass':
         if (!this.playSample('hwF1Pass', { vol: 0.85, rate: 1.0 })) {
@@ -867,10 +877,14 @@ class SoundEngine {
         this.playTone(620, 240, 0.16, 'triangle', 0.18, 0.04);
         break;
       case 'toolboxSlam':
-        // Heavy metallic toolbox clank + deep ground thud for Andrew!
-        this.playImpact({ subStart: 135, subEnd: 30, subDur: 0.34, bodyStart: 220, bodyEnd: 65, bodyDur: 0.22, crackFreq: 1650, crackDur: 0.16, vol: 0.85 });
-        this.playTone(540, 380, 0.14, 'square', 0.12, 0);
-        this.playTone(820, 620, 0.12, 'triangle', 0.14, 0.02);
+        // Real metallic toolbox crash + punchy low thud for Andrew!
+        if (this.playSample('metalCrash', { vol: 0.84, rate: 1.08, maxDur: 1.05, fadeOut: 0.18 })) {
+          this.playTone(130, 32, 0.22, 'sine', 0.36);
+        } else {
+          this.playImpact({ subStart: 135, subEnd: 30, subDur: 0.34, bodyStart: 220, bodyEnd: 65, bodyDur: 0.22, crackFreq: 1650, crackDur: 0.16, vol: 0.85 });
+          this.playTone(540, 380, 0.14, 'square', 0.12, 0);
+          this.playTone(820, 620, 0.12, 'triangle', 0.14, 0.02);
+        }
         break;
       case 'cricketBowl':
         // Whipping leather seam release + wooden bat crack pop!
