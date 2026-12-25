@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225p';
-import { assets } from './sprites.js?v=20261225p';
-import { sound } from './audio.js?v=20261225p';
-import { FighterAI } from './ai.js?v=20261225p';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225q';
+import { assets } from './sprites.js?v=20261225q';
+import { sound } from './audio.js?v=20261225q';
+import { FighterAI } from './ai.js?v=20261225q';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -3069,7 +3069,7 @@ export class FightingEngine {
             trail: [{ x: sx, y: sy }],
             trailColor: (mf % 6 === 0) ? '#fde047' : (mf % 4 === 0) ? '#34d399' : '#fb923c',
           });
-          if ((mf - 112) % 15 === 0) sound.play('golfSwing');
+          if (mf === 112) sound.play('sebBarrage');
         }
 
         // Mirrored white Golf Buggy rushes in & Sebastian hangs right onto the back!

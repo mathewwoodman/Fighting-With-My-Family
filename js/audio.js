@@ -72,6 +72,7 @@ class SoundEngine {
       sebGolfSwing: 'assets/sfx/sfx_seb_golf_swing.mp3',
       sebPutt: 'assets/sfx/sfx_seb_putt.mp3',
       sebRicochet: 'assets/sfx/sfx_seb_ricochet.mp3',
+      sebBarrage: 'assets/sfx/sfx_seb_barrage.mp3',
       sebGolfClap: 'assets/sfx/sfx_seb_golf_clap.mp3',
       ameliaBlender: 'assets/sfx/sfx_amelia_blender.mp3',
       ameliaTornado: 'assets/sfx/sfx_amelia_tornado.mp3',
@@ -89,7 +90,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261225p`;
+          const busted = url.includes('?') ? url : `${url}?v=20261225q`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -662,16 +663,17 @@ class SoundEngine {
         const ctx = this.ctx;
         if (!ctx || this.muted) break;
         const now = ctx.currentTime;
-        this.duckBgm(3.2, 0.55);
-        // 1. User's recorded Britt super move track!
-        this.playSample('brittSuper', { vol: 0.96, fadeOut: 0.52 });
+        this.duckBgm(5.9, 0.58);
+        // 1. User's recorded Britt super move track — looped twice across her extended 4-Act encore!
+        this.playSample('brittSuper', { vol: 0.96, fadeOut: 0.18 });
+        this.playSample('brittSuper', { vol: 0.96, delay: 2.66, fadeOut: 0.52 });
 
         // 2. Massive stadium crowd cheer swell (layered warm roar + bright cheering formants + rhythmic applause)
         const cheerBus = ctx.createGain();
         cheerBus.gain.setValueAtTime(0.001, now);
         cheerBus.gain.linearRampToValueAtTime(0.55, now + 0.22);
-        cheerBus.gain.setValueAtTime(0.62, now + 1.45);
-        cheerBus.gain.exponentialRampToValueAtTime(0.001, now + 2.95);
+        cheerBus.gain.setValueAtTime(0.62, now + 4.2);
+        cheerBus.gain.exponentialRampToValueAtTime(0.001, now + 5.55);
         cheerBus.connect(this.sampleBus || this.master);
 
         const spawnCheerLayer = (freq1, freq2, q, dur, vol, delay = 0) => {
@@ -940,6 +942,11 @@ class SoundEngine {
       case 'golfRicochet':
         if (!this.playSample('sebRicochet', { vol: 0.88, maxDur: 2.5, fadeOut: 0.35 })) {
           this.playNoise(0.8, 2200, 0.3, 1.4, 0, 'bandpass', 880);
+        }
+        break;
+      case 'sebBarrage':
+        if (!this.playSample('sebBarrage', { vol: 0.82, maxDur: 2.8, fadeOut: 0.14, bypassScale: true })) {
+          this.playSample('sebRicochet', { vol: 0.88, maxDur: 2.5, fadeOut: 0.35 });
         }
         break;
       case 'golfClap':
