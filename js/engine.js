@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225o';
-import { assets } from './sprites.js?v=20261225o';
-import { sound } from './audio.js?v=20261225o';
-import { FighterAI } from './ai.js?v=20261225o';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225p';
+import { assets } from './sprites.js?v=20261225p';
+import { sound } from './audio.js?v=20261225p';
+import { FighterAI } from './ai.js?v=20261225p';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -6173,11 +6173,35 @@ export class FightingEngine {
       const camDelta = clampedCamX - this.stageCenterX;
       const stCfg = this.stage.layers || {};
 
-      // PLANE 1 (0.05x parallax): Sunny Norfolk coastal sky & horizon
-      if (layers.bg?.[0]) {
+      // Cached Depth-of-Field offscreen helper (pre-blurs static layers ONCE for locked 60 FPS bokeh!)
+      if (!this._shDof) this._shDof = {};
+      const getBlurLayer = (key, img, blurPx, extra = '') => {
+        if (!img) return null;
+        const ckey = `${key}_${blurPx}`;
+        if (this._shDof[ckey]) return this._shDof[ckey];
+        const pad = Math.ceil(blurPx * 2.5);
+        const oc = document.createElement('canvas');
+        oc.width = img.width + pad * 2;
+        oc.height = img.height + pad * 2;
+        const octx = oc.getContext('2d');
+        if ('filter' in octx) {
+          octx.filter = `blur(${blurPx}px)${extra ? ' ' + extra : ''}`;
+        }
+        octx.drawImage(img, pad, pad, img.width, img.height);
+        this._shDof[ckey] = { canvas: oc, pad };
+        return this._shDof[ckey];
+      };
+
+      // PLANE 1 (0.05x parallax): Sunny Norfolk coastal sky & horizon (soft distant DoF)
+      const skyBlur = getBlurLayer('sky', layers.bg?.[0], 2.4);
+      if (skyBlur) {
         const bgP = stCfg.bgParallax ?? 0.05;
         const bgX = camDelta * (1 - bgP) * 0.45 - 80;
-        ctx.drawImage(layers.bg[0], bgX, -130, worldW + 160, 1000);
+        const dw = worldW + 160;
+        const dh = 1000;
+        const sx = dw / (layers.bg[0].width);
+        const sy = dh / (layers.bg[0].height);
+        ctx.drawImage(skyBlur.canvas, bgX - skyBlur.pad * sx, -130 - skyBlur.pad * sy, dw + skyBlur.pad * 2 * sx, dh + skyBlur.pad * 2 * sy);
       } else {
         const sg = ctx.createLinearGradient(0, -130, 0, 840);
         sg.addColorStop(0, '#38bdf8');
@@ -6221,7 +6245,7 @@ export class FightingEngine {
           ctx.fill();
         }
       }
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.50)';
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.44)';
       ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
       for (let b = 0; b < 5; b++) {
@@ -6237,20 +6261,36 @@ export class FightingEngine {
       }
       ctx.restore();
 
-      // PLANE 2 (0.30x parallax): Hazy distant Norfolk rooftops & church tower silhouette
-      if (layers.far?.[0]) {
+      // PLANE 2 (0.30x parallax): Hazy distant Norfolk rooftops & church tower silhouette (deeper DoF!)
+      const farBlur = getBlurLayer('far', layers.far?.[0], 3.4);
+      if (farBlur) {
         const farP = stCfg.farParallax ?? 0.30;
         const farX = camDelta * (1 - farP) - 40;
+        const dw = worldW + 80;
+        const dh = mgH;
+        const sx = dw / layers.far[0].width;
+        const sy = dh / layers.far[0].height;
         ctx.save();
-        ctx.globalAlpha = 0.60;
-        ctx.drawImage(layers.far[0], farX, mgY - 24, worldW + 80, mgH);
+        ctx.globalAlpha = 0.56;
+        ctx.drawImage(farBlur.canvas, farX - farBlur.pad * sx, mgY - 24 - farBlur.pad * sy, dw + farBlur.pad * 2 * sx, dh + farBlur.pad * 2 * sy);
         ctx.restore();
       }
 
-      // PLANE 3 (1.00x fighter-locked street plane!): Full scaled-up Sheringham Town Clock & High Street
-      if (layers.mg?.[0]) {
-        ctx.drawImage(layers.mg[0], 0, mgY, worldW, mgH);
+      // PLANE 3 (1.00x fighter-locked street plane!): Softened DoF Town Clock & High Street so fighters pop sharply!
+      const mgBlur = getBlurLayer('mg', layers.mg?.[0], 1.8, 'saturate(0.92) brightness(0.96)');
+      if (mgBlur) {
+        const sx = worldW / layers.mg[0].width;
+        const sy = mgH / layers.mg[0].height;
+        ctx.drawImage(mgBlur.canvas, -mgBlur.pad * sx, mgY - mgBlur.pad * sy, worldW + mgBlur.pad * 2 * sx, mgH + mgBlur.pad * 2 * sy);
       }
+
+      // Subtle atmospheric depth haze right above the pavement so foreground fighters read razor-sharp
+      const haze = ctx.createLinearGradient(0, mgY + mgH * 0.35, 0, mgY + mgH);
+      haze.addColorStop(0, 'rgba(224, 242, 254, 0.08)');
+      haze.addColorStop(0.65, 'rgba(255, 250, 240, 0.04)');
+      haze.addColorStop(1, 'rgba(15, 23, 42, 0.08)');
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, mgY + mgH * 0.35, worldW, mgH * 0.65);
 
       // Animated Sheringham Clock Festival bystanders, extra duplicated Morris dancers & Folk Dance Banner
       // Coordinates mapped 1:1 from midground pavement (x_grid*1.1202, y_grid*1.1202 - 165) + 8*scale bottom-pad compensation!
@@ -6274,8 +6314,21 @@ export class FightingEngine {
         { key: 'pottyCrab',    frames: 4, cx: 2252, footY: 702, scale: 0.94, fps: 4.0, phase: 0.81, flip: false, react: 'wince' },
       ];
       for (const bd of crowdDefs) {
-        const img = props[bd.key];
-        if (!img) continue;
+        const rawImg = props[bd.key];
+        if (!rawImg) continue;
+        // Pre-blur each bystander strip once for subtle matching DoF (1.5px far lane, 1.0px pavement)!
+        const blurAmt = bd.footY < 625 ? 1.5 : 1.0;
+        const ckey = `prop_${bd.key}_${blurAmt}`;
+        if (!this._shDof[ckey]) {
+          const oc = document.createElement('canvas');
+          oc.width = rawImg.width;
+          oc.height = rawImg.height;
+          const octx = oc.getContext('2d');
+          if ('filter' in octx) octx.filter = `blur(${blurAmt}px) saturate(0.92)`;
+          octx.drawImage(rawImg, 0, 0);
+          this._shDof[ckey] = oc;
+        }
+        const img = this._shDof[ckey];
         const cw = img.width / bd.frames;
         const ch = img.height;
         const dw = cw * bd.scale;
@@ -6352,111 +6405,29 @@ export class FightingEngine {
       }
     }
 
-    // Street Fighter IV style K.O.! blazing golden sunburst & black Sumi-e ink splatter explosion (BEHIND fighters!)
+    // Crisp cinematic impact flash + subtle vignette during K.O. slow-mo (lets the stage & giant neon K.O.! text shine!)
     if (this.phase === 'koSlow') {
       const age = this.koAge || 0;
-      const seed = this.koSeed || 1337;
-      const hash = (n) => {
-        const s = Math.sin((n + seed) * 12.9898 + 78.233) * 43758.5453;
-        return s - Math.floor(s);
-      };
       const baseZ = this.stage.baseZoom || 1;
       const spanW = (W / baseZ) * 1.45;
       const spanH = (H / baseZ) * 1.45;
       const ix = this.koImpactX ?? ((this.p1.x + this.p2.x) * 0.5);
       const iy = this.koImpactY ?? (this.stage.floorY - 190);
-      // Punch in immediately, hold blazing through slow-mo, fade gracefully over last 26 frames
-      const fadeIn = Math.min(1, age / 4);
-      const fadeOut = this.phaseTimer < 26 ? Math.max(0, this.phaseTimer / 26) : 1;
-      const env = Math.max(0, Math.min(1, fadeIn * fadeOut));
-      const grow = 0.72 + Math.min(1, age / 14) * 0.42 + (age * 0.0022);
-      const maxR = Math.hypot(spanW, spanH) * 0.62;
+      const fadeOut = this.phaseTimer < 24 ? Math.max(0, this.phaseTimer / 24) : 1;
 
       ctx.save();
-      ctx.globalAlpha = env * 0.96;
+      // Subtle radial spotlight dim so fighters & neon K.O.! burst off the screen without hiding the location
+      const vig = ctx.createRadialGradient(ix, iy, 90, ix, iy, Math.max(spanW, spanH) * 0.62);
+      vig.addColorStop(0.0, 'rgba(10, 12, 24, 0.08)');
+      vig.addColorStop(0.55, `rgba(8, 10, 26, ${0.34 * fadeOut})`);
+      vig.addColorStop(1.0, `rgba(4, 6, 18, ${0.64 * fadeOut})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(clampedCamX - spanW / 2, iy - spanH * 0.6, spanW, spanH * 1.2);
 
-      // 1. Blazing white -> canary gold -> fiery amber -> crimson radial blast backdrop
-      const bg = ctx.createRadialGradient(ix, iy, 12, ix, iy, maxR * 0.92);
-      bg.addColorStop(0.00, '#ffffff');
-      bg.addColorStop(0.20, '#fef9c3');
-      bg.addColorStop(0.42, '#facc15');
-      bg.addColorStop(0.68, '#f97316');
-      bg.addColorStop(0.92, '#dc2626');
-      bg.addColorStop(1.00, '#991b1b');
-      ctx.fillStyle = bg;
-      ctx.fillRect(clampedCamX - spanW / 2, iy - spanH * 0.55, spanW, spanH * 1.15);
-
-      // 2. Radiant rotating sunburst speed rays (high-contrast white & warm gold wedges!)
-      ctx.save();
-      ctx.translate(ix, iy);
-      const rayCount = 40;
-      const spin = age * 0.0045;
-      for (let i = 0; i < rayCount; i++) {
-        const a0 = (Math.PI * 2 * i) / rayCount + spin + (hash(i * 3) - 0.5) * 0.05;
-        const wAng = 0.024 + hash(i * 5 + 1) * 0.055;
-        const len = maxR * (0.85 + hash(i * 7 + 2) * 0.35);
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.78)'
-          : i % 3 === 1 ? 'rgba(254, 240, 138, 0.52)'
-          : 'rgba(234, 88, 12, 0.38)';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(a0 - wAng) * len, Math.sin(a0 - wAng) * len);
-        ctx.lineTo(Math.cos(a0 + wAng) * len, Math.sin(a0 + wAng) * len);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // 3. Iconic black Sumi-e calligraphy ink splatter bursting right behind the fighters!
-      ctx.save();
-      ctx.scale(grow, grow);
-      ctx.fillStyle = '#070709';
-      // Organic jagged ink core
-      const corePts = 28;
-      ctx.beginPath();
-      for (let i = 0; i < corePts; i++) {
-        const a = (Math.PI * 2 * i) / corePts;
-        const spike = hash(i * 11 + 19);
-        const r = spike > 0.72 ? (160 + spike * 210) : (68 + spike * 68);
-        const px = Math.cos(a) * r;
-        const py = Math.sin(a) * r * 0.88;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-
-      // Razor-sharp calligraphic ink whip spikes blasting outward
-      const spikeCount = 26;
-      for (let i = 0; i < spikeCount; i++) {
-        const ang = (Math.PI * 2 * i) / spikeCount + (hash(i * 13 + 7) - 0.5) * 0.24;
-        const len = 185 + hash(i * 17 + 3) * 340;
-        const baseW = 7 + hash(i * 19 + 5) * 18;
-        const nx = -Math.sin(ang);
-        const ny = Math.cos(ang);
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * 40 + nx * baseW, Math.sin(ang) * 40 + ny * baseW);
-        ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
-        ctx.lineTo(Math.cos(ang) * 40 - nx * baseW, Math.sin(ang) * 40 - ny * baseW);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Scattered ink droplets spraying outward
-      for (let d = 0; d < 46; d++) {
-        const ang = hash(d * 23 + 2) * Math.PI * 2;
-        const dist = 120 + hash(d * 29 + 11) * 365;
-        const rad = 2.8 + hash(d * 31 + 17) * 9.5;
-        ctx.beginPath();
-        ctx.ellipse(Math.cos(ang) * dist, Math.sin(ang) * dist * 0.9, rad * 1.45, rad * 0.82, ang, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-      ctx.restore();
-
-      // 4. Crisp blinding white core flash on the very first 5 frames of impact!
+      // Brief crisp electric flash on first 6 frames of the finishing blow
       if (age < 6) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - age / 6) * 0.78})`;
-        ctx.fillRect(clampedCamX - spanW / 2, iy - spanH * 0.55, spanW, spanH * 1.15);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - age / 6) * 0.68})`;
+        ctx.fillRect(clampedCamX - spanW / 2, iy - spanH * 0.6, spanW, spanH * 1.2);
       }
       ctx.restore();
     }
@@ -8006,10 +7977,21 @@ export class FightingEngine {
           const fgAlpha = this.stage.layers?.fgOpacity ?? 0.85;
           const fgX = camDelta * (1 - fgP);
           const sway = Math.sin(tSec * 1.45) * 3.5;
+          if (!this._shDof) this._shDof = {};
+          if (!this._shDof.fg_2_6) {
+            const rawFg = shLayers.fg[0];
+            const oc = document.createElement('canvas');
+            oc.width = rawFg.width;
+            oc.height = rawFg.height;
+            const octx = oc.getContext('2d');
+            if ('filter' in octx) octx.filter = 'blur(2.6px)';
+            octx.drawImage(rawFg, 0, 0);
+            this._shDof.fg_2_6 = oc;
+          }
           ctx.save();
           ctx.globalAlpha = fgAlpha;
-          // Covers zoomed-out viewport (-114..+834) and ±323px camera pan at 1.25x parallax with zero edge gap
-          ctx.drawImage(shLayers.fg[0], fgX - 180 + sway, -118, this.worldWidth + 360, 958);
+          // Covers zoomed-out viewport (-114..+834) and ±323px camera pan at 1.25x parallax with foreground bokeh
+          ctx.drawImage(this._shDof.fg_2_6, fgX - 180 + sway, -118, this.worldWidth + 360, 958);
           ctx.restore();
         }
         // Subtle fluttering red/white/blue festival bunting petals gliding past at 1.32x!

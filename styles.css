@@ -993,36 +993,79 @@ html, body {
   to { transform: skewX(-8deg) scale(1); opacity: 1; }
 }
 .announcer.is-ko {
-  justify-content: flex-start;
-  padding-top: 9.2cqw;
+  justify-content: center;
+  padding-top: 0;
+}
+.announcer.is-ko::before {
+  content: '';
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 50%;
+  height: 22cqw;
+  transform: translateY(-50%) skewY(-3deg);
+  background: radial-gradient(ellipse at center, rgba(255, 0, 128, 0.32) 0%, rgba(0, 240, 255, 0.16) 45%, rgba(0, 0, 0, 0) 76%);
+  pointer-events: none;
+  animation: koGlowBand 0.65s ease-out both;
 }
 .announcer.is-ko .announcer-main {
   position: relative;
-  font-size: 11.6cqw;
-  letter-spacing: 0.06em;
-  color: #09090b !important;
-  -webkit-text-fill-color: #09090b;
-  -webkit-text-stroke: 1.05cqw #09090b;
-  text-shadow: 0 10px 0 #09090b, 0 0 38px rgba(220, 38, 38, 0.85);
-  transform: skewX(-11deg) rotate(-2deg);
-  animation: koSlam 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  font-size: 25.5cqw;
+  line-height: 0.9;
+  letter-spacing: 0.04em;
+  color: #050510 !important;
+  -webkit-text-fill-color: #050510;
+  -webkit-text-stroke: 1.55cqw #050510;
+  text-shadow:
+    -0.55cqw 0 28px rgba(0, 245, 255, 0.95),
+     0.55cqw 0 28px rgba(255, 0, 170, 0.95),
+     0 0 64px rgba(255, 45, 117, 0.85),
+     0 0 110px rgba(0, 245, 255, 0.65);
+  transform: skewX(-12deg) rotate(-3deg);
+  animation:
+    koNeonSlam 0.38s cubic-bezier(0.14, 1.0, 0.28, 1) both,
+    koNeonPulse 0.42s ease-in-out 0.36s infinite alternate;
 }
 .announcer.is-ko .announcer-main::after {
   content: attr(data-text);
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #ffffff 0%, #fef08a 30%, #fb923c 64%, #dc2626 100%);
+  background: linear-gradient(115deg, #00f5ff 0%, #ffffff 28%, #ff2e97 54%, #ffe600 80%, #00f5ff 100%);
+  background-size: 240% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   -webkit-text-stroke: 0 transparent;
   text-shadow: none;
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.72));
+  animation: koNeonSweep 1.1s linear infinite, koNeonFlicker 1.4s steps(1) infinite;
 }
-@keyframes koSlam {
-  0%   { transform: skewX(-11deg) rotate(-4deg) scale(2.45); opacity: 0; }
-  38%  { transform: skewX(-11deg) rotate(-1deg) scale(0.92); opacity: 1; }
-  62%  { transform: skewX(-11deg) rotate(-2.5deg) scale(1.06); opacity: 1; }
-  100% { transform: skewX(-11deg) rotate(-2deg) scale(1.0); opacity: 1; }
+@keyframes koGlowBand {
+  0%   { opacity: 0; transform: translateY(-50%) skewY(-3deg) scaleY(0.15); }
+  40%  { opacity: 1; transform: translateY(-50%) skewY(-3deg) scaleY(1.25); }
+  100% { opacity: 0.9; transform: translateY(-50%) skewY(-3deg) scaleY(1.0); }
+}
+@keyframes koNeonSlam {
+  0%   { transform: skewX(-12deg) rotate(-6deg) scale(2.6); opacity: 0; }
+  34%  { transform: skewX(-12deg) rotate(-2deg) scale(0.90); opacity: 1; }
+  58%  { transform: skewX(-12deg) rotate(-3.5deg) scale(1.07); opacity: 1; }
+  100% { transform: skewX(-12deg) rotate(-3deg) scale(1.0); opacity: 1; }
+}
+@keyframes koNeonPulse {
+  from {
+    filter: brightness(1.0) drop-shadow(0 0 18px rgba(0, 245, 255, 0.85)) drop-shadow(0 0 38px rgba(255, 0, 170, 0.75));
+  }
+  to {
+    filter: brightness(1.22) drop-shadow(0 0 34px rgba(255, 230, 0, 0.95)) drop-shadow(0 0 68px rgba(255, 46, 151, 0.95));
+  }
+}
+@keyframes koNeonSweep {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 240% 50%; }
+}
+@keyframes koNeonFlicker {
+  0%, 19%, 21%, 62%, 64%, 100% { opacity: 1; }
+  20%, 63% { opacity: 0.78; }
 }
 
 .hud-bottom {
