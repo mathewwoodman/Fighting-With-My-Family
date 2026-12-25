@@ -90,7 +90,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261225q`;
+          const busted = url.includes('?') ? url : `${url}?v=20261225r`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();

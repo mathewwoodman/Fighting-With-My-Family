@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225q';
-import { assets } from './sprites.js?v=20261225q';
-import { sound } from './audio.js?v=20261225q';
-import { FighterAI } from './ai.js?v=20261225q';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225r';
+import { assets } from './sprites.js?v=20261225r';
+import { sound } from './audio.js?v=20261225r';
+import { FighterAI } from './ai.js?v=20261225r';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -6276,21 +6276,84 @@ export class FightingEngine {
         ctx.restore();
       }
 
-      // PLANE 3 (1.00x fighter-locked street plane!): Softened DoF Town Clock & High Street so fighters pop sharply!
-      const mgBlur = getBlurLayer('mg', layers.mg?.[0], 1.8, 'saturate(0.92) brightness(0.96)');
-      if (mgBlur) {
-        const sx = worldW / layers.mg[0].width;
-        const sy = mgH / layers.mg[0].height;
-        ctx.drawImage(mgBlur.canvas, -mgBlur.pad * sx, mgY - mgBlur.pad * sy, worldW + mgBlur.pad * 2 * sx, mgH + mgBlur.pad * 2 * sy);
-      }
+      // PLANE 3 (1.00x fighter-locked street plane!): True ZONED optical DoF (sharp ground plane, 0.9px clock tower, 2.4px far buildings!)
+      const mgRaw = layers.mg?.[0];
+      if (mgRaw) {
+        if (!this._shDof.mgZoned) {
+          const iw = mgRaw.width;
+          const ih = mgRaw.height;
+          const buildZone = (blurPx, extra = '') => {
+            const c = document.createElement('canvas');
+            c.width = iw;
+            c.height = ih;
+            const cx = c.getContext('2d');
+            if (blurPx > 0 && 'filter' in cx) {
+              cx.filter = `blur(${blurPx}px)${extra ? ' ' + extra : ''}`;
+            }
+            cx.drawImage(mgRaw, 0, 0, iw, ih);
+            return c;
+          };
+          const farC = buildZone(2.4, 'saturate(0.90) brightness(0.95)');
+          const nearC = buildZone(0.9, 'saturate(0.96)');
 
-      // Subtle atmospheric depth haze right above the pavement so foreground fighters read razor-sharp
-      const haze = ctx.createLinearGradient(0, mgY + mgH * 0.35, 0, mgY + mgH);
-      haze.addColorStop(0, 'rgba(224, 242, 254, 0.08)');
-      haze.addColorStop(0.65, 'rgba(255, 250, 240, 0.04)');
-      haze.addColorStop(1, 'rgba(15, 23, 42, 0.08)');
-      ctx.fillStyle = haze;
-      ctx.fillRect(0, mgY + mgH * 0.35, worldW, mgH * 0.65);
+          // Composite base (2.4px far street/shops)
+          const comp = document.createElement('canvas');
+          comp.width = iw;
+          comp.height = ih;
+          const cctx = comp.getContext('2d');
+          cctx.drawImage(farC, 0, 0);
+
+          // Feathered two-zone mask: Clock Tower shelter + narrower upper clock turret/spire (x=0.36..0.63, y=0.03..0.90) at uniform 0.9px blur!
+          const clockMask = document.createElement('canvas');
+          clockMask.width = iw;
+          clockMask.height = ih;
+          const mkctx = clockMask.getContext('2d');
+          // Lower shelter body, brickwork, hanging baskets & pitched roof
+          const bodyG = mkctx.createRadialGradient(iw * 0.495, ih * 0.62, iw * 0.112, iw * 0.495, ih * 0.62, iw * 0.155);
+          bodyG.addColorStop(0.0, 'rgba(0,0,0,1)');
+          bodyG.addColorStop(0.75, 'rgba(0,0,0,1)');
+          bodyG.addColorStop(1.0, 'rgba(0,0,0,0)');
+          mkctx.fillStyle = bodyG;
+          mkctx.fillRect(0, 0, iw, ih);
+          // Upper brown clock turret, clock face & spire (narrower horizontally so flanking roofs stay 2.4px!)
+          mkctx.save();
+          mkctx.translate(iw * 0.498, ih * 0.21);
+          mkctx.scale(1.0, 1.32);
+          const turretG = mkctx.createRadialGradient(0, 0, iw * 0.052, 0, 0, iw * 0.088);
+          turretG.addColorStop(0.0, 'rgba(0,0,0,1)');
+          turretG.addColorStop(0.75, 'rgba(0,0,0,1)');
+          turretG.addColorStop(1.0, 'rgba(0,0,0,0)');
+          mkctx.fillStyle = turretG;
+          mkctx.fillRect(-iw * 0.2, -ih * 0.3, iw * 0.4, ih * 0.6);
+          mkctx.restore();
+
+          const clockMasked = document.createElement('canvas');
+          clockMasked.width = iw;
+          clockMasked.height = ih;
+          const mctx = clockMasked.getContext('2d');
+          mctx.drawImage(nearC, 0, 0);
+          mctx.globalCompositeOperation = 'destination-in';
+          mctx.drawImage(clockMask, 0, 0);
+          cctx.drawImage(clockMasked, 0, 0);
+
+          // Feathered mask: Ground paving & road fighters walk on (y=0.82..0.91 -> 100% RAZOR SHARP 0px!)
+          const floorMasked = document.createElement('canvas');
+          floorMasked.width = iw;
+          floorMasked.height = ih;
+          const fctx = floorMasked.getContext('2d');
+          fctx.drawImage(mgRaw, 0, 0, iw, ih);
+          fctx.globalCompositeOperation = 'destination-in';
+          const fyG = fctx.createLinearGradient(0, ih * 0.81, 0, ih * 0.90);
+          fyG.addColorStop(0.0, 'rgba(0,0,0,0)');
+          fyG.addColorStop(1.0, 'rgba(0,0,0,1)');
+          fctx.fillStyle = fyG;
+          fctx.fillRect(0, 0, iw, ih);
+          cctx.drawImage(floorMasked, 0, 0);
+
+          this._shDof.mgZoned = comp;
+        }
+        ctx.drawImage(this._shDof.mgZoned, 0, mgY, worldW, mgH);
+      }
 
       // Animated Sheringham Clock Festival bystanders, extra duplicated Morris dancers & Folk Dance Banner
       // Coordinates mapped 1:1 from midground pavement (x_grid*1.1202, y_grid*1.1202 - 165) + 8*scale bottom-pad compensation!
@@ -6300,31 +6363,30 @@ export class FightingEngine {
       const isKo = this.phase === 'ko' || this.phase === 'roundEnd' || this.phase === 'matchOver';
       const isSuper = this.superFlashTimer > 0;
       const crowdDefs = [
-        // Far-lane crowd drawn first (smaller perspective scale, seated cleanly on road/pavement!)
-        { key: 'morrisTroupe', frames: 2, cx: 1546, footY: 612, scale: 0.68, fps: 3.3, phase: 0.55, flip: true,  react: 'duck' },
-        { key: 'lobsterCrowd', frames: 2, cx: 1731, footY: 614, scale: 0.80, fps: 3.1, phase: 0.22, flip: false, react: 'duck' },
-        // Left high-street pavement (in front of Betfred & shopfronts)
-        { key: 'folkBanner',   frames: 4, cx: 168,  footY: 642, scale: 0.95, fps: 4.5, phase: 0.00, flip: false, react: 'flutter' },
-        { key: 'townCrier',    frames: 4, cx: 347,  footY: 646, scale: 0.98, fps: 4.2, phase: 0.12, flip: false, react: 'wince' },
-        { key: 'morrisTroupe', frames: 2, cx: 554,  footY: 656, scale: 0.90, fps: 3.6, phase: 0.33, flip: false, react: 'duck' },
-        { key: 'morrisLead',   frames: 4, cx: 739,  footY: 658, scale: 0.90, fps: 4.9, phase: 0.74, flip: true,  react: 'duck' },
-        // Right high-street pavement (busy Morris dancers + Potty Crab!)
-        { key: 'morrisLead',   frames: 4, cx: 1938, footY: 658, scale: 0.92, fps: 4.6, phase: 0.48, flip: false, react: 'duck' },
-        { key: 'morrisTroupe', frames: 2, cx: 2106, footY: 688, scale: 0.90, fps: 3.8, phase: 0.82, flip: false, react: 'duck' },
-        { key: 'pottyCrab',    frames: 4, cx: 2252, footY: 702, scale: 0.94, fps: 4.0, phase: 0.81, flip: false, react: 'wince' },
+        // Far-lane crowd (matches far background blur: 2.4px!)
+        { key: 'morrisTroupe', frames: 2, cx: 1546, footY: 612, scale: 0.68, fps: 3.3, phase: 0.55, flip: true,  blur: 2.4, react: 'duck' },
+        { key: 'lobsterCrowd', frames: 2, cx: 1731, footY: 614, scale: 0.80, fps: 3.1, phase: 0.22, flip: false, blur: 2.4, react: 'duck' },
+        // Near high-street & Clock Tower zone (matches Clock Tower blur: 0.9px!)
+        { key: 'folkBanner',   frames: 4, cx: 168,  footY: 642, scale: 0.95, fps: 4.5, phase: 0.00, flip: false, blur: 0.9, react: 'flutter' },
+        { key: 'townCrier',    frames: 4, cx: 347,  footY: 646, scale: 0.98, fps: 4.2, phase: 0.12, flip: false, blur: 0.9, react: 'wince' },
+        { key: 'morrisTroupe', frames: 2, cx: 554,  footY: 656, scale: 0.90, fps: 3.6, phase: 0.33, flip: false, blur: 0.9, react: 'duck' },
+        { key: 'morrisLead',   frames: 4, cx: 739,  footY: 658, scale: 0.90, fps: 4.9, phase: 0.74, flip: true,  blur: 0.9, react: 'duck' },
+        { key: 'morrisLead',   frames: 4, cx: 1938, footY: 658, scale: 0.92, fps: 4.6, phase: 0.48, flip: false, blur: 0.9, react: 'duck' },
+        { key: 'morrisTroupe', frames: 2, cx: 2106, footY: 688, scale: 0.90, fps: 3.8, phase: 0.82, flip: false, blur: 0.9, react: 'duck' },
+        { key: 'pottyCrab',    frames: 4, cx: 2252, footY: 702, scale: 0.94, fps: 4.0, phase: 0.81, flip: false, blur: 0.9, react: 'wince' },
       ];
       for (const bd of crowdDefs) {
         const rawImg = props[bd.key];
         if (!rawImg) continue;
-        // Pre-blur each bystander strip once for subtle matching DoF (1.5px far lane, 1.0px pavement)!
-        const blurAmt = bd.footY < 625 ? 1.5 : 1.0;
+        // Pre-blur each bystander strip once to EXACT depth zone (2.4px background, 0.9px Clock Tower tier!)
+        const blurAmt = bd.blur;
         const ckey = `prop_${bd.key}_${blurAmt}`;
         if (!this._shDof[ckey]) {
           const oc = document.createElement('canvas');
           oc.width = rawImg.width;
           oc.height = rawImg.height;
           const octx = oc.getContext('2d');
-          if ('filter' in octx) octx.filter = `blur(${blurAmt}px) saturate(0.92)`;
+          if ('filter' in octx) octx.filter = `blur(${blurAmt}px) saturate(${blurAmt > 1.5 ? 0.90 : 0.96})`;
           octx.drawImage(rawImg, 0, 0);
           this._shDof[ckey] = oc;
         }
@@ -7974,24 +8036,13 @@ export class FightingEngine {
         const shLayers = assets.getStageLayers(this.stage.id);
         if (shLayers?.fg?.[0]) {
           const fgP = this.stage.layers?.fgParallax ?? 1.25;
-          const fgAlpha = this.stage.layers?.fgOpacity ?? 0.85;
+          const fgAlpha = this.stage.layers?.fgOpacity ?? 0.92;
           const fgX = camDelta * (1 - fgP);
           const sway = Math.sin(tSec * 1.45) * 3.5;
-          if (!this._shDof) this._shDof = {};
-          if (!this._shDof.fg_2_6) {
-            const rawFg = shLayers.fg[0];
-            const oc = document.createElement('canvas');
-            oc.width = rawFg.width;
-            oc.height = rawFg.height;
-            const octx = oc.getContext('2d');
-            if ('filter' in octx) octx.filter = 'blur(2.6px)';
-            octx.drawImage(rawFg, 0, 0);
-            this._shDof.fg_2_6 = oc;
-          }
           ctx.save();
           ctx.globalAlpha = fgAlpha;
-          // Covers zoomed-out viewport (-114..+834) and ±323px camera pan at 1.25x parallax with foreground bokeh
-          ctx.drawImage(this._shDof.fg_2_6, fgX - 180 + sway, -118, this.worldWidth + 360, 958);
+          // Sharp foreground framing (A-frames, bollards, leaves & bunting) covers ±323px pan with zero edge gap
+          ctx.drawImage(shLayers.fg[0], fgX - 180 + sway, -118, this.worldWidth + 360, 958);
           ctx.restore();
         }
         // Subtle fluttering red/white/blue festival bunting petals gliding past at 1.32x!
