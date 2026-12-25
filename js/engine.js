@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224f';
-import { assets } from './sprites.js?v=20261224f';
-import { sound } from './audio.js?v=20261224f';
-import { FighterAI } from './ai.js?v=20261224f';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224h';
+import { assets } from './sprites.js?v=20261224h';
+import { sound } from './audio.js?v=20261224h';
+import { FighterAI } from './ai.js?v=20261224h';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -207,6 +207,7 @@ class Fighter {
     this._superPaceTick = 0;
     this.snowRollAngle = 0;
     this.snowScale = 1;
+    this.inCockpit = false;
     if (move.invulnFrames) {
       this.invulnTimer = Math.max(this.invulnTimer, move.invulnFrames);
     }
@@ -2279,73 +2280,96 @@ export class FightingEngine {
           this.spawnCallout(f.x, f.y - 355, 'PACKED LIGHT!', '#fde047', 1.18);
         }
       }
-      // ========= CATHERINE: BOX, BOX! PIT STOP! (5 MAIN sheets = 288F + F1 Car, Pit Crew, Tyres & Speed Warp VFX!) =========
+      // ========= CATHERINE: BOX, BOX! PIT STOP! (5 MAIN sheets = 296F + full-scale side-profile Mercedes F1 car, true cockpit seat, wheel-aligned pit crew & synced warp launch!) =========
       if (m.superKind === 'boxBoxPitStop') {
         const mf = f.moveFrame;
         const opp = f.slot === 1 ? this.p2 : this.p1;
         f.vx = 0;
+        if (mf === 1) {
+          f.pitX = f.x;
+          f.pitStartFacing = f.facing;
+          f.inCockpit = false;
+          f.pitLaunchHit = false;
+        }
+        const pitX = f.pitX ?? f.x;
+        const dir = f.pitStartFacing ?? f.facing;
         const seg = (start, end, sheet) => {
           f.anim = sheet;
           const t = Math.max(0, Math.min(0.9999, (mf - start) / Math.max(1, end - start)));
           f.animFrame = Math.min(15, Math.floor(t * 16));
         };
-        if (mf < 52) seg(0, 52, 'super_1');
-        else if (mf < 96) seg(52, 96, 'super_2');
+        if (mf < 54) seg(0, 54, 'super_1');
+        else if (mf < 96) seg(54, 96, 'super_2');
         else if (mf < 164) seg(96, 164, 'super_3');
-        else if (mf < 236) seg(164, 236, 'super_4');
-        else seg(236, 288, 'super_5');
+        else if (mf < 234) seg(164, 234, 'super_4');
+        else seg(234, 296, 'super_5');
 
         if (mf === 1) {
-          this.spawnCallout(f.x, f.y - 340, 'BOX, BOX!', '#00d2be', 1.38);
+          this.spawnCallout(pitX, this.stage.floorY - 340, 'BOX, BOX!', '#00d2be', 1.38);
           this.superEffects.push({
-            kind: 'cathF1Car', owner: f, x: f.x - f.facing * 560, y: this.stage.floorY,
-            facing: f.facing, life: 232, maxLife: 232, behind: true,
-          });
-          this.superEffects.push({
-            kind: 'cathPitVfx', owner: f, phase: 'smoke', x: f.x - f.facing * 180, y: this.stage.floorY,
-            facing: f.facing, life: 42, maxLife: 42, behind: true,
+            kind: 'cathF1Car', owner: f, pitX, x: pitX - dir * 820, y: this.stage.floorY,
+            facing: dir, life: 233, maxLife: 233, behind: true,
           });
           sound.play('hwCarPass');
         }
-        if (mf === 32 && opp && Math.abs(opp.x - f.x) < 560) {
-          // Car skid arrival knocks opponent back cleanly into pit-lane range!
+        // Leap cleanly upward holding helmet into cockpit on F11..F15!
+        if (mf >= 28 && mf < 54) {
+          const lt = (mf - 28) / 26;
+          f.y = this.stage.floorY - Math.sin(lt * Math.PI) * 118;
+          f.vy = 0;
+          f.grounded = false;
+          f.inCockpit = false;
+        } else if (mf >= 54 && mf < 234) {
+          // Seated cleanly INSIDE the Mercedes F1 open cockpit!
+          f.inCockpit = true;
+          f.y = this.stage.floorY;
+          f.vy = 0;
+          f.grounded = false;
+        } else {
+          f.inCockpit = false;
+        }
+
+        // Arrival brake skid pushes opponent cleanly into pit-lane distance!
+        if (mf === 32 && opp && Math.abs(opp.x - pitX) < 580) {
           this.resolveHit(f, opp, {
-            id: 'pitSkid', damage: 46, chip: 6, hitstun: 36, blockstun: 14, hitstop: 6,
-            knockback: 260, launchY: -360, guardDmg: 10, otg: true, isSuperProp: true, sound: 'hwCrashLight',
+            id: 'pitSkid', damage: 44, chip: 6, hitstun: 36, blockstun: 14, hitstop: 6,
+            knockback: 290, launchY: -360, guardDmg: 10, otg: true, isSuperProp: true, sound: 'hwCrashLight',
           }, opp.x, opp.y - 120, 'heavy');
           this.triggerShake(12, 12);
         }
+
+        // 2x Mercedes pit crew mechanics kneel precisely at REAR (-344px) and FRONT (+248px) wheel nuts!
         if (mf === 96) {
-          // 2x Mercedes pit crew mechanics kneel around front & rear wheels!
           this.superEffects.push({
-            kind: 'cathPitCrew', x: f.x - f.facing * 145, y: this.stage.floorY,
-            facing: f.facing, life: 68, maxLife: 68,
+            kind: 'cathPitCrew', x: pitX - dir * 344, y: this.stage.floorY + 4,
+            facing: dir, life: 68, maxLife: 68,
           });
           this.superEffects.push({
-            kind: 'cathPitCrew', x: f.x + f.facing * 155, y: this.stage.floorY,
-            facing: -f.facing, life: 68, maxLife: 68,
+            kind: 'cathPitCrew', x: pitX + dir * 248, y: this.stage.floorY + 4,
+            facing: -dir, life: 68, maxLife: 68,
           });
           sound.play('parry');
-          this.spawnCallout(f.x, f.y - 345, 'FRESH TYRES!', '#fde047', 1.15);
+          this.spawnCallout(pitX, this.stage.floorY - 265, 'FRESH TYRES!', '#fde047', 1.18);
         }
+
+        // Launch 3x bouncing old F1 tyres eastward cleanly from the FRONT wheel (+195px)!
         if (mf === 112 || mf === 126 || mf === 140) {
-          // Launch 3x bouncing old F1 tyres eastward juggling the opponent!
-          const tyreVx = f.facing * (760 + (mf === 140 ? 90 : 0));
+          const tyreVx = dir * (740 + (mf === 140 ? 90 : 0));
           this.projectiles.push({
             owner: f.slot,
             def: {
               name: 'OLD TYRE', kind: 'cathF1Tyre', height: 'low', gravity: 1380,
               damage: 34, chip: 5, hitstun: 34, blockstun: 12, hitstop: 4,
-              knockback: 120, launchY: -500, guardDmg: 6, otg: true, isSuperProp: true,
+              knockback: 110, launchY: -500, guardDmg: 6, otg: true, isSuperProp: true,
               sound: 'hwCrashLight',
             },
             kind: 'cathF1Tyre',
-            x: f.x + f.facing * 110,
-            y: this.stage.floorY - 72,
+            x: pitX + dir * 195,
+            y: this.stage.floorY - 64,
             vx: tyreVx,
             vy: -380,
-            facing: f.facing,
-            radius: 42,
+            facing: dir,
+            radius: 40,
             life: 110,
             maxLife: 110,
             rot: 0,
@@ -2355,40 +2379,70 @@ export class FightingEngine {
           });
           sound.play('dash');
         }
-        if (mf === 168) {
-          this.superEffects.push({
-            kind: 'cathPitVfx', owner: f, phase: 'exhaust', x: f.x - f.facing * 165, y: this.stage.floorY,
-            facing: f.facing, life: 36, maxLife: 36, behind: true,
-          });
+
+        // Burnout charge!
+        if (mf === 166) {
           sound.play('warpCharge');
+          this.triggerShake(6, 26);
         }
-        if (mf === 200) {
+
+        // Warp-stretch launch! BOTH car AND Catherine (locked inside cockpit!) rocket through opponent!
+        const carFx = this.superEffects.find((e) => e.kind === 'cathF1Car' && e.owner === f);
+        if (mf === 194) {
           this.superEffects.push({
-            kind: 'cathPitVfx', owner: f, phase: 'warp', x: f.x + f.facing * 140, y: this.stage.floorY - 40,
-            facing: f.facing, life: 32, maxLife: 32,
+            kind: 'cathPitVfx', owner: f, phase: 'warp', x: pitX + dir * 320, y: this.stage.floorY - 40,
+            facing: dir, life: 36, maxLife: 36,
           });
           sound.play('warpSnap');
           this.triggerShake(20, 18);
           this.spawnCallout(this.cameraX, 168, 'LIGHTS OUT!', '#00d2be', 1.52);
         }
-        if (mf === 208 && opp) {
-          // Extreme warp-stretch F1 car blast through opponent -> flying spiral!
-          const savedDir = f.chargeDir;
-          const savedLv = f.chargeLevel;
-          f.chargeDir = 'fwd';
-          f.chargeLevel = 0.85;
-          this.resolveHit(f, opp, {
-            id: 'pitWarpLaunch', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
-            knockback: 720, launchY: -540, knockdown: true, wallBounce: true, guardDmg: 24,
-            otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
-          }, opp.x, opp.y - 140, 'heavy');
-          f.chargeDir = savedDir;
-          f.chargeLevel = savedLv;
-          this.triggerShake(22, 20);
+        if (mf >= 194 && mf < 234) {
+          const wt = Math.min(1, (mf - 194) / 34);
+          const launchX = pitX + dir * (wt * 1240);
+          f.x = launchX;
+          if (carFx) carFx.x = launchX;
+          const warpFx = this.superEffects.find((e) => e.kind === 'cathPitVfx' && e.owner === f && e.phase === 'warp');
+          if (warpFx) warpFx.x = launchX + dir * 310;
+          if (!f.pitLaunchHit && opp && Math.abs(opp.x - (launchX + dir * 210)) < 240) {
+            f.pitLaunchHit = true;
+            this.resolveHit(f, opp, {
+              id: 'pitWarpLaunch', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
+              knockback: 720, launchY: -540, knockdown: true, wallBounce: true, guardDmg: 24,
+              otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
+            }, opp.x, opp.y - 140, 'heavy');
+            if (opp.state === 'hit' && opp.hp > 0) {
+              opp.spiralMode = 'horizontal';
+              opp.spiralTimer = 54;
+              opp.spiralAngle = 0;
+              opp.setAnim(assets.getFighterAssets(opp.def.id)?.images?.flyingSpiral ? 'flyingSpiral' : 'hitAir', true);
+            }
+            this.triggerShake(22, 20);
+          }
+        } else if (mf < 194 && carFx) {
+          if (mf < 42) {
+            const t = mf / 42;
+            const ease = 1 - Math.pow(1 - t, 3);
+            carFx.x = pitX + dir * (-820 * (1 - ease));
+          } else {
+            carFx.x = pitX;
+          }
         }
-        if (mf === 242) {
+
+        // Trophy spawn-in back at pit spot at full 1.0x standing size!
+        if (mf === 234) {
+          f.x = Math.max(this.stageLeft + 72, Math.min(this.stageRight - 72, pitX));
+          f.y = this.stage.floorY;
+          f.vy = 0;
+          f.grounded = true;
+          f.inCockpit = false;
           this.spawnCallout(f.x, f.y - 345, 'P1 FINISH!', '#fde047', 1.32);
           sound.play('cameraFlash');
+        } else if (mf > 234) {
+          f.x = Math.max(this.stageLeft + 72, Math.min(this.stageRight - 72, pitX));
+          f.y = this.stage.floorY;
+          f.grounded = true;
+          f.inCockpit = false;
         }
       }
       // ========= SEBASTIAN: FORE! BUGGY BLITZ (5 MAIN sheets = 318F — MP4-accurate lens laser, 34-ball ricochet barrage (25+ hits), mirrored buggy ride!) =========
@@ -2546,17 +2600,17 @@ export class FightingEngine {
           // Hit opponent cleanly as the buggy bumper drives through!
           if (!f.buggyHitDone && opp && Math.abs(opp.x - (buggy.x + f.facing * 95)) < 210) {
             f.buggyHitDone = true;
-            const savedDir = f.chargeDir;
-            const savedLv = f.chargeLevel;
-            f.chargeDir = 'fwd';
-            f.chargeLevel = 0.85;
             this.resolveHit(f, opp, {
               id: 'sebBuggyHit', damage: 110, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
               knockback: 690, launchY: -570, knockdown: true, wallBounce: true, guardDmg: 24,
               otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
             }, opp.x, opp.y - 140, 'heavy');
-            f.chargeDir = savedDir;
-            f.chargeLevel = savedLv;
+            if (opp.state === 'hit' && opp.hp > 0) {
+              opp.spiralMode = 'horizontal';
+              opp.spiralTimer = 54;
+              opp.spiralAngle = 0;
+              opp.setAnim(assets.getFighterAssets(opp.def.id)?.images?.flyingSpiral ? 'flyingSpiral' : 'hitAir', true);
+            }
             this.triggerShake(22, 20);
           }
         }
@@ -3406,7 +3460,7 @@ export class FightingEngine {
             this.spawnDust(f.x, f.y, 14);
             sound.play('knockdownSlam');
           }
-        } else if (f.state === 'attack' || f.state === 'jump') {
+        } else if ((f.state === 'attack' && !f.currentMove?.uninterruptible) || f.state === 'jump') {
           f.state = 'idle';
           f.currentMove = null;
           f.currentMoveKey = null;
@@ -3420,7 +3474,9 @@ export class FightingEngine {
     // Stage walls (left gravestones / right roadblock on Dunham Croft!)
     // Allow Janice to roll cleanly off-screen during her Avalanche Disaster pinball passes!
     const inAvalancheRoll = f.state === 'attack' && f.currentMove?.superKind === 'avalancheDisaster' && f.moveFrame >= 44 && f.moveFrame < 298;
-    if (!inAvalancheRoll) {
+    const inPitLaunch = f.state === 'attack' && f.currentMove?.superKind === 'boxBoxPitStop' && f.moveFrame >= 194 && f.moveFrame < 234;
+    const inBuggyRide = f.state === 'attack' && f.currentMove?.superKind === 'foreBuggyBlitz' && f.moveFrame >= 208 && f.moveFrame < 268;
+    if (!inAvalancheRoll && !inPitLaunch && !inBuggyRide) {
       if (f.x < this.stageLeft) {
         if (f.state === 'hit' && f.pendingWallBounce && !f.wallBounceUsed && f.vx < -200 && f.hp > 0) {
           f.x = this.stageLeft + 2;
@@ -6020,7 +6076,8 @@ export class FightingEngine {
     const fAssets = assets.getFighterAssets(f.def.id);
     if (!fAssets) return;
     const animMeta = fAssets?.manifest?.animations?.[f.anim];
-    const scale = GAME_CONFIG.drawScale * (animMeta?.drawScale || 1);
+    const inCockpit = !!(f.inCockpit && f.def.id === 'catherine' && f.state === 'attack' && f.currentMove?.superKind === 'boxBoxPitStop');
+    const scale = GAME_CONFIG.drawScale * (animMeta?.drawScale || 1) * (inCockpit ? 0.56 : 1);
 
     // Draw crimson ghost after-image echoes behind Mat during DUEL OF THE FATES flurry!
     if (f.afterImages && f.afterImages.length > 0) {
@@ -6068,13 +6125,21 @@ export class FightingEngine {
     const sy = Math.floor(fi / cols) * ch;
 
     ctx.save();
-    // High-energy vibration while holding Charged Heavy Punch/Kick!
+    if (inCockpit) {
+      // Clip hips & legs neatly inside the Mercedes F1 sidepod cockpit rim!
+      const clipBottom = this.stage.floorY - 126;
+      ctx.beginPath();
+      ctx.rect(f.x - 180, -400, 360, clipBottom + 400);
+      ctx.clip();
+    }
+    // High-energy vibration while holding Charged Heavy Punch/Kick or F1 burnout!
     const chargeShake = (f.isCharging && f.chargeLevel > 0.25)
       ? (f.chargeLevel >= 0.85 ? 4.2 : f.chargeLevel * 2.4)
-      : 0;
+      : (inCockpit && f.moveFrame >= 164 && f.moveFrame < 196 ? 2.6 : 0);
     const jx = chargeShake ? (Math.random() - 0.5) * chargeShake * 2 : 0;
     const jy = chargeShake ? (Math.random() - 0.5) * chargeShake * 1.4 : 0;
-    ctx.translate(f.x + jx, f.y + jy);
+    const seatOffY = inCockpit ? -30 : 0;
+    ctx.translate(f.x + jx, f.y + seatOffY + jy);
 
     // Growing organic body-shaped glowing aura behind the charging fighter (never lingers when interrupted!)
     const showChargeAura = f.isCharging && f.state === 'attack' && CHARGEABLE_KEYS.has(f.currentMoveKey) && f.chargeLevel > 0.06;
@@ -7487,39 +7552,36 @@ export class FightingEngine {
         ctx.drawImage(strip, fi * 256, 0, 256, 256, -195, -210, 390, 390);
       }
     } else if (fx.kind === 'cathF1Car') {
-      const strip = assets.getSfxImage('cathF1Car');
+      const strip = assets.getSfxImage('cathF1CarSide');
       const ow = fx.owner;
       if (strip && ow) {
-        const elapsed = fx.maxLife - fx.life; // 0..232
-        let fi = 0;
-        let cx = ow.x;
+        const elapsed = fx.maxLife - fx.life; // 0..233
+        let fi = 4;
         let sx = 1.0;
         let shakeY = 0;
-        if (elapsed < 34) {
-          const t = elapsed / 34;
-          const ease = 1 - Math.pow(1 - t, 3);
-          cx = ow.x + ow.facing * (-560 * (1 - ease));
-          fi = Math.min(5, Math.floor(t * 6));
-        } else if (elapsed < 166) {
-          cx = ow.x;
-          fi = 6 + (Math.floor((elapsed - 34) / 6) % 6);
-        } else if (elapsed < 200) {
-          cx = ow.x;
-          fi = 12 + (Math.floor((elapsed - 166) / 3) % 4);
+        if (elapsed < 42) {
+          // F00..F03: Braking skid smoke & glowing orange brake discs!
+          fi = Math.min(3, Math.floor((elapsed / 42) * 4));
+        } else if (elapsed < 164) {
+          // F04..F06: Crisp settled Mercedes F1 pit-stop car!
+          fi = 4 + (Math.floor((elapsed - 42) / 14) % 3);
+        } else if (elapsed < 194) {
+          // F07..F09: Rear tyre burnout Petronas-teal & fiery orange smoke!
+          fi = 7 + (Math.floor((elapsed - 164) / 4) % 3);
           shakeY = (Math.random() - 0.5) * 4;
         } else {
-          // Extreme acceleration + dynamic horizontal warp stretch right through the opponent!
-          const wt = Math.min(1, (elapsed - 200) / 28);
-          cx = ow.x + ow.facing * (wt * 1240);
-          sx = 1.0 + Math.sin(wt * Math.PI) * 1.15;
-          fi = 12 + (Math.floor((elapsed - 200) / 2) % 4);
+          // F10..F11: Blazing rocket launch with dynamic horizontal warp stretch!
+          const wt = Math.min(1, (elapsed - 194) / 34);
+          sx = 1.0 + Math.sin(wt * Math.PI) * 0.72;
+          fi = elapsed < 204 ? 10 : 11;
         }
-        ctx.translate(cx, fx.y + shakeY);
-        ctx.scale(ow.facing * sx, 1);
-        ctx.filter = elapsed >= 200
-          ? 'brightness(1.18) drop-shadow(0 0 26px rgba(0, 210, 190, 0.9))'
-          : 'drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5))';
-        ctx.drawImage(strip, fi * 384, 0, 384, 224, -320, -280, 640, 374);
+        ctx.translate(fx.x, fx.y + shakeY);
+        ctx.scale(fx.facing * sx, 1);
+        ctx.filter = elapsed >= 194
+          ? 'brightness(1.16) drop-shadow(0 0 24px rgba(0, 210, 190, 0.85))'
+          : 'drop-shadow(0 10px 16px rgba(0, 0, 0, 0.45))';
+        // 512x200 cell at 2.60x scale -> cockpit center x=330, tyres dead flush at y=186!
+        ctx.drawImage(strip, fi * 512, 0, 512, 200, -858, -484, 1331, 520);
       }
     } else if (fx.kind === 'cathPitCrew') {
       const strip = assets.getSfxImage('cathPitCrew');
@@ -7528,8 +7590,9 @@ export class FightingEngine {
         const fi = Math.min(15, Math.floor(p * 16));
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing, 1);
-        ctx.filter = 'drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4))';
-        ctx.drawImage(strip, fi * 256, 0, 256, 256, -135, -248, 270, 270);
+        ctx.filter = 'drop-shadow(0 5px 10px rgba(0, 0, 0, 0.42))';
+        // Crisp 165x165 kneeling mechanic aligned right on the F1 front/rear wheel nuts!
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -83, -150, 165, 165);
       }
     } else if (fx.kind === 'cathPitVfx') {
       const strip = assets.getSfxImage('cathPitVfx');
