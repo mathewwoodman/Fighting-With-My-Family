@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225k';
-import { assets } from './sprites.js?v=20261225k';
-import { sound } from './audio.js?v=20261225k';
-import { FighterAI } from './ai.js?v=20261225k';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225l';
+import { assets } from './sprites.js?v=20261225l';
+import { sound } from './audio.js?v=20261225l';
+import { FighterAI } from './ai.js?v=20261225l';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -5900,7 +5900,7 @@ export class FightingEngine {
 
     // Stage background: TRUE multi-layer animated parallax OR classic single-screen stage
     const layers = this.stage.parallax ? assets.getStageLayers(this.stage.id) : null;
-    if (layers && layers.mg?.length) {
+    if (layers && layers.mg?.length && !this.stage.sheringhamParallax) {
       const worldW = this.worldWidth;
       const tSec = this.frameCount / 60;
       const drawPingPong = (frames, fps, alphaBase = 1) => {
@@ -6157,6 +6157,138 @@ export class FightingEngine {
         ctx.fill();
       }
       ctx.restore();
+    } else if (this.stage.sheringhamParallax && layers) {
+      const worldW = this.worldWidth;
+      const tSec = this.frameCount / 60;
+      const camDelta = clampedCamX - this.stageCenterX;
+      const stCfg = this.stage.layers || {};
+
+      // PLANE 1 (0.05x parallax): Sunny Norfolk coastal sky & horizon
+      if (layers.bg?.[0]) {
+        const bgP = stCfg.bgParallax ?? 0.05;
+        const bgX = camDelta * (1 - bgP) * 0.45 - 60;
+        ctx.drawImage(layers.bg[0], bgX, 0, worldW + 120, H);
+      } else {
+        const sg = ctx.createLinearGradient(0, 0, 0, H);
+        sg.addColorStop(0, '#38bdf8');
+        sg.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, worldW, H);
+      }
+
+      // Soft feathered warm seaside sunlight glow (0.12x parallax, zero hard edges)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let r = 0; r < 3; r++) {
+        const bx = this.stageCenterX - 420 + r * 430 + camDelta * (1 - 0.12) + Math.sin(tSec * 0.28 + r * 1.4) * 26;
+        const grad = ctx.createRadialGradient(bx, 20, 20, bx + 40, 120, 320);
+        grad.addColorStop(0, 'rgba(255, 249, 224, 0.14)');
+        grad.addColorStop(0.55, 'rgba(254, 215, 170, 0.05)');
+        grad.addColorStop(1, 'rgba(254, 215, 170, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(bx + 20, 80, 320, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Gentle drifting Norfolk clouds & soaring coastal seagulls (0.20x–0.28x parallax)
+      ctx.save();
+      for (let c = 0; c < 5; c++) {
+        const span = 2100;
+        const rawX = (c * 430 + tSec * (10 + (c % 3) * 3.5)) % span;
+        const cxC = this.stageCenterX - span / 2 + rawX + camDelta * (1 - 0.20);
+        const cyC = 54 + (c % 3) * 28;
+        const sc = 0.8 + (c % 3) * 0.18;
+        for (const [ox, oy, rx] of [[0, 0, 86 * sc], [-42 * sc, 6 * sc, 52 * sc], [46 * sc, 5 * sc, 58 * sc]]) {
+          const cg = ctx.createRadialGradient(cxC + ox, cyC + oy, 4, cxC + ox, cyC + oy, rx);
+          cg.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
+          cg.addColorStop(0.55, 'rgba(255, 255, 255, 0.10)');
+          cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.ellipse(cxC + ox, cyC + oy, rx, rx * 0.28, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      for (let b = 0; b < 4; b++) {
+        const span = 1900;
+        const bx = this.stageCenterX - span / 2 + ((b * 475 + tSec * (28 + b * 6)) % span) + camDelta * (1 - 0.26);
+        const by = 78 + (b % 3) * 36 + Math.sin(tSec * 2.1 + b * 1.9) * 10;
+        const flap = Math.sin(tSec * 6.5 + b * 2.1) * 5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 10, by + flap);
+        ctx.quadraticCurveTo(bx - 4, by - 4, bx, by);
+        ctx.quadraticCurveTo(bx + 4, by - 4, bx + 10, by + flap);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // PLANE 2 (0.30x parallax): Hazy distant Norfolk rooftops & church tower silhouette
+      if (layers.far?.[0]) {
+        const farP = stCfg.farParallax ?? 0.30;
+        const farX = camDelta * (1 - farP) - 40;
+        ctx.save();
+        ctx.globalAlpha = 0.62;
+        ctx.drawImage(layers.far[0], farX, -24, worldW + 80, H);
+        ctx.restore();
+      }
+
+      // PLANE 3 (1.00x fighter-locked street plane!): Crisp 1862 Town Clock, high-street shopfronts & paving
+      if (layers.mg?.[0]) {
+        ctx.drawImage(layers.mg[0], 0, 0, worldW, H);
+      }
+
+      // Animated Sheringham Clock Festival bystanders & Folk Dance Banner with live combat reactivity!
+      const props = layers.props || {};
+      const hypeHit = (this.hitstopTimer > 0) || (this.p1?.comboCount >= 2) || (this.p2?.comboCount >= 2);
+      const isRoundStart = this.phase === 'roundCall' || this.phase === 'fightCall';
+      const isKo = this.phase === 'ko' || this.phase === 'roundEnd' || this.phase === 'matchOver';
+      const isSuper = this.superFlashTimer > 0;
+      const crowdDefs = [
+        { key: 'folkBanner',   frames: 4, cx: 180,  footY: 576, scale: 0.80, fps: 4.5, phase: 0.00, react: 'flutter' },
+        { key: 'townCrier',    frames: 4, cx: 305,  footY: 574, scale: 0.76, fps: 4.2, phase: 0.12, react: 'wince' },
+        { key: 'morrisTroupe', frames: 2, cx: 505,  footY: 576, scale: 0.72, fps: 3.4, phase: 0.33, react: 'duck' },
+        { key: 'lobsterCrowd', frames: 2, cx: 1155, footY: 560, scale: 0.62, fps: 3.2, phase: 0.67, react: 'duck' },
+        { key: 'morrisLead',   frames: 4, cx: 1340, footY: 594, scale: 0.74, fps: 4.8, phase: 0.48, react: 'duck' },
+        { key: 'pottyCrab',    frames: 4, cx: 1485, footY: 602, scale: 0.74, fps: 4.0, phase: 0.81, react: 'wince' },
+      ];
+      for (const bd of crowdDefs) {
+        const img = props[bd.key];
+        if (!img) continue;
+        const cw = img.width / bd.frames;
+        const ch = img.height;
+        const dw = cw * bd.scale;
+        const dh = ch * bd.scale;
+        const cheerBoost = (isRoundStart || isKo || hypeHit) ? 1.85 : 1.0;
+        const idx = Math.floor((tSec * bd.fps * cheerBoost + bd.phase * bd.frames)) % bd.frames;
+        const sx0 = idx * cw;
+
+        let bounceY = 0;
+        let tilt = 0;
+        if (bd.react === 'flutter') {
+          tilt = Math.sin(tSec * 2.2 + bd.phase * 6) * (hypeHit || isKo ? 0.045 : 0.022);
+        } else if (isSuper) {
+          bounceY = bd.react === 'duck' ? 8 : 3;
+          tilt = bd.react === 'wince' ? Math.sin(tSec * 26) * 0.04 : 0;
+        } else if (isRoundStart || isKo || hypeHit) {
+          bounceY = -Math.abs(Math.sin(tSec * 8.5 + bd.phase * 5)) * (isKo ? 11 : 7);
+        }
+
+        // Soft grounded contact shadow
+        ctx.save();
+        ctx.fillStyle = 'rgba(20, 26, 34, 0.30)';
+        ctx.beginPath();
+        ctx.ellipse(bd.cx, bd.footY - 2, dw * 0.34, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(bd.cx, bd.footY + bounceY);
+        if (tilt) ctx.rotate(tilt);
+        ctx.drawImage(img, sx0, 0, cw, ch, -dw / 2, -dh, dw, dh);
+        ctx.restore();
+      }
     } else {
       const stImg = assets.getStageImage(this.stage.id);
       if (stImg) {
@@ -6176,6 +6308,7 @@ export class FightingEngine {
         this.stage.ambient === 'mist' ? `rgba(196,181,253,${a.a * 0.72})` :
         this.stage.ambient === 'spray' ? `rgba(224,242,254,${a.a * 0.65})` :
         this.stage.ambient === 'steam' ? `rgba(255,255,255,${a.a * 0.65})` :
+        this.stage.ambient === 'confetti' ? (a.r > 2.3 ? `rgba(239,68,68,${a.a * 0.72})` : a.r > 1.8 ? `rgba(59,130,246,${a.a * 0.72})` : `rgba(253,224,71,${a.a * 0.78})`) :
         `rgba(255,236,180,${a.a})`;
       ctx.beginPath();
       ctx.arc(ax, a.y, this.stage.ambient === 'mist' ? a.r * 1.35 : a.r, 0, Math.PI * 2);
@@ -7736,6 +7869,32 @@ export class FightingEngine {
           ctx.beginPath();
           ctx.arc(lx, ly, 2.2 + (l % 3) * 1.1, 0, Math.PI * 2);
           ctx.fill();
+        }
+      } else if (this.stage.sheringhamParallax) {
+        // PLANE 5 (1.25x foreground parallax OVER fighters): A-frame festival signs, corner foliage & bunting!
+        const shLayers = assets.getStageLayers(this.stage.id);
+        if (shLayers?.fg?.[0]) {
+          const fgP = this.stage.layers?.fgParallax ?? 1.25;
+          const fgAlpha = this.stage.layers?.fgOpacity ?? 0.85;
+          const fgX = camDelta * (1 - fgP);
+          const sway = Math.sin(tSec * 1.45) * 3.5;
+          ctx.save();
+          ctx.globalAlpha = fgAlpha;
+          // Slight horizontal bleed so left/right camera extremes never expose a gap at corner trees/bunting
+          ctx.drawImage(shLayers.fg[0], fgX - 54 + sway, -6, this.worldWidth + 108, H + 12);
+          ctx.restore();
+        }
+        // Subtle fluttering red/white/blue festival bunting petals gliding past at 1.32x!
+        const petalCols = ['rgba(239,68,68,0.68)', 'rgba(255,255,255,0.72)', 'rgba(37,99,235,0.68)', 'rgba(250,204,21,0.72)'];
+        for (let p = 0; p < 10; p++) {
+          const px = clampedCamX - span / 2 + (((p * 184 - camDelta * 0.32 - tSec * (36 + (p % 4) * 10)) % span) + span) % span;
+          const py = (p * 73 + tSec * (22 + (p % 3) * 8)) % (H - 40) + 20;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(tSec * (1.6 + (p % 3) * 0.5) + p);
+          ctx.fillStyle = petalCols[p % petalCols.length];
+          ctx.fillRect(-4, -2, 8, 4);
+          ctx.restore();
         }
       } else {
         // Soft wispy road mist drifting faster across the very bottom curb

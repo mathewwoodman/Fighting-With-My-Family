@@ -3,7 +3,7 @@
 // Select screen: lazy-loads selectIdle / selectConfirm per hovered fighter.
 // Match launch: loads only the 2 selected fighters, 1 selected stage, and needed super props.
 
-import { FIGHTERS, STAGES } from './data.js?v=20261225k';
+import { FIGHTERS, STAGES } from './data.js?v=20261225l';
 
 const HW_SFX_IMAGES = [
   ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
@@ -108,7 +108,7 @@ class AssetManager {
         this._inFlight.delete(src);
         reject(new Error(`Failed to load ${src}`));
       };
-      img.src = src.includes('?') ? src : `${src}?v=20261225k`;
+      img.src = src.includes('?') ? src : `${src}?v=20261225l`;
     });
     this._inFlight.set(src, p);
     return p;
@@ -126,7 +126,7 @@ class AssetManager {
     onProgress?.(0);
     const manifests = await Promise.all(
       FIGHTERS.map(async (f) => {
-        const res = await fetch(`${f.manifestSrc}?v=20261225k`, { cache: 'no-store' });
+        const res = await fetch(`${f.manifestSrc}?v=20261225l`, { cache: 'no-store' });
         const manifest = await res.json();
         done++;
         onProgress?.(Math.min(1, done / estTotal));
@@ -241,15 +241,28 @@ class AssetManager {
       );
     }
     if (st.layers) {
-      if (!this.stageLayers[id]) this.stageLayers[id] = { bg: [], mg: [], fg: [], ready: false };
+      if (!this.stageLayers[id]) this.stageLayers[id] = { bg: [], far: [], mg: [], fg: [], props: {}, ready: false };
       const entry = this.stageLayers[id];
-      for (const key of ['bg', 'mg', 'fg']) {
+      if (!entry.far) entry.far = [];
+      if (!entry.props) entry.props = {};
+      for (const key of ['bg', 'far', 'mg', 'fg']) {
         const srcs = st.layers[key] || [];
         srcs.forEach((src, i) => {
           if (entry[key][i]) return;
           promises.push(
             this.loadImage(src).then((img) => {
               entry[key][i] = img;
+              onStep?.();
+            })
+          );
+        });
+      }
+      if (st.layers.props) {
+        Object.entries(st.layers.props).forEach(([pkey, src]) => {
+          if (entry.props[pkey]) return;
+          promises.push(
+            this.loadImage(src).then((img) => {
+              entry.props[pkey] = img;
               onStep?.();
             })
           );
@@ -401,7 +414,11 @@ class AssetManager {
     if (st) {
       if (!this.stages[st.id]) total += 1;
       if (st.layers && !this.stageLayers[st.id]?.ready) {
-        total += (st.layers.bg?.length || 0) + (st.layers.mg?.length || 0) + (st.layers.fg?.length || 0);
+        total += (st.layers.bg?.length || 0)
+          + (st.layers.far?.length || 0)
+          + (st.layers.mg?.length || 0)
+          + (st.layers.fg?.length || 0)
+          + Object.keys(st.layers.props || {}).length;
       }
     }
     if (needHW && !this._hwLoaded) total += HW_SFX_IMAGES.length;
