@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224i';
-import { assets } from './sprites.js?v=20261224i';
-import { sound } from './audio.js?v=20261224i';
-import { FighterAI } from './ai.js?v=20261224i';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224j';
+import { assets } from './sprites.js?v=20261224j';
+import { sound } from './audio.js?v=20261224j';
+import { FighterAI } from './ai.js?v=20261224j';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -2280,7 +2280,7 @@ export class FightingEngine {
           this.spawnCallout(f.x, f.y - 355, 'PACKED LIGHT!', '#fde047', 1.18);
         }
       }
-      // ========= CATHERINE: BOX, BOX! PIT STOP! (5 MAIN sheets = 296F + full-scale side-profile Mercedes F1 car, true cockpit seat, wheel-aligned pit crew & synced warp launch!) =========
+      // ========= CATHERINE: BOX, BOX! PIT STOP! (5 MAIN sheets = 390F + full-size side-profile Mercedes F1 car, full-scale 330px pit crew, 6 tyres & 3 alternating-direction rocket passes!) =========
       if (m.superKind === 'boxBoxPitStop') {
         const mf = f.moveFrame;
         const opp = f.slot === 1 ? this.p2 : this.p1;
@@ -2289,7 +2289,10 @@ export class FightingEngine {
           f.pitX = f.x;
           f.pitStartFacing = f.facing;
           f.inCockpit = false;
+          f.cockpitBlend = 0;
           f.pitLaunchHit = false;
+          f.pitPassHits = new Set();
+          f.hideOffscreen = false;
         }
         const pitX = f.pitX ?? f.x;
         const dir = f.pitStartFacing ?? f.facing;
@@ -2301,14 +2304,20 @@ export class FightingEngine {
         if (mf < 54) seg(0, 54, 'super_1');
         else if (mf < 96) seg(54, 96, 'super_2');
         else if (mf < 164) seg(96, 164, 'super_3');
-        else if (mf < 234) seg(164, 234, 'super_4');
-        else seg(234, 296, 'super_5');
+        else if (mf < 328) {
+          f.anim = 'super_4';
+          if (mf < 194) f.animFrame = Math.min(5, Math.floor(((mf - 164) / 30) * 6));
+          else f.animFrame = 6 + (Math.floor((mf - 194) / 4) % 7);
+        } else {
+          f.anim = 'super_5';
+          f.animFrame = Math.min(15, Math.floor(((mf - 328) / 62) * 16));
+        }
 
         if (mf === 1) {
           this.spawnCallout(pitX, this.stage.floorY - 340, 'BOX, BOX!', '#00d2be', 1.38);
           this.superEffects.push({
             kind: 'cathF1Car', owner: f, pitX, x: pitX - dir * 820, y: this.stage.floorY,
-            facing: dir, life: 233, maxLife: 233, behind: true,
+            facing: dir, life: 328, maxLife: 328, behind: true,
           });
           sound.play('hwCarPass');
         }
@@ -2320,7 +2329,7 @@ export class FightingEngine {
           f.grounded = false;
           f.inCockpit = false;
           f.cockpitBlend = 0;
-        } else if (mf >= 54 && mf < 234) {
+        } else if (mf >= 54 && mf < 328) {
           // Smoothly drop from full 1.0x standing/helmet-pull into crisp 0.72x seated cockpit scale!
           f.inCockpit = true;
           f.cockpitBlend = Math.min(1, (mf - 54) / 14);
@@ -2335,20 +2344,20 @@ export class FightingEngine {
         // Arrival brake skid pushes opponent cleanly into pit-lane distance!
         if (mf === 32 && opp && Math.abs(opp.x - pitX) < 580) {
           this.resolveHit(f, opp, {
-            id: 'pitSkid', damage: 44, chip: 6, hitstun: 36, blockstun: 14, hitstop: 6,
-            knockback: 290, launchY: -360, guardDmg: 10, otg: true, isSuperProp: true, sound: 'hwCrashLight',
+            id: 'pitSkid', damage: 36, chip: 5, hitstun: 36, blockstun: 14, hitstop: 5,
+            knockback: 260, launchY: -360, guardDmg: 10, otg: true, isSuperProp: true, sound: 'hwCrashLight',
           }, opp.x, opp.y - 120, 'heavy');
           this.triggerShake(12, 12);
         }
 
-        // 2x FULL-SIZE Mercedes pit crew mechanics (250x250) kneeling accurately at REAR (-371px) and FRONT (+275px) tyres!
+        // 2x FULL-SCALE adult Mercedes pit crew mechanics (330x330) kneeling accurately at REAR (-397px) and FRONT (+301px) tyres!
         if (mf === 94) {
           this.superEffects.push({
-            kind: 'cathPitCrew', x: pitX - dir * 371, y: this.stage.floorY + 2,
+            kind: 'cathPitCrew', x: pitX - dir * 397, y: this.stage.floorY + 2,
             facing: dir, life: 70, maxLife: 70,
           });
           this.superEffects.push({
-            kind: 'cathPitCrew', x: pitX + dir * 275, y: this.stage.floorY + 2,
+            kind: 'cathPitCrew', x: pitX + dir * 301, y: this.stage.floorY + 2,
             facing: -dir, life: 70, maxLife: 70,
           });
           sound.play('parry');
@@ -2391,40 +2400,75 @@ export class FightingEngine {
           this.triggerShake(6, 26);
         }
 
-        // Warp-stretch launch! BOTH car AND Catherine (locked inside cockpit!) rocket through opponent!
+        // 3 ALTERNATING-DIRECTION F1 ROCKET PASSES (East -> West -> East finisher!)
         const carFx = this.superEffects.find((e) => e.kind === 'cathF1Car' && e.owner === f);
-        if (mf === 194) {
-          this.superEffects.push({
-            kind: 'cathPitVfx', owner: f, phase: 'warp', x: pitX + dir * 320, y: this.stage.floorY - 40,
-            facing: dir, life: 36, maxLife: 36,
-          });
-          sound.play('warpSnap');
-          this.triggerShake(20, 18);
-          this.spawnCallout(this.cameraX, 168, 'LIGHTS OUT!', '#00d2be', 1.52);
-        }
-        if (mf >= 194 && mf < 234) {
-          const wt = Math.min(1, (mf - 194) / 34);
-          const launchX = pitX + dir * (wt * 1240);
+        const passes = [
+          { idx: 1, start: 194, end: 232, pDir: dir,  fromX: pitX,                     toX: this.cameraX + dir * 940,  dmg: 52, final: false, label: 'LIGHTS OUT!' },
+          { idx: 2, start: 242, end: 280, pDir: -dir, fromX: this.cameraX + dir * 940, toX: this.cameraX - dir * 940,  dmg: 52, final: false, label: 'DRS OPEN!' },
+          { idx: 3, start: 290, end: 328, pDir: dir,  fromX: this.cameraX - dir * 940, toX: this.cameraX + dir * 980,  dmg: 88, final: true,  label: 'CHECKERED FLAG!' },
+        ];
+        const activePass = passes.find((ps) => mf >= ps.start && mf < ps.end);
+        const inHairpinGap = (mf >= 232 && mf < 242) || (mf >= 280 && mf < 290);
+
+        if (activePass) {
+          f.hideOffscreen = false;
+          f.facing = activePass.pDir;
+          if (carFx) carFx.facing = activePass.pDir;
+          if (mf === activePass.start) {
+            this.superEffects = this.superEffects.filter((e) => !(e.kind === 'cathPitVfx' && e.owner === f && e.phase === 'warp'));
+            this.superEffects.push({
+              kind: 'cathPitVfx', owner: f, phase: 'warp',
+              x: activePass.fromX + activePass.pDir * 310, y: this.stage.floorY - 40,
+              facing: activePass.pDir, life: 38, maxLife: 38,
+            });
+            sound.play(activePass.idx === 1 ? 'warpSnap' : 'hwCarPass');
+            this.triggerShake(activePass.final ? 22 : 14, activePass.final ? 18 : 12);
+            this.spawnCallout(this.cameraX, 168, activePass.label, activePass.final ? '#fde047' : '#00d2be', activePass.final ? 1.56 : 1.42);
+          }
+          const wt = Math.min(1, (mf - activePass.start) / Math.max(1, activePass.end - activePass.start - 2));
+          const launchX = activePass.fromX + (activePass.toX - activePass.fromX) * wt;
           f.x = launchX;
-          if (carFx) carFx.x = launchX;
+          if (carFx) {
+            carFx.x = launchX;
+            carFx.hide = false;
+          }
           const warpFx = this.superEffects.find((e) => e.kind === 'cathPitVfx' && e.owner === f && e.phase === 'warp');
-          if (warpFx) warpFx.x = launchX + dir * 310;
-          if (!f.pitLaunchHit && opp && Math.abs(opp.x - (launchX + dir * 210)) < 240) {
-            f.pitLaunchHit = true;
+          if (warpFx) {
+            warpFx.x = launchX + activePass.pDir * 310;
+            warpFx.facing = activePass.pDir;
+          }
+          if (!f.pitPassHits.has(activePass.idx) && opp && Math.abs(opp.x - (launchX + activePass.pDir * 140)) < 250) {
+            f.pitPassHits.add(activePass.idx);
             this.resolveHit(f, opp, {
-              id: 'pitWarpLaunch', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
-              knockback: 720, launchY: -540, knockdown: true, wallBounce: true, guardDmg: 24,
-              otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
-            }, opp.x, opp.y - 140, 'heavy');
-            if (opp.state === 'hit' && opp.hp > 0) {
+              id: `pitPass${activePass.idx}`,
+              damage: activePass.dmg,
+              chip: activePass.final ? 14 : 8,
+              hitstun: activePass.final ? 46 : 62,
+              blockstun: 16,
+              hitstop: activePass.final ? 10 : 6,
+              knockback: activePass.final ? 680 : 120,
+              launchY: activePass.final ? -560 : -640,
+              knockdown: activePass.final,
+              wallBounce: activePass.final,
+              guardDmg: activePass.final ? 24 : 10,
+              otg: true,
+              isSuperProp: true,
+              sound: activePass.final ? 'hwCrashHeavy' : 'hwCrashLight',
+            }, opp.x, opp.y - 135, 'heavy');
+            if (activePass.final && opp.state === 'hit' && opp.hp > 0) {
               opp.spiralMode = 'horizontal';
               opp.spiralTimer = 54;
               opp.spiralAngle = 0;
               opp.setAnim(assets.getFighterAssets(opp.def.id)?.images?.flyingSpiral ? 'flyingSpiral' : 'hitAir', true);
             }
-            this.triggerShake(22, 20);
+            this.triggerShake(activePass.final ? 22 : 14, activePass.final ? 20 : 12);
           }
+        } else if (inHairpinGap) {
+          f.hideOffscreen = true;
+          if (carFx) carFx.hide = true;
+          if (mf === 232 || mf === 280) sound.play('hwCarPass');
         } else if (mf < 194 && carFx) {
+          carFx.hide = false;
           if (mf < 42) {
             const t = mf / 42;
             const ease = 1 - Math.pow(1 - t, 3);
@@ -2435,19 +2479,25 @@ export class FightingEngine {
         }
 
         // Trophy spawn-in back at pit spot at full 1.0x standing size!
-        if (mf === 234) {
+        if (mf === 328) {
+          f.hideOffscreen = false;
+          f.facing = dir;
           f.x = Math.max(this.stageLeft + 72, Math.min(this.stageRight - 72, pitX));
           f.y = this.stage.floorY;
           f.vy = 0;
           f.grounded = true;
           f.inCockpit = false;
+          f.cockpitBlend = 0;
           this.spawnCallout(f.x, f.y - 345, 'P1 FINISH!', '#fde047', 1.32);
           sound.play('cameraFlash');
-        } else if (mf > 234) {
+        } else if (mf > 328) {
+          f.hideOffscreen = false;
+          f.facing = dir;
           f.x = Math.max(this.stageLeft + 72, Math.min(this.stageRight - 72, pitX));
           f.y = this.stage.floorY;
           f.grounded = true;
           f.inCockpit = false;
+          f.cockpitBlend = 0;
         }
       }
       // ========= SEBASTIAN: FORE! BUGGY BLITZ (5 MAIN sheets = 318F — MP4-accurate lens laser, 34-ball ricochet barrage (25+ hits), mirrored buggy ride!) =========
@@ -3479,7 +3529,7 @@ export class FightingEngine {
     // Stage walls (left gravestones / right roadblock on Dunham Croft!)
     // Allow Janice to roll cleanly off-screen during her Avalanche Disaster pinball passes!
     const inAvalancheRoll = f.state === 'attack' && f.currentMove?.superKind === 'avalancheDisaster' && f.moveFrame >= 44 && f.moveFrame < 298;
-    const inPitLaunch = f.state === 'attack' && f.currentMove?.superKind === 'boxBoxPitStop' && f.moveFrame >= 194 && f.moveFrame < 234;
+    const inPitLaunch = f.state === 'attack' && f.currentMove?.superKind === 'boxBoxPitStop' && f.moveFrame >= 194 && f.moveFrame < 328;
     const inBuggyRide = f.state === 'attack' && f.currentMove?.superKind === 'foreBuggyBlitz' && f.moveFrame >= 208 && f.moveFrame < 268;
     if (!inAvalancheRoll && !inPitLaunch && !inBuggyRide) {
       if (f.x < this.stageLeft) {
@@ -7560,8 +7610,8 @@ export class FightingEngine {
     } else if (fx.kind === 'cathF1Car') {
       const strip = assets.getSfxImage('cathF1CarSide');
       const ow = fx.owner;
-      if (strip && ow) {
-        const elapsed = fx.maxLife - fx.life; // 0..233
+      if (strip && ow && !fx.hide) {
+        const elapsed = fx.maxLife - fx.life; // 0..328
         let fi = 4;
         let sx = 1.0;
         let shakeY = 0;
@@ -7576,10 +7626,11 @@ export class FightingEngine {
           fi = 7 + (Math.floor((elapsed - 164) / 4) % 3);
           shakeY = (Math.random() - 0.5) * 4;
         } else {
-          // F10..F11: Blazing rocket launch with crisp subtle 14% arcade acceleration stretch!
-          const wt = Math.min(1, (elapsed - 194) / 34);
+          // F10..F11: Blazing rocket launch with crisp subtle 14% stretch across all 3 alternating passes!
+          const passLocal = elapsed < 242 ? (elapsed - 194) : elapsed < 290 ? (elapsed - 242) : (elapsed - 290);
+          const wt = Math.min(1, Math.max(0, passLocal / 36));
           sx = 1.0 + Math.sin(wt * Math.PI) * 0.14;
-          fi = elapsed < 204 ? 10 : 11;
+          fi = passLocal < 10 ? 10 : 11;
         }
         ctx.translate(fx.x, fx.y + shakeY);
         ctx.scale(fx.facing * sx, 1);
@@ -7597,8 +7648,8 @@ export class FightingEngine {
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing, 1);
         ctx.filter = 'drop-shadow(0 6px 12px rgba(0, 0, 0, 0.42))';
-        // Full-size 250x250 kneeling adult mechanic aligned cleanly to the F1 front/rear tyres!
-        ctx.drawImage(strip, fi * 256, 0, 256, 256, -125, -227, 250, 250);
+        // Full-scale adult 330x330 kneeling mechanic aligned cleanly to the F1 front/rear tyres!
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -165, -299, 330, 330);
       }
     } else if (fx.kind === 'cathPitVfx') {
       const strip = assets.getSfxImage('cathPitVfx');
