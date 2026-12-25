@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261225r';
-import { assets } from './sprites.js?v=20261225r';
-import { sound } from './audio.js?v=20261225r';
-import { InputManager } from './input.js?v=20261225r';
-import { FightingEngine } from './engine.js?v=20261225r';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261225s';
+import { assets } from './sprites.js?v=20261225s';
+import { sound } from './audio.js?v=20261225s';
+import { InputManager } from './input.js?v=20261225s';
+import { FightingEngine } from './engine.js?v=20261225s';
 
 const $ = (id) => document.getElementById(id);
 
@@ -532,23 +532,28 @@ function syncHUD() {
 
   const ann = $('announcer');
   if (engine.bannerText) {
-    ann.classList.remove('hidden');
-    const isVic = engine.phase === 'roundOver' || engine.phase === 'matchOver' || engine.bannerText.includes('WINS') || engine.bannerText.includes('PERFECT');
     const isKo = engine.bannerText === 'K.O.!';
-    ann.classList.toggle('is-victory', isVic);
-    ann.classList.toggle('is-ko', isKo);
-    const main = $('announcer-main');
-    if (main.textContent !== engine.bannerText) {
-      main.textContent = engine.bannerText;
-      main.dataset.text = engine.bannerText;
-      main.style.color = engine.bannerColor;
-      main.style.animation = 'none';
-      void main.offsetWidth;
-      main.style.animation = '';
+    if (isKo && assets.koAnim) {
+      ann.classList.add('hidden');
+      ann.classList.remove('is-ko');
+    } else {
+      ann.classList.remove('hidden');
+      const isVic = engine.phase === 'roundOver' || engine.phase === 'matchOver' || engine.bannerText.includes('WINS') || engine.bannerText.includes('PERFECT');
+      ann.classList.toggle('is-victory', isVic);
+      ann.classList.toggle('is-ko', isKo);
+      const main = $('announcer-main');
+      if (main.textContent !== engine.bannerText) {
+        main.textContent = engine.bannerText;
+        main.dataset.text = engine.bannerText;
+        main.style.color = engine.bannerColor;
+        main.style.animation = 'none';
+        void main.offsetWidth;
+        main.style.animation = '';
+      }
+      const sub = $('announcer-sub');
+      sub.textContent = engine.bannerSub;
+      sub.classList.toggle('hidden', !engine.bannerSub);
     }
-    const sub = $('announcer-sub');
-    sub.textContent = engine.bannerSub;
-    sub.classList.toggle('hidden', !engine.bannerSub);
   } else {
     ann.classList.add('hidden');
   }

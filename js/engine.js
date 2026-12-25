@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225r';
-import { assets } from './sprites.js?v=20261225r';
-import { sound } from './audio.js?v=20261225r';
-import { FighterAI } from './ai.js?v=20261225r';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225s';
+import { assets } from './sprites.js?v=20261225s';
+import { sound } from './audio.js?v=20261225s';
+import { FighterAI } from './ai.js?v=20261225s';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -8098,6 +8098,72 @@ export class FightingEngine {
     if (this.superFlashTimer > 0 && this.superFlashOwner) {
       this.drawSuperCutIn(this.superFlashOwner);
     }
+
+    // Screen-space 12-frame KO animation (big & dead-center!)
+    if (this.phase === 'koSlow') {
+      this.drawKOAnim();
+    }
+  }
+
+  drawKOAnim() {
+    const img = assets.koAnim;
+    if (!img) return;
+    const ctx = this.ctx;
+    const W = GAME_CONFIG.width;
+    const H = GAME_CONFIG.height;
+    const age = this.koAge || 0;
+
+    // 4x3 sprite sheet cadence synced to 108-frame koSlow sequence:
+    // 0-2: fast K & O slide-in | 3: starburst slam hang | 4: ring shockwave | 5-7: crisp hold | 8-11: CRT scanline dissolve
+    let idx = 0;
+    if (age < 3) idx = 0;
+    else if (age < 6) idx = 1;
+    else if (age < 9) idx = 2;
+    else if (age < 19) idx = 3;
+    else if (age < 29) idx = 4;
+    else if (age < 44) idx = 5;
+    else if (age < 59) idx = 6;
+    else if (age < 74) idx = 7;
+    else if (age < 82) idx = 8;
+    else if (age < 90) idx = 9;
+    else if (age < 98) idx = 10;
+    else if (age < 107) idx = 11;
+    else return;
+
+    const cols = 4;
+    const rows = 3;
+    const cw = img.width / cols;
+    const ch = img.height / rows;
+    const sx = (idx % cols) * cw;
+    const sy = Math.floor(idx / cols) * ch;
+
+    // Big & dead-center: starburst in frame 3 kisses top/bottom of 720p cleanly, K/O glyphs span ~56% of screen width
+    let scale = 1.0;
+    if (idx === 3) {
+      const p = (age - 9) / 10;
+      scale = 1.07 - p * 0.07;
+    } else if (idx >= 4 && idx <= 7) {
+      scale = 1.0 + Math.sin(age * 0.22) * 0.015;
+    }
+    const dw = 900 * scale;
+    const dh = (dw * ch) / cw;
+
+    ctx.save();
+    // Subtle cyan back-halo pulse on the slam frame for extra punch
+    if (idx === 3) {
+      const ha = Math.max(0, 1 - (age - 9) / 10) * 0.42;
+      const g = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, 520);
+      g.addColorStop(0.0, `rgba(180, 255, 255, ${ha})`);
+      g.addColorStop(0.45, `rgba(0, 230, 255, ${ha * 0.55})`);
+      g.addColorStop(1.0, 'rgba(0, 200, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    // Crisp micro-shake during the starburst slam
+    const shX = idx === 3 ? (Math.sin(age * 2.9) * 5) : 0;
+    const shY = idx === 3 ? (Math.cos(age * 3.7) * 4) : 0;
+    ctx.drawImage(img, sx, sy, cw, ch, W * 0.5 - dw * 0.5 + shX, H * 0.5 - dh * 0.5 + shY, dw, dh);
+    ctx.restore();
   }
 
   drawSuperCutIn(f) {
