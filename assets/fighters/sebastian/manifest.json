@@ -78,7 +78,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": true,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 0.85
     },
     "dashBack": {
       "src": "assets/fighters/sebastian/dashBack.webp",
@@ -100,7 +101,8 @@
       "baselineY": 224,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.647
+      "scaleApplied": 0.647,
+      "drawScale": 0.86
     },
     "jump": {
       "src": "assets/fighters/sebastian/jump.webp",
@@ -155,7 +157,8 @@
       "baselineY": 224,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.694
+      "scaleApplied": 0.694,
+      "drawScale": 0.83
     },
     "lightPunch": {
       "src": "assets/fighters/sebastian/lightPunch.webp",
@@ -221,7 +224,8 @@
       "baselineY": 224,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.677
+      "scaleApplied": 0.677,
+      "drawScale": 0.88
     },
     "airPunch": {
       "src": "assets/fighters/sebastian/airPunch.webp",
@@ -288,7 +292,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.684
+      "scaleApplied": 0.684,
+      "drawScale": 0.88
     },
     "hitAir": {
       "src": "assets/fighters/sebastian/hitAir.webp",
@@ -299,7 +304,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 0.88
     },
     "hitAirFront": {
       "src": "assets/fighters/sebastian/hitAirFront.webp",
@@ -310,7 +316,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 0.82
     },
     "hitAirBack": {
       "src": "assets/fighters/sebastian/hitAirBack.webp",
@@ -321,7 +328,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 0.85
     },
     "guardBreak": {
       "src": "assets/fighters/sebastian/guardBreak.webp",
@@ -343,7 +351,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 0.77
     },
     "ko": {
       "src": "assets/fighters/sebastian/ko.webp",
@@ -354,7 +363,8 @@
       "baselineY": 224,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 0.74
     },
     "wakeup": {
       "src": "assets/fighters/sebastian/wakeup.webp",
@@ -365,7 +375,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.8
+      "scaleApplied": 0.8,
+      "drawScale": 1.0
     },
     "victory": {
       "src": "assets/fighters/sebastian/victory.webp",
@@ -388,7 +399,7 @@
       "fps": 13,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 0.88
+      "drawScale": 0.72
     },
     "special2": {
       "src": "assets/fighters/sebastian/special2.webp",

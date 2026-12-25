@@ -78,7 +78,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": true,
-      "scaleApplied": 0.796
+      "scaleApplied": 0.796,
+      "drawScale": 0.88
     },
     "dashBack": {
       "src": "assets/fighters/amelia/dashBack.webp",
@@ -101,7 +102,7 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.796,
-      "drawScale": 0.94
+      "drawScale": 0.85
     },
     "jump": {
       "src": "assets/fighters/amelia/jump.webp",
@@ -157,7 +158,7 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.796,
-      "drawScale": 0.94
+      "drawScale": 0.82
     },
     "lightPunch": {
       "src": "assets/fighters/amelia/lightPunch.webp",
@@ -223,7 +224,8 @@
       "baselineY": 224,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.796
+      "scaleApplied": 0.796,
+      "drawScale": 0.88
     },
     "airPunch": {
       "src": "assets/fighters/amelia/airPunch.webp",
@@ -324,7 +326,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.796
+      "scaleApplied": 0.796,
+      "drawScale": 0.85
     },
     "guardBreak": {
       "src": "assets/fighters/amelia/guardBreak.webp",
@@ -347,7 +350,7 @@
       "fps": 14,
       "loop": false,
       "scaleApplied": 0.796,
-      "drawScale": 0.78
+      "drawScale": 0.74
     },
     "ko": {
       "src": "assets/fighters/amelia/ko.webp",
@@ -359,7 +362,7 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.796,
-      "drawScale": 0.81
+      "drawScale": 1.0
     },
     "wakeup": {
       "src": "assets/fighters/amelia/wakeup.webp",
@@ -370,7 +373,8 @@
       "baselineY": 224,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.796
+      "scaleApplied": 0.796,
+      "drawScale": 1.0
     },
     "victory": {
       "src": "assets/fighters/amelia/victory.webp",
@@ -480,7 +484,8 @@
       "baselineY": 224,
       "fps": 16,
       "loop": true,
-      "scaleApplied": 0.713
+      "scaleApplied": 0.713,
+      "drawScale": 0.86
     },
     "super_1": {
       "src": "assets/fighters/amelia/super_1.webp",
