@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224h';
-import { assets } from './sprites.js?v=20261224h';
-import { sound } from './audio.js?v=20261224h';
-import { FighterAI } from './ai.js?v=20261224h';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261224i';
+import { assets } from './sprites.js?v=20261224i';
+import { sound } from './audio.js?v=20261224i';
+import { FighterAI } from './ai.js?v=20261224i';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -2312,21 +2312,24 @@ export class FightingEngine {
           });
           sound.play('hwCarPass');
         }
-        // Leap cleanly upward holding helmet into cockpit on F11..F15!
+        // Full-scale jump-in! Only transition into cockpit-fit scale as she drops into the seat on super_2 (mf 54..68)!
         if (mf >= 28 && mf < 54) {
           const lt = (mf - 28) / 26;
           f.y = this.stage.floorY - Math.sin(lt * Math.PI) * 118;
           f.vy = 0;
           f.grounded = false;
           f.inCockpit = false;
+          f.cockpitBlend = 0;
         } else if (mf >= 54 && mf < 234) {
-          // Seated cleanly INSIDE the Mercedes F1 open cockpit!
+          // Smoothly drop from full 1.0x standing/helmet-pull into crisp 0.72x seated cockpit scale!
           f.inCockpit = true;
+          f.cockpitBlend = Math.min(1, (mf - 54) / 14);
           f.y = this.stage.floorY;
           f.vy = 0;
           f.grounded = false;
         } else {
           f.inCockpit = false;
+          f.cockpitBlend = 0;
         }
 
         // Arrival brake skid pushes opponent cleanly into pit-lane distance!
@@ -2338,40 +2341,42 @@ export class FightingEngine {
           this.triggerShake(12, 12);
         }
 
-        // 2x Mercedes pit crew mechanics kneel precisely at REAR (-344px) and FRONT (+248px) wheel nuts!
-        if (mf === 96) {
+        // 2x FULL-SIZE Mercedes pit crew mechanics (250x250) kneeling accurately at REAR (-371px) and FRONT (+275px) tyres!
+        if (mf === 94) {
           this.superEffects.push({
-            kind: 'cathPitCrew', x: pitX - dir * 344, y: this.stage.floorY + 4,
-            facing: dir, life: 68, maxLife: 68,
+            kind: 'cathPitCrew', x: pitX - dir * 371, y: this.stage.floorY + 2,
+            facing: dir, life: 70, maxLife: 70,
           });
           this.superEffects.push({
-            kind: 'cathPitCrew', x: pitX + dir * 248, y: this.stage.floorY + 4,
-            facing: -dir, life: 68, maxLife: 68,
+            kind: 'cathPitCrew', x: pitX + dir * 275, y: this.stage.floorY + 2,
+            facing: -dir, life: 70, maxLife: 70,
           });
           sound.play('parry');
-          this.spawnCallout(pitX, this.stage.floorY - 265, 'FRESH TYRES!', '#fde047', 1.18);
+          this.spawnCallout(pitX, this.stage.floorY - 275, 'FRESH TYRES!', '#fde047', 1.18);
         }
 
-        // Launch 3x bouncing old F1 tyres eastward cleanly from the FRONT wheel (+195px)!
-        if (mf === 112 || mf === 126 || mf === 140) {
-          const tyreVx = dir * (740 + (mf === 140 ? 90 : 0));
+        // Launch 6x bouncing discarded F1 tyres eastward from the FRONT wheel (+195px) with varied speed & bounce arcs!
+        if (mf >= 106 && mf <= 156 && (mf - 106) % 10 === 0) {
+          const idx = Math.floor((mf - 106) / 10);
+          const tyreVx = dir * (660 + (idx % 3) * 115 + (idx === 5 ? 90 : 0));
+          const tyreVy = -(330 + (idx % 2) * 115);
           this.projectiles.push({
             owner: f.slot,
             def: {
-              name: 'OLD TYRE', kind: 'cathF1Tyre', height: 'low', gravity: 1380,
-              damage: 34, chip: 5, hitstun: 34, blockstun: 12, hitstop: 4,
-              knockback: 110, launchY: -500, guardDmg: 6, otg: true, isSuperProp: true,
+              name: 'OLD TYRE', kind: 'cathF1Tyre', height: 'low', gravity: 1360,
+              damage: 18, chip: 3, hitstun: 34, blockstun: 11, hitstop: 3,
+              knockback: 72, launchY: -470, guardDmg: 4, otg: true, isSuperProp: true,
               sound: 'hwCrashLight',
             },
             kind: 'cathF1Tyre',
             x: pitX + dir * 195,
             y: this.stage.floorY - 64,
             vx: tyreVx,
-            vy: -380,
+            vy: tyreVy,
             facing: dir,
             radius: 40,
-            life: 110,
-            maxLife: 110,
+            life: 120,
+            maxLife: 120,
             rot: 0,
             hitsLeft: 1,
             hitCooldown: 0,
@@ -6077,7 +6082,8 @@ export class FightingEngine {
     if (!fAssets) return;
     const animMeta = fAssets?.manifest?.animations?.[f.anim];
     const inCockpit = !!(f.inCockpit && f.def.id === 'catherine' && f.state === 'attack' && f.currentMove?.superKind === 'boxBoxPitStop');
-    const scale = GAME_CONFIG.drawScale * (animMeta?.drawScale || 1) * (inCockpit ? 0.56 : 1);
+    const cBlend = inCockpit ? (f.cockpitBlend ?? 1) : 0;
+    const scale = GAME_CONFIG.drawScale * (animMeta?.drawScale || 1) * (inCockpit ? (1 - 0.28 * cBlend) : 1);
 
     // Draw crimson ghost after-image echoes behind Mat during DUEL OF THE FATES flurry!
     if (f.afterImages && f.afterImages.length > 0) {
@@ -6125,8 +6131,8 @@ export class FightingEngine {
     const sy = Math.floor(fi / cols) * ch;
 
     ctx.save();
-    if (inCockpit) {
-      // Clip hips & legs neatly inside the Mercedes F1 sidepod cockpit rim!
+    if (inCockpit && cBlend >= 0.45) {
+      // Clip hips & legs neatly inside the Mercedes F1 sidepod cockpit rim once seated!
       const clipBottom = this.stage.floorY - 126;
       ctx.beginPath();
       ctx.rect(f.x - 180, -400, 360, clipBottom + 400);
@@ -6138,7 +6144,7 @@ export class FightingEngine {
       : (inCockpit && f.moveFrame >= 164 && f.moveFrame < 196 ? 2.6 : 0);
     const jx = chargeShake ? (Math.random() - 0.5) * chargeShake * 2 : 0;
     const jy = chargeShake ? (Math.random() - 0.5) * chargeShake * 1.4 : 0;
-    const seatOffY = inCockpit ? -30 : 0;
+    const seatOffY = inCockpit ? (-14 * cBlend) : 0;
     ctx.translate(f.x + jx, f.y + seatOffY + jy);
 
     // Growing organic body-shaped glowing aura behind the charging fighter (never lingers when interrupted!)
@@ -7570,9 +7576,9 @@ export class FightingEngine {
           fi = 7 + (Math.floor((elapsed - 164) / 4) % 3);
           shakeY = (Math.random() - 0.5) * 4;
         } else {
-          // F10..F11: Blazing rocket launch with dynamic horizontal warp stretch!
+          // F10..F11: Blazing rocket launch with crisp subtle 14% arcade acceleration stretch!
           const wt = Math.min(1, (elapsed - 194) / 34);
-          sx = 1.0 + Math.sin(wt * Math.PI) * 0.72;
+          sx = 1.0 + Math.sin(wt * Math.PI) * 0.14;
           fi = elapsed < 204 ? 10 : 11;
         }
         ctx.translate(fx.x, fx.y + shakeY);
@@ -7590,9 +7596,9 @@ export class FightingEngine {
         const fi = Math.min(15, Math.floor(p * 16));
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing, 1);
-        ctx.filter = 'drop-shadow(0 5px 10px rgba(0, 0, 0, 0.42))';
-        // Crisp 165x165 kneeling mechanic aligned right on the F1 front/rear wheel nuts!
-        ctx.drawImage(strip, fi * 256, 0, 256, 256, -83, -150, 165, 165);
+        ctx.filter = 'drop-shadow(0 6px 12px rgba(0, 0, 0, 0.42))';
+        // Full-size 250x250 kneeling adult mechanic aligned cleanly to the F1 front/rear tyres!
+        ctx.drawImage(strip, fi * 256, 0, 256, 256, -125, -227, 250, 250);
       }
     } else if (fx.kind === 'cathPitVfx') {
       const strip = assets.getSfxImage('cathPitVfx');
@@ -7605,8 +7611,9 @@ export class FightingEngine {
         else if (fx.phase === 'exhaust') fi = 6 + Math.min(5, Math.floor(p * 6));
         else {
           fi = 12 + Math.min(3, Math.floor(p * 4));
-          dw = 760;
-          dh = 340;
+          dw = 720;
+          dh = 310;
+          ctx.globalAlpha = 0.78;
         }
         ctx.translate(fx.x, fx.y);
         ctx.scale(fx.facing, 1);
