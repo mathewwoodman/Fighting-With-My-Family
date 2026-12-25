@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225g';
-import { assets } from './sprites.js?v=20261225g';
-import { sound } from './audio.js?v=20261225g';
-import { FighterAI } from './ai.js?v=20261225g';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225j';
+import { assets } from './sprites.js?v=20261225j';
+import { sound } from './audio.js?v=20261225j';
+import { FighterAI } from './ai.js?v=20261225j';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -79,6 +79,20 @@ class Fighter {
     this.spiralAngle = 0;
     this.spiralMode = null;
     this.otgHitUsed = false;
+    this.projCooldown = 0;
+    this.projLastKind = null;
+    this.projSpamCount = 0;
+    this.projSpamDecayTimer = 0;
+    this.avalancheCamX = null;
+    this.avalancheCapturedOpp = false;
+    this.avalancheTickCount = 0;
+    this.avalancheLastTickFrame = -999;
+    this.snowCaptured = false;
+    this.snowCapturer = null;
+    this.snowRollAngle = 0;
+    this.snowRollScale = 1;
+    this.snowRollOffsetX = 0;
+    this.snowRollOffsetY = 0;
   }
 
   get isAttacking() {
@@ -153,8 +167,9 @@ class Fighter {
     let hb = m.hitbox || (m.meleeHitbox && this.moveFrame < m.startup + 6 ? m.meleeHitbox : null);
     if (m.type === 'multiSuper' && Array.isArray(m.hitSchedule) && Array.isArray(m.hitboxes)) {
       let activeIdx = -1;
+      const win = m.hitWindow ? m.hitWindow - 1 : 5;
       for (let i = 0; i < m.hitSchedule.length; i++) {
-        if (this.moveFrame >= m.hitSchedule[i] && this.moveFrame <= m.hitSchedule[i] + 5) {
+        if (this.moveFrame >= m.hitSchedule[i] && this.moveFrame <= m.hitSchedule[i] + win) {
           activeIdx = i;
           break;
         }
@@ -379,6 +394,79 @@ export class FightingEngine {
     return this.stage?.centerX ?? this.worldWidth / 2;
   }
 
+  getAvalancheMeta(m) {
+    const rollStart = m?.rollStart ?? 48;
+    const rollEnd = m?.rollEnd ?? 466;
+    const totalF = m ? ((m.startup || 0) + (m.active || 0) + (m.recovery || 0)) : 538;
+    return { rollStart, rollEnd, totalF };
+  }
+
+  isInAvalancheRoll(f) {
+    if (!f || f.state !== 'attack' || f.currentMove?.superKind !== 'avalancheDisaster') return false;
+    const { rollStart, rollEnd } = this.getAvalancheMeta(f.currentMove);
+    return f.moveFrame >= rollStart && f.moveFrame < rollEnd;
+  }
+
+  canCastNormalProjectile(f, moveKey, wantEX) {
+    const isSpecialKey = ['special1', 'special2', 'specialUp', 'specialDown'].includes(moveKey);
+    if (!isSpecialKey) return true;
+    const willEX = wantEX && f.meter >= GAME_CONFIG.exCost;
+    if (willEX) return true; // EX projectiles bypass normal cap & cooldown
+    const move = getMoveData(f.def, moveKey);
+    if (!move || move.type !== 'projectile' || !move.projectile) return true;
+    if ((f.projCooldown || 0) > 0) return false;
+    const hasActiveNormal = this.projectiles.some((pr) =>
+      pr.owner === f.slot &&
+      !pr.reflected &&
+      !pr.def?.isEX &&
+      !pr.def?.isSuperProp &&
+      pr.kind !== 'paniniSticker' &&
+      pr.kind !== 'superStar' &&
+      pr.kind !== 'paulItem'
+    );
+    return !hasActiveNormal;
+  }
+
+  applyNormalProjExitCooldown(pr) {
+    if (!pr || pr.reflected || pr.def?.isEX || pr.def?.isSuperProp) return;
+    if (pr.kind === 'paniniSticker' || pr.kind === 'superStar' || pr.kind === 'paulItem') return;
+    const ownerF = pr.owner === 1 ? this.p1 : this.p2;
+    if (ownerF) ownerF.projCooldown = Math.max(ownerF.projCooldown || 0, 18);
+  }
+
+  releaseSnowCaptured(opp, attacker, launchDir, isKO = false) {
+    if (!opp || !opp.snowCaptured) return;
+    opp.snowCaptured = false;
+    opp.snowCapturer = null;
+    opp.hideOffscreen = false;
+    opp.throwData = null;
+    opp.snowRollAngle = 0;
+    opp.snowRollScale = 1;
+    opp.snowRollOffsetX = 0;
+    opp.snowRollOffsetY = 0;
+    const dir = launchDir || (attacker ? (opp.x >= attacker.x ? 1 : -1) : 1);
+    const minX = this.stageLeft + 90;
+    const maxX = this.stageRight - 90;
+    let outX = opp.x;
+    if (attacker && Math.abs(outX - attacker.x) < 120) {
+      outX = attacker.x + dir * 130;
+    }
+    opp.x = Math.max(minX, Math.min(maxX, outX));
+    opp.y = this.stage.floorY - 95;
+    opp.grounded = false;
+    opp.state = isKO ? 'knockdown' : 'hit';
+    opp.stunTimer = isKO ? 0 : 48;
+    opp.knockdownTimer = isKO ? 90 : 0;
+    opp.vx = dir * 480;
+    opp.vy = isKO ? -620 : -720;
+    opp.invulnTimer = 0;
+    if (attacker) {
+      opp.facing = opp.x <= attacker.x ? 1 : -1;
+      attacker.avalancheCapturedOpp = false;
+    }
+    opp.setAnim(isKO ? 'ko' : 'hitAir', true);
+  }
+
   startMatch({ mode, p1Id, p2Id, stageId, difficulty = 'normal', roundTime = 99 }) {
     this.mode = mode;
     this.difficulty = difficulty;
@@ -480,6 +568,21 @@ export class FightingEngine {
       f.spawnedVehicles = null;
       f.otgHitUsed = false;
       f.beamAlpha = 1;
+      f.projCooldown = 0;
+      f.projLastKind = null;
+      f.projSpamCount = 0;
+      f.projSpamDecayTimer = 0;
+      f.avalancheCamX = null;
+      f.avalancheCapturedOpp = false;
+      f.avalancheTickCount = 0;
+      f.avalancheLastTickFrame = -999;
+      f.avalancheOppDmg = 0;
+      f.snowCaptured = false;
+      f.snowCapturer = null;
+      f.snowRollAngle = 0;
+      f.snowRollScale = 1;
+      f.snowRollOffsetX = 0;
+      f.snowRollOffsetY = 0;
     }
 
     this.projectiles = [];
@@ -555,7 +658,20 @@ export class FightingEngine {
         this.phaseTimer = 1;
       }
       this.cameraZoom += (1.13 - this.cameraZoom) * 0.06;
-      const midX = (this.p1.x + this.p2.x) * 0.5;
+      const p1Av = this.isInAvalancheRoll(this.p1) && this.p1.avalancheCamX != null;
+      const p2Av = this.isInAvalancheRoll(this.p2) && this.p2.avalancheCamX != null;
+      const rawMidX = p1Av && p2Av
+        ? (this.p1.avalancheCamX + this.p2.avalancheCamX) * 0.5
+        : p1Av
+          ? this.p1.avalancheCamX
+          : p2Av
+            ? this.p2.avalancheCamX
+            : ((this.p1.hideOffscreen && this.p1.avalancheCamX != null ? this.p1.avalancheCamX : this.p1.x)
+               + (this.p2.hideOffscreen && this.p2.avalancheCamX != null ? this.p2.avalancheCamX : this.p2.x)) * 0.5;
+      const W = GAME_CONFIG.width;
+      const midX = this.worldWidth > W
+        ? Math.max(W / 2, Math.min(this.worldWidth - W / 2, rawMidX))
+        : Math.max(540, Math.min(740, rawMidX));
       this.cameraX += (midX - this.cameraX) * 0.08;
       if (this.slowMoCounter % 3 !== 0 && this.phaseTimer > 0) {
         this.updateParticles();
@@ -566,9 +682,15 @@ export class FightingEngine {
       }
     } else {
       this.cameraZoom += (1 - this.cameraZoom) * 0.1;
-      const p1Av = this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 44 && this.p1.moveFrame < 298;
-      const p2Av = this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 44 && this.p2.moveFrame < 298;
-      const midX = p1Av && !p2Av ? this.p2.x : p2Av && !p1Av ? this.p1.x : (this.p1.x + this.p2.x) * 0.5;
+      const p1Av = this.isInAvalancheRoll(this.p1);
+      const p2Av = this.isInAvalancheRoll(this.p2);
+      const midX = p1Av && p2Av
+        ? ((this.p1.avalancheCamX ?? this.p1.x) + (this.p2.avalancheCamX ?? this.p2.x)) * 0.5
+        : p1Av
+          ? (this.p1.avalancheCamX ?? this.p2.x)
+          : p2Av
+            ? (this.p2.avalancheCamX ?? this.p1.x)
+            : (this.p1.x + this.p2.x) * 0.5;
       const W = GAME_CONFIG.width;
       const targetCam = this.worldWidth > W
         ? Math.max(W / 2, Math.min(this.worldWidth - W / 2, midX))
@@ -709,9 +831,9 @@ export class FightingEngine {
 
     // Control fighters
     if (this.phase === 'fight') {
-      const p1Ctrl = this.p1.isCpu ? this.ai1.think(this.p1, this.p2, this.projectiles) : this.readHuman(this.input.p1, this.p1);
+      const p1Ctrl = this.p1.isCpu ? this.ai1.think(this.p1, this.p2, this.projectiles, null, this.hazards) : this.readHuman(this.input.p1, this.p1);
       const p2Ctrl = this.p2.isCpu
-        ? this.ai2.think(this.p2, this.p1, this.projectiles, this.mode === 'training' ? this.training.dummyMode : null)
+        ? this.ai2.think(this.p2, this.p1, this.projectiles, this.mode === 'training' ? this.training.dummyMode : null, this.hazards)
         : this.readHuman(this.input.p2, this.p2);
 
       this.applyControl(this.p1, this.p2, p1Ctrl);
@@ -766,7 +888,7 @@ export class FightingEngine {
         }
       }
       if (f.state !== 'block' && f.guard < GAME_CONFIG.maxGuard) {
-        f.guard = Math.min(GAME_CONFIG.maxGuard, f.guard + 0.14);
+        f.guard = Math.min(GAME_CONFIG.maxGuard, f.guard + 0.26);
       }
     }
 
@@ -871,7 +993,7 @@ export class FightingEngine {
         if (!ctrl.holdSpecial) {
           const sp = f.specialPending;
           f.specialPending = null;
-          if (f.startMove(sp.dirKey, false, sp.chargeDir)) {
+          if (this.canCastNormalProjectile(f, sp.dirKey, false) && f.startMove(sp.dirKey, false, sp.chargeDir)) {
             return;
           }
         } else {
@@ -882,7 +1004,7 @@ export class FightingEngine {
           if (f.specialPending.frames >= 9) {
             const sp = f.specialPending;
             f.specialPending = null;
-            if (f.startMove(sp.dirKey, true, sp.chargeDir)) {
+            if (this.canCastNormalProjectile(f, sp.dirKey, true) && f.startMove(sp.dirKey, true, sp.chargeDir)) {
               if (f.currentMove?.isEX) this.triggerExBurst(f);
               return;
             }
@@ -892,10 +1014,10 @@ export class FightingEngine {
       }
     }
 
-    // Street Fighter III / 6 Just-Parry window: crisp 4-frame Perfect Block on fresh Back tap (anti-mash cooldown)
+    // Street Fighter III / 6 Just-Parry window: crisp 6-frame Perfect Block on fresh Back tap (anti-mash cooldown)
     if (f.parryCooldown > 0) f.parryCooldown--;
     if (dirs.back && !f.prevBackHeld && !f.parryCooldown) {
-      f.justBlockTimer = 4;
+      f.justBlockTimer = 6;
       f.parryCooldown = 14;
     } else if (f.justBlockTimer > 0) {
       f.justBlockTimer--;
@@ -913,7 +1035,7 @@ export class FightingEngine {
           f.specialPending = { frames: 0, dirKey: moveKey, chargeDir };
           return;
         }
-        if (f.startMove(moveKey, wantEX, chargeDir)) {
+        if (this.canCastNormalProjectile(f, moveKey, wantEX) && f.startMove(moveKey, wantEX, chargeDir)) {
           if (moveKey === 'super') this.triggerSuperFlash(f);
           else if (f.currentMove?.isEX) this.triggerExBurst(f);
           return;
@@ -975,8 +1097,13 @@ export class FightingEngine {
       f.airDashLeft = f.def.airDash ? 1 : 0;
     }
 
-    // Blocking readiness when holding back
-    if (dirs.back && (opp.isAttacking || this.projectiles.some((pr) => pr.owner !== f.slot && Math.abs(pr.x - f.x) < 340))) {
+    // Blocking readiness when holding back (attacks, incoming projectiles, or nearby enemy ground hazards)
+    if (
+      dirs.back &&
+      (opp.isAttacking ||
+        this.projectiles.some((pr) => pr.owner !== f.slot && Math.abs(pr.x - f.x) < 420) ||
+        this.hazards.some((h) => h.owner !== f.slot && h.life > 0 && Math.abs(h.x - f.x) < (h.w || 140) * 0.55 + 140))
+    ) {
       f.isBlocking = true;
       f.blockLow = dirs.down;
     }
@@ -1013,7 +1140,7 @@ export class FightingEngine {
         f.specialPending = { frames: 0, dirKey: moveKey, chargeDir };
         return;
       }
-      if (moveKey && f.startMove(moveKey, wantEX, chargeDir)) {
+      if (moveKey && this.canCastNormalProjectile(f, moveKey, wantEX) && f.startMove(moveKey, wantEX, chargeDir)) {
         if (moveKey === 'super') {
           this.triggerSuperFlash(f);
         } else if (f.currentMove?.isEX) {
@@ -1404,6 +1531,16 @@ export class FightingEngine {
     if (f.slowTimer > 0) {
       f.slowTimer--;
     }
+    if (f.projCooldown > 0) {
+      f.projCooldown--;
+    }
+    if (f.projSpamDecayTimer > 0) {
+      f.projSpamDecayTimer--;
+      if (f.projSpamDecayTimer === 0) {
+        f.projSpamCount = 0;
+        f.projLastKind = null;
+      }
+    }
     if (f.gear2Timer > 0) {
       f.gear2Timer--;
       if (this.frameCount % 4 === 0) {
@@ -1674,7 +1811,7 @@ export class FightingEngine {
         }
       }
       // Gentle cinematic pacing (~20% slower, zero desync on hardcoded triggers!) for super sequences
-      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates' && m.superKind !== 'packingLight' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
+      if (f.currentMoveKey === 'super' && m.superKind !== 'avalancheDisaster' && m.superKind !== 'erasEncore' && m.superKind !== 'millwallSuper' && m.superKind !== 'phasersToBrick' && m.superKind !== 'duelOfFates' && m.superKind !== 'packingLight' && m.superKind !== 'boxBoxPitStop' && m.superKind !== 'foreBuggyBlitz' && m.superKind !== 'batterBlitzComet') {
         f._superPaceTick = (f._superPaceTick || 0) + 1;
         if (f._superPaceTick % 5 === 0) {
           f.vx = 0;
@@ -1697,15 +1834,10 @@ export class FightingEngine {
         const nf = fMeta?.frames || 16;
         f.animFrame = Math.min(nf - 1, Math.floor(segT * nf));
       }
-      // Spawn projectile at exact frame (+ staggered 2nd shot for EX twin projectiles!)
+      // Spawn projectile at exact frame
       if ((m.type === 'projectile' || m.type === 'superProjectile') && !f.spawnedProjectile && f.moveFrame >= (m.spawnFrame || m.startup)) {
         f.spawnedProjectile = true;
         this.spawnProjectile(f, m.projectile);
-        if (m.sound) sound.play(m.sound);
-      }
-      if (m.doubleProjectileDelay && f.spawnedProjectile && !f.spawnedProjectile2 && f.moveFrame >= (m.spawnFrame || m.startup) + m.doubleProjectileDelay) {
-        f.spawnedProjectile2 = true;
-        this.spawnProjectile(f, { ...m.projectile, offsetY: (m.projectile.offsetY || -180) - 24 });
         if (m.sound) sound.play(m.sound);
       }
       // Spawn floor traps / hazards (Andrew LEGO Spill, Paul Luggage Drop, Amelia Pantry Slip)
@@ -1803,7 +1935,7 @@ export class FightingEngine {
         }
       }
       if (m.id === 'hulkamaniaBigBoot' && f.moveFrame >= 11 && f.moveFrame <= 22) {
-        f.vx = f.facing * (m.isEX ? 640 : 560);
+        f.vx = f.facing * (m.isEX ? 580 : 440);
         if (f.moveFrame % 2 === 0) {
           f.afterImages.push({
             x: f.x, y: f.y, facing: f.facing,
@@ -1816,7 +1948,7 @@ export class FightingEngine {
         }
       }
       // Dale 5S 'MILL!!!' Roar — unclipped electric-blue sonic boom shockwave!
-      if (m.id === 'millwallRoar' && !f.bigBootTriggered && f.moveFrame >= (m.startup || 10)) {
+      if (m.id === 'millRoar' && !f.bigBootTriggered && f.moveFrame >= (m.startup || 10)) {
         f.bigBootTriggered = true;
         this.superEffects.push({
           kind: 'sonicBoomWave',
@@ -1934,40 +2066,48 @@ export class FightingEngine {
           });
         }
       }
-      // ========= JANICE: AVALANCHE DISASTER (strictly sequential passes with clean off-screen beats!) =========
+      // ========= JANICE: AVALANCHE DISASTER (538F slower readable passes + unblocked-only snowball capture!) =========
       if (m.superKind === 'avalancheDisaster') {
-        const leftEdge = Math.max(this.stageLeft + 24, this.cameraX - GAME_CONFIG.width * 0.56);
-        const rightEdge = Math.min(this.stageRight - 24, this.cameraX + GAME_CONFIG.width * 0.56);
+        const av = this.getAvalancheMeta(m);
+        const camBase = f.avalancheCamX ?? this.cameraX;
+        const leftEdge = Math.max(this.stageLeft + 24, camBase - GAME_CONFIG.width * 0.56);
+        const rightEdge = Math.min(this.stageRight - 24, camBase + GAME_CONFIG.width * 0.56);
         if (f.moveFrame === 1) {
           f.avalancheStartX = f.x;
           f.avalancheStartDir = f.facing;
+          f.avalancheCamX = this.cameraX;
           f.avalancheHits = new Set();
+          f.avalancheCapturedOpp = false;
+          f.avalancheTickCount = 0;
+          f.avalancheLastTickFrame = -999;
+          f.avalancheOppDmg = 0;
           f.hideOffscreen = false;
           // Clear any stray snowball projectile so strictly ONE snowball exists on screen!
           this.projectiles = this.projectiles.filter((pr) => pr.kind !== 'snowball');
         }
-        // Opening trip into snowball (0..44)
-        if (f.moveFrame < 44) {
+        // Opening trip into snowball (0..48)
+        if (f.moveFrame < av.rollStart) {
           f.anim = 'super_1';
-          f.animFrame = Math.min(15, Math.floor((f.moveFrame / 44) * 16));
+          f.animFrame = Math.min(15, Math.floor((f.moveFrame / av.rollStart) * 16));
           f.hideOffscreen = false;
           f.snowRollAngle = 0;
           f.snowScale = 1;
         }
-        // 4 strictly sequential passes with 14-frame off-screen pauses between each pass!
-        // Pass 1 (44..92):  rolls RIGHT off-screen (super_2 F0..7)
-        // Gap    (92..106): hidden off-screen
-        // Pass 2 (106..158): rolls LEFT off-screen (+bushes & street sign! super_2 F8..15)
-        // Gap    (158..172): hidden off-screen
-        // Pass 3 (172..226): rolls RIGHT off-screen (+fluffy white Poochon! super_3 F0..7)
-        // Gap    (226..240): hidden off-screen
-        // Pass 4 (240..298): COLOSSAL boulder slams LEFT -> launches opponent SKY-HIGH! (super_3 F8..15)
+        // 4 strictly sequential slower passes with 14-frame off-screen pauses between each pass:
+        // P0 (48..131, 84F):  rolls +baseDir (super_2 F0..7, spin 0.062)
+        // Gap (132..145, 14F): hidden off-screen
+        // P1 (146..237, 92F): rolls -baseDir (+bushes & street sign! super_2 F8..15, spin 0.068)
+        // Gap (238..251, 14F): hidden off-screen
+        // P2 (252..347, 96F): rolls +baseDir (+fluffy white Poochon! super_3 F0..7, spin 0.074)
+        // Gap (348..361, 14F): hidden off-screen
+        // P3 (362..465, 104F): COLOSSAL boulder rolls -baseDir (super_3 F8..15, spin 0.080)
+        // Finale (466..537, 72F): super_4 dizzy explosion & Poochon recovery!
         const baseDir = f.avalancheStartDir || 1;
         const passes = [
-          { idx: 0, s: 44,  e: 92,  dir: baseDir,  anim: 'super_2', fStart: 0, fCount: 8, halfW: 132, halfH: 185, dmg: 64, launchY: -280 },
-          { idx: 1, s: 106, e: 158, dir: -baseDir, anim: 'super_2', fStart: 8, fCount: 8, halfW: 162, halfH: 235, dmg: 70, launchY: -330 },
-          { idx: 2, s: 172, e: 226, dir: baseDir,  anim: 'super_3', fStart: 0, fCount: 8, halfW: 192, halfH: 295, dmg: 74, launchY: -380 },
-          { idx: 3, s: 240, e: 298, dir: -baseDir, anim: 'super_3', fStart: 8, fCount: 8, halfW: 265, halfH: 500, dmg: 86, launchY: -760 },
+          { idx: 0, s: 48,  e: 132, dir: baseDir,  anim: 'super_2', fStart: 0, fCount: 8, halfW: 132, halfH: 185, spin: 0.062, scale: 0.98 },
+          { idx: 1, s: 146, e: 238, dir: -baseDir, anim: 'super_2', fStart: 8, fCount: 8, halfW: 162, halfH: 235, spin: 0.068, scale: 1.02 },
+          { idx: 2, s: 252, e: 348, dir: baseDir,  anim: 'super_3', fStart: 0, fCount: 8, halfW: 192, halfH: 295, spin: 0.074, scale: 1.07 },
+          { idx: 3, s: 362, e: 466, dir: -baseDir, anim: 'super_3', fStart: 8, fCount: 8, halfW: 265, halfH: 500, spin: 0.080, scale: 1.12 },
         ];
         let inAnyPass = false;
         for (const p of passes) {
@@ -1984,20 +2124,20 @@ export class FightingEngine {
             f.facing = p.dir;
             f.anim = p.anim;
             f.animFrame = p.fStart + Math.min(p.fCount - 1, Math.floor(pt * p.fCount));
-            // Smooth readable forward tumbling spin (escalates cleanly across passes 1 -> 4)
-            f.snowRollAngle = (f.snowRollAngle || 0) + (0.14 + p.idx * 0.032);
-            f.snowScale = 0.96 + p.idx * 0.05;
+            // Physically grounded no-slip tumbling spin (2.3-2.7x slower than legacy!)
+            f.snowRollAngle = (f.snowRollAngle || 0) + p.spin;
+            f.snowScale = p.scale;
             if (f.moveFrame === p.s) {
               this.triggerShake(8 + p.idx * 3, 10 + p.idx * 2);
               sound.play('avalancheRoll');
             }
             if (f.moveFrame === p.s + 6) {
-              if (p.idx === 1) this.spawnCallout(this.cameraX, 220, 'PASS 2!', '#7dd3fc', 1.15);
+              if (p.idx === 1) this.spawnCallout(f.avalancheCamX ?? this.cameraX, 220, 'PASS 2!', '#f0f9ff', 1.32, 68);
               if (p.idx === 2) {
                 sound.play('dogBark');
-                this.spawnCallout(this.cameraX, 220, 'WOOF! POOCHON!', '#fef08a', 1.25);
+                this.spawnCallout(f.avalancheCamX ?? this.cameraX, 220, 'WOOF! POOCHON!', '#fef08a', 1.25);
               }
-              if (p.idx === 3) this.spawnCallout(this.cameraX, 195, 'AVALANCHE!!!', '#38bdf8', 1.45);
+              if (p.idx === 3) this.spawnCallout(f.avalancheCamX ?? this.cameraX, 195, 'AVALANCHE!!!', '#38bdf8', 1.45);
             }
             // Snow spray & bush debris trail!
             if (f.moveFrame % 2 === 0) {
@@ -2011,55 +2151,157 @@ export class FightingEngine {
                 color: Math.random() < 0.18 && p.idx >= 1 ? '#15803d' : '#f0f9ff',
               });
             }
-            // Pinball hit check (hits once per pass, OTG supported, ZERO super meter gain!)
-            if (opp && !f.avalancheHits.has(p.idx)) {
-              // Keep combo chain unbroken across the 14F off-screen gaps so all 4 passes connect fairly (~246 dmg total)
-              if (f.avalancheHits.size > 0 && opp.invulnTimer > 0) opp.invulnTimer = 0;
+            // Sync captured opponent directly onto the rolling snowball rim + periodic crunch ticks!
+            if (opp && opp.snowCaptured && f.avalancheCapturedOpp) {
+              const isTallOpp = opp.def.id === 'paul' || opp.def.id === 'dale';
+              opp.hideOffscreen = false;
+              opp.x = f.x;
+              opp.y = f.y;
+              opp.facing = f.facing;
+              opp.snowRollAngle = f.snowRollAngle;
+              opp.snowRollScale = 0.80 + p.idx * 0.03;
+              opp.snowRollOffsetX = (isTallOpp ? 34 : 52) + p.idx * 8;
+              opp.snowRollOffsetY = -8;
+              f.comboTimer = Math.max(f.comboTimer || 0, 90);
+              // Periodic crunch tick every 28F while visible on-screen (capped at 8 ticks, total <= 247, hitstop = 0!)
+              const onScreen = f.x > leftEdge + 20 && f.x < rightEdge - 20;
+              if (onScreen && (f.avalancheTickCount || 0) < 8 && (f.moveFrame - (f.avalancheLastTickFrame ?? -999)) >= 28 && opp.hp > 0) {
+                f.avalancheTickCount = (f.avalancheTickCount || 0) + 1;
+                f.avalancheLastTickFrame = f.moveFrame;
+                f.comboCount++;
+                f.comboTimer = 90;
+                const scale = Math.max(0.45, 1 - (f.comboCount - 1) * 0.1);
+                const remCap = Math.max(0, 247 - (f.avalancheOppDmg || 0));
+                const tickDmg = Math.min(Math.round(28 * scale), remCap);
+                if (tickDmg > 0) {
+                  f.avalancheOppDmg = (f.avalancheOppDmg || 0) + tickDmg;
+                  f.comboDamage += tickDmg;
+                  opp.meter = Math.min(GAME_CONFIG.maxSuper, opp.meter + 1);
+                  this.applyDamage(f, opp, tickDmg, 0, false);
+                }
+                this.spawnSpark(f.x, f.y - 125, 'light');
+                this.triggerShake(5, 5);
+                sound.play('punchLight');
+                if (opp.hp <= 0) {
+                  this.releaseSnowCaptured(opp, f, p.dir, true);
+                }
+              }
+            } else if (opp && !f.avalancheCapturedOpp && !f.avalancheHits.has(p.idx)) {
+              // Unblocked-only capture trigger (blocked/parried passes deal chip & guard dmg without capturing!)
               const hurt = opp.getHurtbox(true, f.avalancheHits.size > 0);
               const box = { x: f.x - p.halfW, y: f.y - p.halfH, w: p.halfW * 2, h: p.halfH };
               if (hurt && rectsOverlap(box, hurt)) {
                 f.avalancheHits.add(p.idx);
                 f.hasHitCurrentMove = true;
-                const isFinal = p.idx === 3;
-                this.resolveHit(f, opp, {
-                  ...m,
-                  damage: p.dmg,
-                  meterGain: 0,
-                  hitstun: isFinal ? 52 : 76,
-                  knockback: isFinal ? m.finalKnockback : 70 * p.dir * f.facing,
-                  launchY: p.launchY,
-                  knockdown: isFinal,
-                  sound: isFinal ? 'snowBurst' : 'punchHeavy',
-                  hitstop: isFinal ? 13 : 6,
-                }, opp.x, opp.y - 120, 'heavy');
-                if (!isFinal) {
-                  f.comboTimer = Math.max(f.comboTimer, 82);
-                  opp.stunTimer = Math.max(opp.stunTimer, 78);
+                const oppCanBlock =
+                  opp.grounded &&
+                  (opp.isBlocking || opp.state === 'walkBack') &&
+                  opp.state !== 'attack' &&
+                  opp.state !== 'hit' &&
+                  opp.state !== 'guardBreak' &&
+                  opp.state !== 'knockdown';
+                const oppBlocksLow = oppCanBlock && opp.blockLow;
+                const oppUninterruptible = opp.state === 'attack' && opp.currentMove?.uninterruptible;
+                const hpBeforeAv = opp.hp;
+                if (oppBlocksLow || oppUninterruptible) {
+                  this.resolveHit(f, opp, {
+                    ...m,
+                    damage: 40,
+                    meterGain: 0,
+                    hitstun: 36,
+                    knockback: 70,
+                    launchY: -220,
+                    knockdown: false,
+                    sound: 'punchHeavy',
+                    hitstop: 0,
+                  }, opp.x, opp.y - 120, 'heavy');
+                  f.avalancheOppDmg = (f.avalancheOppDmg || 0) + Math.max(0, hpBeforeAv - opp.hp);
+                } else {
+                  // Clean unblocked hit -> capture opponent into the snowball!
+                  this.resolveHit(f, opp, {
+                    ...m,
+                    damage: 40,
+                    meterGain: 0,
+                    hitstun: 76,
+                    knockback: 0,
+                    launchY: 0,
+                    knockdown: false,
+                    sound: 'punchHeavy',
+                    hitstop: 0,
+                  }, opp.x, opp.y - 120, 'heavy');
+                  f.avalancheOppDmg = (f.avalancheOppDmg || 0) + Math.max(0, hpBeforeAv - opp.hp);
+                  if (opp.hp > 0 && opp.state !== 'block' && opp.state !== 'guardBreak') {
+                    const isTallOpp = opp.def.id === 'paul' || opp.def.id === 'dale';
+                    f.avalancheCapturedOpp = true;
+                    f.avalancheLastTickFrame = f.moveFrame;
+                    opp.snowCaptured = true;
+                    opp.snowCapturer = f;
+                    opp.state = 'thrown';
+                    opp.throwData = { kind: 'avalancheSnowball', attacker: f, frame: 0, duration: 9999 };
+                    opp.grounded = false;
+                    opp.vx = 0;
+                    opp.vy = 0;
+                    opp.stunTimer = 0;
+                    opp.isCharging = false;
+                    opp.chargeLevel = 0;
+                    opp.spiralTimer = 0;
+                    opp.spiralAngle = 0;
+                    opp.spiralMode = null;
+                    opp.invulnTimer = 0;
+                    opp.x = f.x;
+                    opp.y = f.y;
+                    opp.facing = f.facing;
+                    opp.snowRollAngle = f.snowRollAngle;
+                    opp.snowRollScale = 0.80 + p.idx * 0.03;
+                    opp.snowRollOffsetX = (isTallOpp ? 34 : 52) + p.idx * 8;
+                    opp.snowRollOffsetY = -8;
+                    opp.setAnim('hitAir', true);
+                    this.spawnCallout(opp.x, opp.y - 268, 'SWEPT UP!', '#7dd3fc', 1.25);
+                  }
                 }
-                this.triggerShake(isFinal ? 18 : 10, isFinal ? 20 : 12);
+                this.triggerShake(10, 12);
               }
             }
           }
         }
-        // Strictly hide Janice completely during the off-screen pause gaps between passes!
-        if (!inAnyPass && f.moveFrame >= 44 && f.moveFrame < 298) {
+        // Strictly hide Janice (and captured opponent!) during the 14F off-screen pause gaps!
+        if (!inAnyPass && f.moveFrame >= av.rollStart && f.moveFrame < av.rollEnd) {
           f.hideOffscreen = true;
-          f.x = this.cameraX + GAME_CONFIG.width * 1.4;
+          f.x = (f.avalancheCamX ?? this.cameraX) + (f.avalancheStartDir || 1) * GAME_CONFIG.width * 1.4;
+          if (opp && opp.snowCaptured) {
+            opp.hideOffscreen = true;
+            opp.x = f.x;
+          }
         }
         // Return Janice center-stage for her hilarious dizzy explosion & Poochon wag close (super_4)!
-        if (f.moveFrame >= 298) {
+        if (f.moveFrame >= av.rollEnd) {
           f.hideOffscreen = false;
           f.anim = 'super_4';
-          f.animFrame = Math.min(15, Math.floor(((f.moveFrame - 298) / 68) * 16));
+          f.animFrame = Math.min(15, Math.floor(((f.moveFrame - av.rollEnd) / Math.max(1, av.totalF - av.rollEnd)) * 16));
         }
-        if (f.moveFrame === 298) {
+        if (f.moveFrame === av.rollEnd) {
+          const finalDir = -baseDir; // Matches Pass 3 travel direction for exact R/L symmetry!
           f.snowRollAngle = 0;
           f.snowScale = 1;
-          f.x = Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, f.avalancheStartX || this.cameraX));
+          f.x = Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, f.avalancheStartX || f.avalancheCamX || this.cameraX));
+          if (opp && opp.snowCaptured) {
+            // Finale Ejection Slam (82 * 0.85 = 70 scaled w/ isSuperFinisher, meterGain: 0, capped at 247 total!)
+            f.comboCount++;
+            f.comboTimer = 90;
+            const slamScale = Math.max(0.85, 1 - (f.comboCount - 1) * 0.1);
+            const remCap = Math.max(0, 247 - (f.avalancheOppDmg || 0));
+            const slamDmg = Math.min(Math.round(82 * slamScale), remCap);
+            if (slamDmg > 0) {
+              f.avalancheOppDmg = (f.avalancheOppDmg || 0) + slamDmg;
+              f.comboDamage += slamDmg;
+              this.applyDamage(f, opp, slamDmg, 0, false);
+            }
+            this.releaseSnowCaptured(opp, f, finalDir, opp.hp <= 0);
+          }
           f.facing = opp && opp.x >= f.x ? 1 : -1;
           this.spawnDust(f.x, this.stage.floorY, 24);
           sound.play('snowBurst');
-          this.triggerShake(15, 16);
+          this.triggerShake(18, 20);
           for (let k = 0; k < 28; k++) {
             this.particles.push({
               x: f.x + (Math.random() - 0.5) * 140,
@@ -2072,7 +2314,7 @@ export class FightingEngine {
             });
           }
         }
-        if (f.moveFrame === 326) {
+        if (f.moveFrame === av.rollEnd + 30) {
           sound.play('dogBark');
         }
       }
@@ -2900,78 +3142,72 @@ export class FightingEngine {
           sound.play('cameraFlash');
         }
       }
-      // ========= AMELIA: BATTER BLITZ COMET (6 MAIN sheets = 568F + Looping Blender F8..F11 + 5.0s Looping Tornado F3..F9 + Half-Map Cake Comet!) =========
+      // ========= AMELIA: BATTER BLITZ COMET (420F snappier 6-sheet choreography + stronger tornado suction!) =========
       if (m.superKind === 'batterBlitzComet') {
         const mf = f.moveFrame;
         const opp = f.slot === 1 ? this.p2 : this.p1;
         f.vx = 0;
-        if (mf < 56) {
+        if (mf < 44) {
           f.anim = 'super_1';
-          f.animFrame = Math.min(11, Math.floor((mf / 56) * 12));
-        } else if (mf < 116) {
+          f.animFrame = Math.min(11, Math.floor((mf / 44) * 12));
+        } else if (mf < 88) {
           f.anim = 'super_2';
-          f.animFrame = Math.min(11, Math.floor(((mf - 56) / 60) * 12));
-        } else if (mf < 376) {
-          // Conductor sheet smoothly loops while Amelia conducts the full 5.0s tornado!
+          f.animFrame = Math.min(11, Math.floor(((mf - 44) / 44) * 12));
+        } else if (mf < 264) {
           f.anim = 'super_3';
-          if (mf < 336) {
-            f.animFrame = Math.floor((mf - 116) / 7) % 10;
+          if (mf < 236) {
+            f.animFrame = Math.floor((mf - 88) / 6) % 10;
           } else {
-            f.animFrame = 10 + Math.min(1, Math.floor(((mf - 336) / 40) * 2));
+            f.animFrame = 10 + Math.min(1, Math.floor(((mf - 236) / 28) * 2));
           }
-        } else if (mf < 456) {
+        } else if (mf < 324) {
           f.anim = 'super_4';
-          f.animFrame = Math.min(11, Math.floor(((mf - 376) / 80) * 12));
-        } else if (mf < 516) {
+          f.animFrame = Math.min(11, Math.floor(((mf - 264) / 60) * 12));
+        } else if (mf < 372) {
           f.anim = 'super_5';
-          f.animFrame = Math.min(11, Math.floor(((mf - 456) / 60) * 12));
+          f.animFrame = Math.min(11, Math.floor(((mf - 324) / 48) * 12));
         } else {
           f.anim = 'super_6';
-          f.animFrame = Math.min(11, Math.floor(((mf - 516) / 52) * 12));
+          f.animFrame = Math.min(11, Math.floor(((mf - 372) / 48) * 12));
         }
 
         const blenderX = Math.max(this.stageLeft + 70, Math.min(this.stageRight - 70, f.x + f.facing * 136));
-        if (mf === 32) {
-          // Toss the lidless pink blender! Loops F8..F11 continuously from mf 48..376 while tornado pours out!
+        if (mf === 24) {
           this.superEffects.push({
             kind: 'ameliaBlender', owner: f, startX: f.x + f.facing * 68, startY: f.y - 175,
             landX: blenderX, x: blenderX, y: this.stage.floorY,
-            facing: -f.facing, tilt: 0, roaring: false, life: 344, maxLife: 344, behind: true,
+            facing: -f.facing, tilt: 0, roaring: false, life: 240, maxLife: 240, behind: true,
           });
           sound.play('pokeball');
         }
-        if (mf === 44 && opp && Math.abs(opp.x - blenderX) < 165) {
-          // Blender landing skid knockback!
+        if (mf === 36 && opp && Math.abs(opp.x - blenderX) < 165) {
           this.resolveHit(f, opp, {
             id: 'blenderSkid', damage: 28, chip: 4, hitstun: 32, blockstun: 10, hitstop: 4,
             knockback: 180, launchY: -340, guardDmg: 6, otg: true, isSuperProp: true, sound: 'briefcaseThud',
           }, opp.x, opp.y - 120, 'light');
           this.triggerShake(8, 8);
         }
-        if (mf === 64) {
-          // Spawn giant tall sparkly pink cake batter tornado DIRECTLY inside the blender jar mouth! Loops F3..F9 for ~5.0 seconds (304F)!
+        if (mf === 48) {
           f.tornadoX = blenderX;
           f.tornadoDir = f.facing;
           this.superEffects.push({
             kind: 'ameliaTornado', owner: f, x: f.tornadoX, y: this.stage.floorY,
-            facing: f.facing, life: 304, maxLife: 304,
+            facing: f.facing, life: 212, maxLife: 212,
           });
           sound.play('blenderTornado');
           this.triggerShake(14, 16);
           this.spawnCallout(this.cameraX, 168, 'BATTER TORNADO!', '#f472b6', 1.48);
         }
-        // Tornado AND blender roar across the stage together for the full 5.0 seconds, juggling opponent!
-        if (mf >= 64 && mf < 368) {
+        if (mf >= 48 && mf < 260) {
           const tFx = this.superEffects.find((e) => e.kind === 'ameliaTornado' && e.owner === f);
           const bFx = this.superEffects.find((e) => e.kind === 'ameliaBlender' && e.owner === f);
           if (tFx) {
             let curDir = f.tornadoDir || f.facing;
             let moving = false;
-            if (mf >= 76 && mf < 352) {
+            if (mf >= 58 && mf < 248) {
               moving = true;
-              // Fierce surging cyclone sweep back & forth across the stage!
-              const surge = 1.0 + 0.18 * Math.sin((mf - 76) * 0.11);
-              const speed = 320 * surge * GAME_CONFIG.fixedDt;
+              const surge = 1.0 + 0.18 * Math.sin((mf - 58) * 0.13);
+              const speed = 350 * surge * GAME_CONFIG.fixedDt;
               tFx.x += curDir * speed;
               const minTX = Math.max(this.stageLeft + 115, this.cameraX - GAME_CONFIG.width * 0.43);
               const maxTX = Math.min(this.stageRight - 115, this.cameraX + GAME_CONFIG.width * 0.43);
@@ -2990,25 +3226,21 @@ export class FightingEngine {
               }
               f.tornadoX = tFx.x;
             }
-            // Keep the blender LOCKED directly underneath the tornado as its true source!
             if (bFx) {
               bFx.landX = tFx.x;
               bFx.x = tFx.x;
-              bFx.facing = -curDir; // Handle & unplugged cord whip/trail behind direction of travel!
+              bFx.facing = -curDir;
               bFx.tilt = moving ? curDir * 0.13 : 0;
-              bFx.roaring = mf < 358;
+              bFx.roaring = mf < 252;
             }
-            // Periodic roaring blender-cyclone audio pulses & low storm rumble!
-            if (mf === 152 || mf === 240 || mf === 316) {
+            if (mf === 120 || mf === 196) {
               sound.play('blenderTornado');
             }
-            if (mf % 6 === 0 && mf < 354) {
+            if (mf % 6 === 0 && mf < 250) {
               this.triggerShake(moving ? 3.5 : 2.2, 6);
             }
-            // Dense swirling sprinkles, flour puffs & frothy batter spray shooting out of the blender & vortex!
             if (mf % 2 === 0) {
               const pCols = ['#f9a8d4', '#ffffff', '#fde047', '#38bdf8', '#f472b6', '#fb7185'];
-              // Tornado funnel sprinkles/mist
               this.particles.push({
                 x: tFx.x + (Math.random() - 0.5) * 210,
                 y: this.stage.floorY - 120 - Math.random() * 420,
@@ -3018,7 +3250,6 @@ export class FightingEngine {
                 life: 24 + Math.floor(Math.random() * 12), maxLife: 36,
                 color: pCols[Math.floor(Math.random() * pCols.length)],
               });
-              // Ground skid batter spray & sparks kicked up underneath the racing blender!
               if (moving) {
                 this.particles.push({
                   x: tFx.x - curDir * (18 + Math.random() * 28),
@@ -3031,17 +3262,31 @@ export class FightingEngine {
                 });
               }
             }
-            // Gentle aerodynamic suction pulling nearby opponents toward the roaring vortex core!
-            if (opp && Math.abs(opp.x - tFx.x) < 310 && Math.abs(opp.x - tFx.x) > 36 && mf < 350) {
-              opp.x += (tFx.x - opp.x) * 0.032;
+            // Stronger aerodynamic suction pulling nearby opponents toward the roaring vortex core!
+            const oppSafe = opp && (opp.invulnTimer > 0 || (opp.state === 'attack' && opp.currentMove?.uninterruptible));
+            if (opp && !oppSafe && Math.abs(opp.x - tFx.x) < 340 && Math.abs(opp.x - tFx.x) > 32 && mf < 248) {
+              const oppBlk = opp.state === 'block' || opp.isBlocking || (opp.grounded && opp.state === 'walkBack');
+              if (!oppBlk) {
+                opp.x += (tFx.x - opp.x) * 0.055;
+              }
             }
-            // Repeating juggle multi-hits every 22F during the active 5.0s tornado!
-            if (mf >= 80 && mf <= 344 && (mf - 80) % 22 === 0 && opp) {
-              const inFunnel = Math.abs(opp.x - tFx.x) < 195 && opp.y > this.stage.floorY - 520;
+            // Snappier juggle multi-hits every 18F during the active tornado!
+            if (mf >= 60 && mf <= 240 && (mf - 60) % 18 === 0 && opp) {
+              const hurt = opp.getHurtbox(true, true);
+              const inFunnel = hurt && Math.abs(opp.x - tFx.x) < 215 && opp.y > this.stage.floorY - 520;
               if (inFunnel) {
-                opp.x += (tFx.x - opp.x) * 0.42;
+                const oppBlocking =
+                  opp.grounded &&
+                  (opp.isBlocking || opp.state === 'block' || opp.state === 'walkBack') &&
+                  opp.state !== 'attack' &&
+                  opp.state !== 'hit' &&
+                  opp.state !== 'guardBreak' &&
+                  opp.state !== 'knockdown';
+                if (!oppBlocking) {
+                  opp.x += (tFx.x - opp.x) * 0.48;
+                }
                 this.resolveHit(f, opp, {
-                  id: 'batterTornadoTick', damage: 16, chip: 2, hitstun: 36, blockstun: 8, hitstop: 2,
+                  id: 'batterTornadoTick', damage: 20, chip: 2, hitstun: 36, blockstun: 8, hitstop: 2,
                   knockback: 28, launchY: -535, guardDmg: 3, otg: true, isSuperProp: true, sound: 'snowBurst',
                 }, opp.x, Math.min(opp.y - 120, this.stage.floorY - 120), 'flash');
                 this.triggerShake(6, 5);
@@ -3050,7 +3295,7 @@ export class FightingEngine {
           }
         }
         // Colossal half-map cake comet plunges diagonally onto opponent!
-        if (mf === 394) {
+        if (mf === 272) {
           const tx = opp ? opp.x : Math.max(this.stageLeft + 180, Math.min(this.stageRight - 180, f.x + f.facing * 360));
           f.cakeTargetX = tx;
           this.superEffects.push({
@@ -3068,7 +3313,7 @@ export class FightingEngine {
           sound.play('warpCharge');
           this.spawnCallout(this.cameraX, 168, 'CAKE COMET!!', '#fde047', 1.56);
         }
-        if (mf === 424) {
+        if (mf === 302) {
           const tx = f.cakeTargetX ?? (opp ? opp.x : f.x + f.facing * 360);
           this.superEffects.push({
             kind: 'ameliaCreamBlast', x: tx, y: this.stage.floorY - 165,
@@ -3097,12 +3342,12 @@ export class FightingEngine {
               opp.x = Math.max(this.stageLeft + 48, Math.min(this.stageRight - 48, f.x + pushDir * 145));
             }
             this.resolveHit(f, opp, {
-              id: 'cakeCometFinish', damage: 108, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
-              knockback: 460, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, sound: 'hwCrashHeavy',
+              id: 'cakeCometFinish', damage: 112, chip: 16, hitstun: 46, blockstun: 18, hitstop: 10,
+              knockback: 460, launchY: -590, knockdown: true, guardDmg: 22, otg: true, isSuperProp: true, isSuperFinisher: true, sound: 'hwCrashHeavy',
             }, opp.x, opp.y - 120, 'flash');
           }
         }
-        if (mf === 464) {
+        if (mf === 342) {
           this.spawnCallout(f.x, f.y - 340, 'OOPS! HEHE!', '#f9a8d4', 1.28);
         }
       }
@@ -3203,26 +3448,27 @@ export class FightingEngine {
           if (f.afterImages[ai].life <= 0) f.afterImages.splice(ai, 1);
         }
       }
-      // Spawn glittering Taylor Swift concert confetti, musical notes, diamond stars & pastel after-images!
-      if (m.superKind === 'erasEncore' && f.moveFrame >= m.startup - 10 && f.moveFrame < m.startup + m.active + 18) {
+      // Spawn glittering Taylor Swift concert confetti, musical notes, diamond stars & pastel after-images (186F 4-Act medley)!
+      if (m.superKind === 'erasEncore' && f.moveFrame >= 10 && f.moveFrame < m.startup + m.active + m.recovery) {
         const cols = ['#fde047', '#f472b6', '#c084fc', '#7dd3fc', '#ffffff', '#fb7185'];
-        // Shimmering pastel aura after-images during guitar/mic flourishes!
-        if (f.moveFrame >= 24 && f.moveFrame <= 96 && f.moveFrame % 4 === 0) {
+        // Shimmering pastel aura after-images during Acts 1-3 flourishes!
+        if (f.moveFrame >= 24 && f.moveFrame <= 144 && f.moveFrame % 4 === 0) {
           if (!f.afterImages) f.afterImages = [];
           f.afterImages.push({
             x: f.x, y: f.y, facing: f.facing,
             anim: f.anim, animFrame: f.animFrame,
             life: 16, maxLife: 16,
-            color: f.moveFrame < 50 ? '#fde047' : f.moveFrame < 72 ? '#f472b6' : '#c084fc',
+            color: f.moveFrame < 58 ? '#fde047' : f.moveFrame < 100 ? '#f472b6' : '#c084fc',
           });
         }
-        // Rich cascading stadium confetti & foil ribbons
-        for (let k = 0; k < 4; k++) {
+        // Rich cascading stadium confetti & foil ribbons (extra encore glitter rain in Act 4 mf 144..185!)
+        const confettiCount = f.moveFrame >= 144 ? 6 : 4;
+        for (let k = 0; k < confettiCount; k++) {
           this.particles.push({
             x: this.cameraX + (Math.random() - 0.5) * GAME_CONFIG.width * 1.12,
             y: -14 + Math.random() * 60,
-            vx: (Math.random() - 0.5) * 185,
-            vy: 85 + Math.random() * 190,
+            vx: (Math.random() - 0.5) * (f.moveFrame >= 144 ? 130 : 185),
+            vy: (f.moveFrame >= 144 ? 65 : 85) + Math.random() * 190,
             r: 5 + Math.random() * 5,
             life: 68 + Math.floor(Math.random() * 38),
             maxLife: 106,
@@ -3230,7 +3476,7 @@ export class FightingEngine {
             color: cols[Math.floor(Math.random() * cols.length)],
           });
         }
-        // Rising golden-pink stage pyrotechnic sparks & floating music notes around Britt!
+        // Floating music notes & sparkles around Britt through Act 4!
         if (f.moveFrame % 3 === 0) {
           this.superEffects.push({
             kind: 'musicNote',
@@ -3245,24 +3491,58 @@ export class FightingEngine {
             maxLife: 32,
           });
         }
-        // Trigger dramatic multi-branch Era lightning strikes + crisp thunder crack synced to hitSchedule [30, 50, 70]!
-        const sched = m.hitSchedule || [30, 50, 70];
-        sched.forEach((hf, idx) => {
-          if (f.moveFrame === hf - 2) {
-            const tx = opp ? opp.x : (f.x + f.facing * 260);
-            this.spawnTaylorLightning(tx, this.stage.floorY, idx);
-            if (this.mode !== 'demo') sound.play('thunderBolt');
-            if (idx === 1) {
-              this.spawnTaylorLightning(tx - f.facing * 160, this.stage.floorY, 0);
-            }
-            if (idx === 2) {
-              this.spawnTaylorLightning(f.x + f.facing * 110, this.stage.floorY, 1);
-              this.spawnTaylorLightning(tx + f.facing * 140, this.stage.floorY, 0);
-              this.spawnTaylorLightning(tx - f.facing * 140, this.stage.floorY, 2);
-              this.triggerShake(14, 18);
+        // Act 3 stage pyro fountain spark plumes erupting symmetrically at f.x ± 240 (clamped inside stage!)
+        if (f.moveFrame >= 98 && f.moveFrame <= 142 && f.moveFrame % 2 === 0) {
+          for (const side of [-1, 1]) {
+            const px = Math.max(this.stageLeft + 40, Math.min(this.stageRight - 40, f.x + side * 240));
+            for (let sp = 0; sp < 3; sp++) {
+              this.particles.push({
+                x: px + (Math.random() - 0.5) * 24,
+                y: this.stage.floorY - 6,
+                vx: (Math.random() - 0.5) * 140,
+                vy: -360 - Math.random() * 320,
+                r: 4 + Math.random() * 4,
+                life: 24 + Math.floor(Math.random() * 12),
+                maxLife: 36,
+                kind: sp === 0 ? 'star' : 'dot',
+                color: sp % 2 === 0 ? '#fde047' : '#ffffff',
+              });
             }
           }
-        });
+        }
+        // Choreographed vertical + angled outward guitar lightning synced to hitSchedule [24, 42, 58, 68, 98, 112, 124]!
+        const gx = f.x + f.facing * 95;
+        const gxBack = f.x - f.facing * 95;
+        const gy = f.y - 180;
+        if (f.moveFrame === 22) {
+          this.spawnTaylorLightning(f.x + f.facing * 260, this.stage.floorY, 0);
+          if (this.mode !== 'demo') sound.play('thunderBolt');
+        } else if (f.moveFrame === 40) {
+          this.spawnTaylorLightning(f.x + f.facing * 320, this.stage.floorY, 1);
+          if (this.mode !== 'demo') sound.play('thunderBolt');
+        } else if (f.moveFrame === 56) {
+          this.triggerShake(8, 10);
+          if (this.mode !== 'demo') sound.play('cameraFlash');
+        } else if (f.moveFrame === 96) {
+          this.spawnGuitarBolt(gx, gy, f.facing, -0.35, 0);
+          this.spawnGuitarBolt(gx, gy, f.facing, 0.12, 1);
+          if (this.mode !== 'demo') sound.play('thunderBolt');
+        } else if (f.moveFrame === 110) {
+          this.spawnGuitarBolt(gx, gy, f.facing, -0.52, 1);
+          this.spawnGuitarBolt(gx, gy, f.facing, 0.05, 0);
+          this.spawnGuitarBolt(gxBack, gy, -f.facing, -0.40, 2);
+          this.triggerShake(12, 14);
+          if (this.mode !== 'demo') sound.play('thunderBolt');
+        } else if (f.moveFrame === 122) {
+          const tx = opp ? opp.x : (f.x + f.facing * 280);
+          this.spawnTaylorLightning(tx, this.stage.floorY, 2);
+          this.spawnGuitarBolt(gx, gy, f.facing, -0.25, 2);
+          this.spawnGuitarBolt(gxBack, gy, -f.facing, -0.25, 0);
+          this.triggerShake(16, 18);
+          if (this.mode !== 'demo') sound.play('thunderBolt');
+        } else if (f.moveFrame === 148) {
+          this.spawnCallout(f.x, f.y - 310, 'ENCORE!', '#fde047', 1.42);
+        }
       }
       // Trigger Dale's Millwall chant right as he starts roaring (fires hit OR whiff!)
       if (m.id === 'millRoar' && f.moveFrame === 6) {
@@ -3435,6 +3715,9 @@ export class FightingEngine {
       }
       const total = m.startup + m.active + m.recovery;
       if (f.moveFrame >= total) {
+        if (opp && opp.snowCaptured && f.avalancheCapturedOpp) {
+          this.releaseSnowCaptured(opp, f, f.facing, opp.hp <= 0);
+        }
         f.currentMove = null;
         f.currentMoveKey = null;
         f._chargeLungeActive = false;
@@ -3442,6 +3725,8 @@ export class FightingEngine {
         f.afterImages = [];
         f.hideOffscreen = false;
         f._superPaceTick = 0;
+        f.avalancheCamX = null;
+        f.avalancheCapturedOpp = false;
         f.vx = 0;
         if (f.grounded) {
           f.state = f.crouching ? 'crouch' : 'idle';
@@ -3581,6 +3866,12 @@ export class FightingEngine {
           td.attacker.y = this.stage.floorY;
           td.attacker.beamAlpha = Math.min(1, 0.1 + rt * 0.9);
         }
+      } else if (td.kind === 'avalancheSnowball') {
+        // Position/facing/angle are driven directly by Janice's rolling avalanche pass!
+        if (!f.snowCaptured || !td.attacker || td.attacker.state !== 'attack' || td.attacker.currentMove?.superKind !== 'avalancheDisaster') {
+          this.releaseSnowCaptured(f, td.attacker, td.attacker?.facing || 1, f.hp <= 0);
+        }
+        return;
       } else if (td.kind === 'tidyToss') {
         // Keep real defender hidden across ALL baked-in grapple/toss frames (#0..#10) of janice/throw.webp,
         // then pop them cleanly out behind Janice on frame #11 (Janice alone) with zero double-opponent overlap!
@@ -3629,8 +3920,12 @@ export class FightingEngine {
           });
           this.triggerShake(16, 16);
           sound.play('knockdownSlam');
+          // Prevent infinite re-hook loop: grant fair wakeup and short cast cooldown after slam!
+          f.otgHitUsed = true;
+          f.knockdownTimer = f.hp <= 0 ? 90 : 38;
+          if (td.attacker) td.attacker.projCooldown = Math.max(td.attacker.projCooldown || 0, 56);
         }
-        f.state = f.hp <= 0 ? 'knockdown' : 'hit';
+        f.state = (f.hp <= 0 || td.kind === 'fishingHook') ? 'knockdown' : 'hit';
         f.vx = td.launchVx;
         f.vy = td.launchVy;
         f.grounded = false;
@@ -3813,8 +4108,8 @@ export class FightingEngine {
     }
 
     // Stage walls (left gravestones / right roadblock on Dunham Croft!)
-    // Allow Janice to roll cleanly off-screen during her Avalanche Disaster pinball passes!
-    const inAvalancheRoll = f.state === 'attack' && f.currentMove?.superKind === 'avalancheDisaster' && f.moveFrame >= 44 && f.moveFrame < 298;
+    // Allow Janice (and her captured snowball victim!) to roll cleanly off-screen during Avalanche Disaster!
+    const inAvalancheRoll = this.isInAvalancheRoll(f) || !!f.snowCaptured;
     const inPitLaunch = f.state === 'attack' && f.currentMove?.superKind === 'boxBoxPitStop' && f.moveFrame >= 194 && f.moveFrame < 328;
     const inBuggyRide = f.state === 'attack' && f.currentMove?.superKind === 'foreBuggyBlitz' && f.moveFrame >= 208 && f.moveFrame < 268;
     if (!inAvalancheRoll && !inPitLaunch && !inBuggyRide) {
@@ -3868,10 +4163,7 @@ export class FightingEngine {
   }
 
   resolvePushboxes() {
-    if (
-      (this.p1.state === 'attack' && this.p1.currentMove?.superKind === 'avalancheDisaster' && this.p1.moveFrame >= 44 && this.p1.moveFrame < 298) ||
-      (this.p2.state === 'attack' && this.p2.currentMove?.superKind === 'avalancheDisaster' && this.p2.moveFrame >= 44 && this.p2.moveFrame < 298)
-    ) return;
+    if (this.isInAvalancheRoll(this.p1) || this.isInAvalancheRoll(this.p2)) return;
     // Keep both fighters cleanly inside the viewport on wide scrolling stages
     const maxSep = 980;
     const dx = this.p2.x - this.p1.x;
@@ -3902,6 +4194,17 @@ export class FightingEngine {
   }
 
   spawnProjectile(owner, pDef) {
+    let spamMult = 1;
+    if (!pDef.isEX && !pDef.isSuperProp && pDef.kind !== 'paniniSticker' && pDef.kind !== 'superStar' && pDef.kind !== 'paulItem') {
+      if (owner.projLastKind === pDef.kind && (owner.projSpamDecayTimer || 0) > 0) {
+        owner.projSpamCount = (owner.projSpamCount || 0) + 1;
+      } else {
+        owner.projSpamCount = 1;
+        owner.projLastKind = pDef.kind;
+      }
+      owner.projSpamDecayTimer = 150;
+      spamMult = Math.max(0.50, 1 - Math.max(0, owner.projSpamCount - 2) * 0.15);
+    }
     this.projectiles.push({
       owner: owner.slot,
       def: pDef,
@@ -3918,6 +4221,7 @@ export class FightingEngine {
       hitsLeft: pDef.maxHits || 1,
       hitCooldown: 0,
       returning: false,
+      spamMult,
     });
   }
 
@@ -3958,10 +4262,12 @@ export class FightingEngine {
         });
         sound.play('snowBurst');
         this.spawnDust(pr.x, this.stage.floorY, 10);
+        this.applyNormalProjExitCooldown(pr);
         this.projectiles.splice(i, 1);
         continue;
       } else if (pr.def.noGroundBounce && pr.y > this.stage.floorY - pr.radius) {
         this.spawnDust(pr.x, this.stage.floorY, 6);
+        this.applyNormalProjExitCooldown(pr);
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -4030,16 +4336,22 @@ export class FightingEngine {
       const allowOTG = this.canHitOTG(pr.def, pr);
       const isPaulSuperProp = pr.kind === 'paulItem' || pr.propKind === 'beerBarrelSprite';
       const defMove = defender.currentMove;
+      const defDashProjInvuln =
+        defender.state === 'dashForward' &&
+        defender.grounded &&
+        defender.dashTimer >= 4 &&
+        defender.dashTimer <= 11;
       const defProjLowProfile =
         pr.kind !== 'fishingHook' &&
         pr.kind !== 'superStar' &&
         !isPaulSuperProp &&
         !pr.def.isSuperProp &&
         !pr.def.unavoidable &&
-        defender.state === 'attack' &&
-        defMove?.projInvulnFrames &&
-        defender.moveFrame >= defMove.projInvulnFrames[0] &&
-        defender.moveFrame <= defMove.projInvulnFrames[1];
+        ((defender.state === 'attack' &&
+          defMove?.projInvulnFrames &&
+          defender.moveFrame >= defMove.projInvulnFrames[0] &&
+          defender.moveFrame <= defMove.projInvulnFrames[1]) ||
+         defDashProjInvuln);
       const hurt = defProjLowProfile ? null : defender.getHurtbox(allowOTG, isPaulSuperProp);
       // Force Reflect / Jedi Pulse: reflects non-super enemy projectiles right back at the sender!
       const defCanReflect =
@@ -4052,6 +4364,8 @@ export class FightingEngine {
         ((defMove?.reflectFrames && defender.moveFrame >= defMove.reflectFrames[0] && defender.moveFrame <= defMove.reflectFrames[1]) ||
          (defender.isCharging && defender.chargeDir === 'down' && defender.def.id === 'mat'));
       if (defCanReflect && !pr.reflected && Math.abs(pr.x - defender.x) < 150 && pr.y > defender.y - 300) {
+        this.applyNormalProjExitCooldown(pr);
+        pr.reflectedFrom = pr.owner;
         pr.owner = defender.slot;
         pr.facing = defender.facing;
         pr.vx = Math.abs(pr.vx) * 1.18 * defender.facing;
@@ -4071,66 +4385,100 @@ export class FightingEngine {
         if (rectsOverlap(prBox, hurt)) {
           const prevState = defender.state;
           const wasOTG = prevState === 'knockdown';
-          const wasBlocking = defender.isBlocking && defender.grounded && prevState !== 'attack' && prevState !== 'hit' && prevState !== 'guardBreak' && prevState !== 'knockdown';
-          if (pr.kind === 'fishingHook' && !wasBlocking && defender.invulnTimer <= 0 && defender.state !== 'thrown') {
-            // HOOKED! Lock defender, show stylized HOOKED! badge + reticle, switch Dale to slam part 2!
-            if (wasOTG) {
-              defender.otgHitUsed = true;
-              this.spawnCallout(defender.x, defender.y - 105, 'OTG!', '#38bdf8', 1.0);
+          const canBlockHook =
+            defender.grounded &&
+            (defender.isBlocking || prevState === 'walkBack') &&
+            prevState !== 'attack' &&
+            prevState !== 'hit' &&
+            prevState !== 'guardBreak' &&
+            prevState !== 'knockdown';
+          const wasBlocking = canBlockHook;
+          const prMoveBase = pr.dynamicHeight ? { ...pr.def, _dynamicHeight: pr.dynamicHeight } : pr.def;
+          const rawChip = prMoveBase.chip || 0;
+          const rawGuardDmg = prMoveBase.guardDmg || 0;
+          const prMove = pr.spamMult && pr.spamMult < 1
+            ? {
+                ...prMoveBase,
+                damage: Math.max(1, Math.round((prMoveBase.damage || 50) * pr.spamMult)),
+                chip: rawChip > 0 ? Math.max(1, Math.round(rawChip * pr.spamMult)) : 0,
+                guardDmg: rawGuardDmg > 0 ? Math.max(1, Math.round(rawGuardDmg * pr.spamMult)) : 0,
+              }
+            : prMoveBase;
+          if (pr.kind === 'fishingHook' && !canBlockHook && defender.invulnTimer <= 0 && defender.state !== 'thrown') {
+            // Check 1-hit armor before hooking!
+            const hookDefMove = defender.currentMove;
+            const hasHookArmor =
+              hookDefMove?.armorFrames &&
+              defender.state === 'attack' &&
+              defender.moveFrame >= hookDefMove.armorFrames[0] &&
+              defender.moveFrame <= hookDefMove.armorFrames[1] &&
+              !defender.armorHitsUsed &&
+              !pr.def.isEX;
+            if (hasHookArmor) {
+              this.resolveHit(attacker, defender, prMove, pr.x, pr.y, 'heavy');
+              pr.hitsLeft = 0;
+              pr.life = 0;
+            } else {
+              // HOOKED! Lock defender, show stylized HOOKED! badge + reticle, switch Dale to slam part 2!
+              if (wasOTG) {
+                defender.otgHitUsed = true;
+                this.spawnCallout(defender.x, defender.y - 105, 'OTG!', '#38bdf8', 1.0);
+              }
+              const oldFacing = attacker.facing;
+              const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
+              attacker.state = 'attack';
+              attacker.currentMove = { ...getMoveData(attacker.def, 'special2'), startup: 0, active: 0, recovery: 30, type: 'hookYank' };
+              attacker.moveFrame = 0;
+              attacker.hasHitCurrentMove = true;
+              attacker.setAnim('special2_part2', true);
+              const hookGain = pr.def.isEX ? 0 : Math.max(0, Math.round((pr.def.meterGain ?? 10) * 0.50));
+              if (hookGain > 0) attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + hookGain);
+              attacker.comboCount++;
+              attacker.comboTimer = 52;
+              const hookScale = Math.max(0.45, 1 - (attacker.comboCount - 1) * 0.1);
+              const hookDmg = Math.max(1, Math.round((prMove.damage || 74) * hookScale));
+              attacker.comboDamage += hookDmg;
+              defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 4);
+              defender.state = 'thrown';
+              defender.grounded = false;
+              defender.crouching = false;
+              defender.isBlocking = false;
+              defender.stunTimer = 46;
+              defender.vx = 0;
+              defender.vy = 0;
+              defender.setAnim('hitAir', true);
+              defender.throwData = {
+                kind: 'fishingHook',
+                attacker,
+                oldFacing,
+                frame: 0,
+                holdFrames: 11,
+                duration: 30,
+                startX: clampX(defender.x),
+                startY: Math.min(defender.y, this.stage.floorY - 12),
+                endX: clampX(attacker.x - oldFacing * 145),
+                peakY: this.stage.floorY - 355,
+                endY: this.stage.floorY - 18,
+                launchVx: -oldFacing * 150,
+                launchVy: -240,
+              };
+              this.superEffects.push({
+                kind: 'hookReticle',
+                target: defender,
+                x: defender.x,
+                y: defender.y - 165,
+                life: 24,
+                maxLife: 24,
+              });
+              this.applyDamage(attacker, defender, hookDmg, 6, false, null);
+              this.spawnSpark(defender.x, defender.y - 150, 'block');
+              this.triggerShake(10, 12);
+              sound.play('rodHook');
+              pr.hitsLeft = 0;
+              pr.life = 0;
             }
-            const oldFacing = attacker.facing;
-            const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
-            attacker.state = 'attack';
-            attacker.currentMove = { ...getMoveData(attacker.def, 'special2'), startup: 0, active: 0, recovery: 30, type: 'hookYank' };
-            attacker.moveFrame = 0;
-            attacker.hasHitCurrentMove = true;
-            attacker.setAnim('special2_part2', true);
-            const hookGain = pr.def.isEX ? 0 : Math.max(0, Math.round((pr.def.meterGain ?? 10) * 0.50));
-            if (hookGain > 0) attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + hookGain);
-            attacker.comboCount++;
-            attacker.comboTimer = 52;
-            attacker.comboDamage += pr.def.damage;
-            defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 4);
-            defender.state = 'thrown';
-            defender.grounded = false;
-            defender.crouching = false;
-            defender.isBlocking = false;
-            defender.stunTimer = 46;
-            defender.vx = 0;
-            defender.vy = 0;
-            defender.setAnim('hitAir', true);
-            defender.throwData = {
-              kind: 'fishingHook',
-              attacker,
-              oldFacing,
-              frame: 0,
-              holdFrames: 11,
-              duration: 30,
-              startX: clampX(defender.x),
-              startY: Math.min(defender.y, this.stage.floorY - 12),
-              endX: clampX(attacker.x - oldFacing * 145),
-              peakY: this.stage.floorY - 355,
-              endY: this.stage.floorY - 18,
-              launchVx: -oldFacing * 150,
-              launchVy: -240,
-            };
-            this.superEffects.push({
-              kind: 'hookReticle',
-              target: defender,
-              x: defender.x,
-              y: defender.y - 165,
-              life: 24,
-              maxLife: 24,
-            });
-            this.applyDamage(attacker, defender, pr.def.damage, 6, false, null);
-            this.spawnSpark(defender.x, defender.y - 150, 'block');
-            this.triggerShake(10, 12);
-            sound.play('rodHook');
-            pr.hitsLeft = 0;
-            pr.life = 0;
           } else {
-            const prMove = pr.dynamicHeight ? { ...pr.def, _dynamicHeight: pr.dynamicHeight } : pr.def;
-            this.resolveHit(attacker, defender, prMove, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
+            const hitResult = this.resolveHit(attacker, defender, prMove, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
             if (pr.propKind === 'beerBarrelSprite') {
               this.superEffects.push({
                 kind: 'paulBarrelImpact',
@@ -4151,7 +4499,7 @@ export class FightingEngine {
                 life: 44,
                 maxLife: 44,
               });
-              if (pr.def.slowTimer && !wasBlocking) {
+              if (pr.def.slowTimer && hitResult === 'hit') {
                 defender.slowTimer = Math.max(defender.slowTimer || 0, pr.def.slowTimer);
                 this.spawnCallout(defender.x, defender.y - 305, 'FLOUR!', '#f8fafc', 1.05);
               }
@@ -4167,6 +4515,7 @@ export class FightingEngine {
       }
 
       if (pr.life <= 0 || pr.x < this.cameraX - GAME_CONFIG.width * 0.7 || pr.x > this.cameraX + GAME_CONFIG.width * 0.7 || pr.x < -120 || pr.x > this.worldWidth + 120) {
+        this.applyNormalProjExitCooldown(pr);
         this.projectiles.splice(i, 1);
       }
     }
@@ -4229,7 +4578,7 @@ export class FightingEngine {
           }
         }
 
-        // Check crisp impact against opponent!
+        // Check crisp impact against opponent (respecting block/parry with reduced 1 chip!)
         const atk = b.owner === 1 ? this.p1 : this.p2;
         const def = b.owner === 1 ? this.p2 : this.p1;
         if (b.hitsLeft > 0 && b.hitCooldown <= 0 && atk && def && def.invulnTimer <= 0 && def.state !== 'thrown') {
@@ -4249,6 +4598,36 @@ export class FightingEngine {
             b.vy = Math.sin(ricAng) * ricSpd * 0.72 - 140;
             b.trailColor = b.trailColor === '#34d399' ? '#fde047' : '#34d399';
             b.life = Math.min(b.life, 46);
+
+            const canBlockBall =
+              def.grounded &&
+              (def.isBlocking || def.state === 'walkBack') &&
+              def.state !== 'attack' &&
+              def.state !== 'hit' &&
+              def.state !== 'guardBreak' &&
+              def.state !== 'knockdown';
+            if (canBlockBall) {
+              const prevHitstop = this.hitstop;
+              const pacedChip = ((b.seedIdx || 0) % 2 === 0) ? 1 : 0;
+              const bRes = this.resolveHit(atk, def, {
+                id: 'sebBall',
+                name: 'GOLF BARRAGE',
+                height: 'mid',
+                isSuperProp: true,
+                damage: 3,
+                chip: pacedChip,
+                guardDmg: 0.5,
+                meterGain: 0,
+                blockstun: 10,
+                hitstop: 0,
+                pushback: 0,
+                sound: 'block',
+              }, b.x, b.y, 'flash');
+              if (bRes !== 'parry') {
+                this.hitstop = prevHitstop;
+              }
+              continue;
+            }
 
             // Apply lightweight non-scaling barrage hit (0 meter gain to attacker!)
             const dmg = 3;
@@ -4402,6 +4781,48 @@ export class FightingEngine {
       big: idx === 2,
       life: idx === 2 ? 30 : 24,
       maxLife: idx === 2 ? 30 : 24,
+    });
+  }
+
+  spawnGuitarBolt(x0, y0, dir = 1, angle = -0.35, idx = 0) {
+    // Angled outward prismatic lightning bolt erupting from Britt's guitar (exact R===L mirror symmetry)!
+    const palette = idx === 0
+      ? ['#fde047', '#fef08a', '#ffffff']
+      : idx === 1
+        ? ['#f472b6', '#fbcfe8', '#ffffff']
+        : ['#c084fc', '#f472b6', '#fde047'];
+    const len = idx === 2 ? 780 : 620;
+    const steps = 10;
+    const ux = Math.cos(angle) * dir;
+    const uy = Math.sin(angle);
+    const nx = -uy;
+    const ny = ux;
+    const pts = [];
+    const branches = [];
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const jitter = s === 0 || s === steps ? 0 : (s % 2 === 0 ? 1 : -1) * (18 + Math.random() * 24);
+      const pt = { x: x0 + ux * len * t + nx * jitter, y: y0 + uy * len * t + ny * jitter };
+      pts.push(pt);
+      if (s === 4 || s === 7) {
+        const bSign = s === 4 ? 1 : -1;
+        branches.push([
+          pt,
+          { x: pt.x + (ux * 50 + nx * bSign * 42), y: pt.y + (uy * 50 + ny * bSign * 42) },
+          { x: pt.x + (ux * 95 + nx * bSign * 85), y: pt.y + (uy * 95 + ny * bSign * 85) },
+        ]);
+      }
+    }
+    this.superEffects.push({
+      kind: 'taylorBolt',
+      x: x0,
+      y: y0,
+      pts,
+      branches,
+      colors: palette,
+      big: idx === 2,
+      life: idx === 2 ? 26 : 20,
+      maxLife: idx === 2 ? 26 : 20,
     });
   }
 
@@ -4563,7 +4984,37 @@ export class FightingEngine {
       if (opp && opp.grounded && opp.invulnTimer <= 0 && opp.state !== 'knockdown' && opp.state !== 'thrown' && h.cooldown === 0) {
         if (Math.abs(opp.x - h.x) < h.w * 0.52) {
           h.cooldown = 36;
-          if (h.kind === 'lego') {
+          const isLowHazard = h.kind === 'lego' || h.kind === 'pantrySlip' || h.kind === 'oil' || h.kind === 'wine';
+          const canBlockHaz =
+            opp.grounded &&
+            (opp.isBlocking || opp.state === 'block' || opp.state === 'walkBack') &&
+            opp.state !== 'attack' &&
+            opp.state !== 'hit' &&
+            opp.state !== 'guardBreak' &&
+            opp.state !== 'knockdown';
+          const blocksHazard = canBlockHaz && (isLowHazard ? !!opp.blockLow : true);
+          if (blocksHazard) {
+            const chip = h.isEX ? 6 : 4;
+            const gd = h.isEX ? 9 : 6;
+            opp.state = 'block';
+            opp.stunTimer = h.kind === 'luggage' ? 12 : 10;
+            opp.setAnim(opp.blockLow ? 'crouchBlock' : 'block', true);
+            opp.hp = Math.max(1, opp.hp - chip);
+            opp.guard = Math.max(0, opp.guard - gd);
+            opp.vx = (opp.x >= h.x ? 1 : -1) * (h.kind === 'luggage' ? 180 : 120);
+            this.spawnSpark(opp.x, opp.y - 60, 'block');
+            sound.play('block');
+            if (h.kind === 'pantrySlip') h.life = Math.min(h.life, 10);
+            else if (h.kind === 'luggage') h.life = Math.min(h.life, 6);
+            if (opp.guard <= 0) {
+              opp.state = 'guardBreak';
+              opp.stunTimer = 58;
+              opp.setAnim('guardBreak', true);
+              this.spawnCallout(opp.x, opp.y - 290, 'GUARD BREAK!', '#38bdf8', 1.25);
+              this.triggerShake(10, 12);
+              sound.play('guardBreak');
+            }
+          } else if (h.kind === 'lego') {
             // Dreaded stepping on a LEGO brick — straight upward agony hop!
             const dmg = h.isEX ? 42 : 28;
             this.applyDamage(atk, opp, dmg, 6, false, 'OW! LEGO!');
@@ -4662,7 +5113,8 @@ export class FightingEngine {
       for (let i = 0; i < m.hitSchedule.length; i++) {
         if (attacker.superHitsDone.has(i)) continue;
         const startF = m.hitSchedule[i];
-        if (attacker.moveFrame < startF || attacker.moveFrame > startF + 5) continue;
+        const win = m.hitWindow ? m.hitWindow - 1 : 5;
+        if (attacker.moveFrame < startF || attacker.moveFrame > startF + win) continue;
         const hb = (m.hitboxes && m.hitboxes[i]) || m.hitbox;
         if (!hb) continue;
         const x = attacker.facing === 1 ? attacker.x + hb.x : attacker.x - hb.x - hb.w;
@@ -4680,9 +5132,10 @@ export class FightingEngine {
                 : m.superKind === 'phasersToBrick'
                   ? (isFinal ? 'knockdownSlam' : 'punchHeavy')
                   : (m.sound || 'punchHeavy'));
+          const stepDmg = Array.isArray(m.hitDamages) && m.hitDamages[i] !== undefined ? m.hitDamages[i] : m.damage;
           const hitMove = isFinal
-            ? { ...m, damage: m.finalDamage ?? m.damage, sound: perHitSound, knockback: m.finalKnockback ?? m.knockback, launchY: m.finalLaunchY ?? m.launchY, hitstop: 12, knockdown: true }
-            : { ...m, sound: perHitSound, knockdown: false };
+            ? { ...m, damage: m.finalDamage ?? stepDmg, sound: perHitSound, knockback: m.finalKnockback ?? m.knockback, launchY: m.finalLaunchY ?? m.launchY, hitstop: 12, knockdown: true, isSuperFinisher: true }
+            : { ...m, damage: stepDmg, sound: perHitSound, knockdown: false };
           const ix = (Math.max(hit.x, hurt.x) + Math.min(hit.x + hit.w, hurt.x + hurt.w)) * 0.5;
           const iy = (Math.max(hit.y, hurt.y) + Math.min(hit.y + hit.h, hurt.y + hurt.h)) * 0.5;
           this.resolveHit(attacker, defender, hitMove, ix, iy, m.spark || 'heavy');
@@ -4695,10 +5148,10 @@ export class FightingEngine {
             }
           }
           if (m.superKind === 'erasEncore') {
-            this.spawnTaylorLightning(ix, this.stage.floorY, isFinal ? 2 : i);
+            // Deduped: vertical/angled lightning spawns on choreographed musical cues only!
+            this.spawnSpark(ix, iy, isFinal ? 'flash' : 'heavy');
             if (isFinal) {
               this.triggerShake(14, 18);
-              this.spawnSpark(ix, iy, 'flash');
             }
           }
           break;
@@ -4764,11 +5217,10 @@ export class FightingEngine {
       attacker.currentMoveKey === 'super'
     );
     const isExOrSuper = isSuperMove || !!move.isEX || !!attacker.currentMove?.isEX;
+    const isRangefinderBeam = move.id === 'rangefinderLaser';
+    const isProjectileHit = !isSuperMove && !move.type && !!move.kind;
     const rawGain = move.meterGain ?? 6;
-    const atkMeterGain = isExOrSuper ? 0 : (rawGain > 0 ? Math.max(1, Math.round(rawGain * 0.50)) : 0);
-    if (atkMeterGain > 0) {
-      attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + atkMeterGain);
-    }
+    const fullAtkMeterGain = isExOrSuper ? 0 : (rawGain > 0 ? Math.max(1, Math.round(rawGain * 0.50)) : 0);
 
     // Check high/low blocking! (Supports dynamic bouncing football high/low mixups!)
     const height = move._dynamicHeight || move.height || 'mid';
@@ -4792,7 +5244,7 @@ export class FightingEngine {
       defender.state = 'block';
       defender.setAnim(defender.blockLow ? 'crouchBlock' : 'block', true);
       if (isParry) {
-        // Perfect Block / Just-Parry: 0 chip, 0 guard loss, +15 meter, fast +8F+ counter recovery!
+        // Perfect Block / Just-Parry: 0 attacker meter, 0 chip, 0 guard loss, +15 defender meter!
         defender.justBlockTimer = 0;
         defender.stunTimer = 4;
         defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 15);
@@ -4816,7 +5268,13 @@ export class FightingEngine {
             blocked: true,
           };
         }
-        return;
+        return 'parry';
+      }
+
+      // Blocked normal: 0 meter on blocked projectiles/snipe beam, 25% on blocked melee!
+      if (!isProjectileHit && !isRangefinderBeam && fullAtkMeterGain > 0) {
+        const blkGain = Math.max(1, Math.round(fullAtkMeterGain * 0.25));
+        attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + blkGain);
       }
 
       defender.stunTimer = (move.blockstun || 12) + Math.round(charge * 10);
@@ -4847,8 +5305,9 @@ export class FightingEngine {
         this.spawnCallout(defender.x, defender.y - 290, 'GUARD BREAK!', '#38bdf8', 1.25);
         this.triggerShake(10, 12);
         sound.play('guardBreak');
+        return 'guardBreak';
       }
-      return;
+      return 'block';
     }
 
     // Britt 2S Shake It Off!: shrugs off hits in a glittering Eras counter flash!
@@ -4909,7 +5368,7 @@ export class FightingEngine {
       this.particles.push({ kind: 'ring', x: defender.x, y: defender.y - 175, r: 72, vr: 20, life: 18, maxLife: 18, color: cColor });
       this.triggerShake(11, 12);
       sound.play(defMove.id === 'gear2Pump' ? 'dash' : defMove.id === 'blessedGuard' ? 'parry' : 'cameraFlash');
-      return;
+      return 'counter';
     }
 
     // 1-hit super armor check (EX specials & armorBreak moves like Janice 6S pierce straight through armor!)
@@ -4942,7 +5401,17 @@ export class FightingEngine {
       this.spawnCallout(defender.x, defender.y - 295, 'ARMOR!', '#60a5fa', 1.05);
       this.triggerShake(6, 7);
       sound.play('block');
-      return;
+      return 'armor';
+    }
+
+    // Clean unblocked hit! Award full meter gain and reset projectile stale-move decay on melee hits!
+    if (fullAtkMeterGain > 0) {
+      attacker.meter = Math.min(GAME_CONFIG.maxSuper, attacker.meter + fullAtkMeterGain);
+    }
+    if (!isProjectileHit && !isRangefinderBeam && !isSuperMove) {
+      attacker.projSpamCount = 0;
+      attacker.projLastKind = null;
+      attacker.projSpamDecayTimer = 0;
     }
 
     // OTG (Off-The-Ground) pickup & Counter hit bonus!
@@ -5109,6 +5578,7 @@ export class FightingEngine {
         blocked: false,
       };
     }
+    return 'hit';
   }
 
   applyDamage(attacker, defender, amount, hitstop = 6, isThrow = false, label = null) {
@@ -5171,9 +5641,55 @@ export class FightingEngine {
     else winner = Math.random() < 0.5 ? this.p1 : this.p2; // Sudden tiebreak
 
     const loser = winner === this.p1 ? this.p2 : this.p1;
+    const p1WasSnowCap = !!this.p1.snowCaptured;
+    const p2WasSnowCap = !!this.p2.snowCaptured;
+    this.releaseSnowCaptured(this.p1, this.p2, this.p2.facing, this.p1.hp <= 0);
+    this.releaseSnowCaptured(this.p2, this.p1, this.p1.facing, this.p2.hp <= 0);
+    if (p1WasSnowCap && this.p1.y < this.stage.floorY) {
+      this.p1.y = this.stage.floorY;
+      this.p1.vx = 0;
+      this.p1.vy = 0;
+      this.p1.grounded = true;
+      this.p1.setAnim(this.p1.hp <= 0 ? 'ko' : 'idle', true);
+    }
+    if (p2WasSnowCap && this.p2.y < this.stage.floorY) {
+      this.p2.y = this.stage.floorY;
+      this.p2.vx = 0;
+      this.p2.vy = 0;
+      this.p2.grounded = true;
+      this.p2.setAnim(this.p2.hp <= 0 ? 'ko' : 'idle', true);
+    }
+    let restoredAv = false;
+    for (const f of [this.p1, this.p2]) {
+      f.hiddenForBakedThrow = false;
+      f.hideOffscreen = false;
+      f.snowRollAngle = 0;
+      f.snowScale = 1;
+      f.avalancheCapturedOpp = false;
+      if (f.avalancheCamX != null) {
+        restoredAv = true;
+        if (f.x < this.cameraX - 520 || f.x > this.cameraX + 520) {
+          const restoreX = f.avalancheStartX ?? f.avalancheCamX;
+          f.x = Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, restoreX));
+        }
+        f.avalancheCamX = null;
+      }
+    }
+    if (restoredAv) {
+      const W = GAME_CONFIG.width;
+      const midX = (this.p1.x + this.p2.x) * 0.5;
+      this.cameraX = this.worldWidth > W
+        ? Math.max(W / 2, Math.min(this.worldWidth - W / 2, midX))
+        : Math.max(540, Math.min(740, midX));
+      // Guarantee both fighters sit cleanly inside the restored viewport!
+      for (const f of [this.p1, this.p2]) {
+        f.x = Math.max(this.stageLeft + 90, Math.min(this.stageRight - 90, f.x));
+        if (Math.abs(f.x - this.cameraX) > 480) {
+          f.x = this.cameraX + Math.sign(f.x - this.cameraX) * 440;
+        }
+      }
+    }
     winner.wins++;
-    winner.hiddenForBakedThrow = false;
-    loser.hiddenForBakedThrow = false;
     winner.state = 'victory';
     winner.vx = winner.def.id === 'robin' ? winner.facing * 360 : 0;
     winner.setAnim('victory', true);
@@ -5323,8 +5839,8 @@ export class FightingEngine {
     }
   }
 
-  spawnCallout(x, y, text, color = '#ffd43b', scale = 1) {
-    this.callouts.push({ x, y, text, color, scale, life: 42, maxLife: 42 });
+  spawnCallout(x, y, text, color = '#ffd43b', scale = 1, life = 42) {
+    this.callouts.push({ x, y, text, color, scale, life, maxLife: life });
   }
 
   updateParticles() {
@@ -5906,20 +6422,25 @@ export class FightingEngine {
         ];
         for (let b = 0; b < 4; b++) {
           const anchorX = clampedCamX - W * 0.42 + b * (W * 0.28);
-          const sweep = Math.sin(sf * 0.12 + b * 1.55) * 230;
-          const targetX = activeSuperF.x + activeSuperF.facing * 75 + sweep;
-          const [rr, gg, bb] = beamRGB[b];
+          const inAct3 = sf >= 98 && sf <= 142;
+          const sweep = inAct3
+            ? ((b < 2 ? 1 : -1) * Math.sin((sf - 98) * 0.14) * 90)
+            : (Math.sin(sf * 0.12 + b * 1.55) * 230);
+          const targetX = inAct3
+            ? (activeSuperF.x + (b - 1.5) * 65 + sweep)
+            : (activeSuperF.x + activeSuperF.facing * 75 + sweep);
+          const [rr, gg, bb] = beamRGB[(b + (inAct3 ? Math.floor((sf - 98) / 8) : 0)) % beamRGB.length];
           const coneGrad = ctx.createLinearGradient(anchorX, -20, targetX, H + 40);
-          coneGrad.addColorStop(0, `rgba(255,255,255,${0.42 * env})`);
-          coneGrad.addColorStop(0.25, `rgba(${rr},${gg},${bb},${0.28 * env})`);
+          coneGrad.addColorStop(0, `rgba(255,255,255,${(inAct3 ? 0.56 : 0.42) * env})`);
+          coneGrad.addColorStop(0.25, `rgba(${rr},${gg},${bb},${(inAct3 ? 0.36 : 0.28) * env})`);
           coneGrad.addColorStop(0.85, `rgba(${rr},${gg},${bb},${0.10 * env})`);
           coneGrad.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
           ctx.fillStyle = coneGrad;
           ctx.beginPath();
           ctx.moveTo(anchorX - 10, -40);
           ctx.lineTo(anchorX + 10, -40);
-          ctx.lineTo(targetX + 165, H + 40);
-          ctx.lineTo(targetX - 165, H + 40);
+          ctx.lineTo(targetX + (inAct3 ? 118 : 165), H + 40);
+          ctx.lineTo(targetX - (inAct3 ? 118 : 165), H + 40);
           ctx.closePath();
           ctx.fill();
           // Bright truss light emitter halo at top
@@ -5933,12 +6454,78 @@ export class FightingEngine {
           ctx.fill();
         }
 
+        // Act 2 Horizontal Prismatic Palm Beam (mf 56..78, matches super_2 F10 palm blast!)
+        if (sf >= 56 && sf <= 78) {
+          const bp = (sf - 56) / 22;
+          const bAlpha = Math.sin(bp * Math.PI) * env;
+          const bDir = activeSuperF.facing;
+          const bx0 = activeSuperF.x + bDir * 88;
+          const by0 = activeSuperF.y - 178;
+          const bLen = 1120 * Math.min(1, bp * 3.2);
+          const bx1 = bx0 + bDir * bLen;
+          const beamH = 68 + 18 * Math.sin(sf * 0.9);
+          // Lover pink outer glow
+          const og = ctx.createLinearGradient(bx0, by0 - beamH, bx0, by0 + beamH);
+          og.addColorStop(0, 'rgba(244,114,182,0)');
+          og.addColorStop(0.28, `rgba(244,114,182,${0.62 * bAlpha})`);
+          og.addColorStop(0.5, `rgba(253,224,71,${0.82 * bAlpha})`);
+          og.addColorStop(0.72, `rgba(192,132,252,${0.62 * bAlpha})`);
+          og.addColorStop(1, 'rgba(192,132,252,0)');
+          ctx.fillStyle = og;
+          ctx.fillRect(Math.min(bx0, bx1), by0 - beamH, bLen, beamH * 2);
+          // Crisp white center filament
+          ctx.fillStyle = `rgba(255,255,255,${0.92 * bAlpha})`;
+          ctx.fillRect(Math.min(bx0, bx1), by0 - 11, bLen, 22);
+          // Swirling ribbon helix sine wave inside beam!
+          ctx.strokeStyle = `rgba(254,240,138,${0.88 * bAlpha})`;
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          for (let s = 0; s <= 24; s++) {
+            const st = s / 24;
+            const hx = bx0 + bDir * bLen * st;
+            const hy = by0 + Math.sin(st * 14 - sf * 0.7) * 32;
+            if (s === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.stroke();
+          // Bright palm emitter flare
+          const pg = ctx.createRadialGradient(bx0, by0, 4, bx0, by0, 82);
+          pg.addColorStop(0, `rgba(255,255,255,${0.95 * bAlpha})`);
+          pg.addColorStop(0.4, `rgba(244,114,182,${0.68 * bAlpha})`);
+          pg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(bx0, by0, 82, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Act 3 Twin Stage Pyro Fountain Floor Glows (f.x ± 240 clamped inside stage!)
+        if (sf >= 98 && sf <= 142) {
+          const pEnv = Math.sin(((sf - 98) / 44) * Math.PI) * env;
+          for (const side of [-1, 1]) {
+            const px = Math.max(this.stageLeft + 40, Math.min(this.stageRight - 40, activeSuperF.x + side * 240));
+            const pf = ctx.createLinearGradient(px, flY + 8, px, flY - 260);
+            pf.addColorStop(0, `rgba(255,255,255,${0.85 * pEnv})`);
+            pf.addColorStop(0.28, `rgba(253,224,71,${0.68 * pEnv})`);
+            pf.addColorStop(0.7, `rgba(244,114,182,${0.28 * pEnv})`);
+            pf.addColorStop(1, 'rgba(244,114,182,0)');
+            ctx.fillStyle = pf;
+            ctx.beginPath();
+            ctx.moveTo(px - 22, flY + 6);
+            ctx.lineTo(px + 22, flY + 6);
+            ctx.lineTo(px + 54, flY - 260);
+            ctx.lineTo(px - 54, flY - 260);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
         // Spinning Mirrorball Starburst flare high above the stage!
         const mbX = activeSuperF.x + activeSuperF.facing * 120;
         const mbY = 128;
         ctx.save();
         ctx.translate(mbX, mbY);
-        const mbPulse = 0.85 + 0.15 * Math.sin(sf * 0.25);
+        const mbPulse = (sf >= 144 ? 1.12 : 0.85) + 0.15 * Math.sin(sf * 0.25);
         const mbGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 145 * mbPulse);
         mbGrad.addColorStop(0, `rgba(255,255,255,${0.82 * env})`);
         mbGrad.addColorStop(0.22, `rgba(253,224,71,${0.45 * env})`);
@@ -5965,8 +6552,8 @@ export class FightingEngine {
 
         // Warm radiant spotlight pool straight behind Britt herself
         const heroGlow = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 165, 18, activeSuperF.x, activeSuperF.y - 165, 310);
-        heroGlow.addColorStop(0, `rgba(254, 240, 138, ${0.30 * env})`);
-        heroGlow.addColorStop(0.5, `rgba(244, 114, 182, ${0.16 * env})`);
+        heroGlow.addColorStop(0, `rgba(254, 240, 138, ${0.20 * env})`);
+        heroGlow.addColorStop(0.5, `rgba(244, 114, 182, ${0.11 * env})`);
         heroGlow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = heroGlow;
         ctx.beginPath();
@@ -5985,34 +6572,59 @@ export class FightingEngine {
         ctx.fillStyle = `rgba(255,255,255,${0.62 * env})`;
         ctx.fillRect(ovX, flY - 2, ovW, 3);
 
-        // 3 Escalating Triple-Layered Glowing Era Shockwave Rings synced to hitSchedule [30, 50, 70]!
-        const sched = sm.hitSchedule || [30, 50, 70];
-        sched.forEach((hf, idx) => {
+        // Escalating Triple-Layered Glowing Era Shockwave Rings synced to [24, 58, 112, 124]!
+        const ringFrames = [24, 58, 112, 124];
+        ringFrames.forEach((hf, idx) => {
           if (sf >= hf - 4 && sf <= hf + 28) {
             const p = (sf - (hf - 4)) / 32;
             const alpha = Math.max(0, 1 - p) * env;
-            const wx = activeSuperF.x + (idx === 1 ? activeSuperF.facing * (120 + p * 360) : idx === 2 ? activeSuperF.facing * (180 + p * 320) : activeSuperF.facing * 40);
-            const wy = activeSuperF.y - 165;
-            const rad = idx === 0 ? 75 + p * 280 : idx === 1 ? 95 + p * 370 : 120 + p * 560;
-            const outer = idx === 0 ? [253, 224, 71] : idx === 1 ? [244, 114, 182] : [192, 132, 252];
+            const wx = activeSuperF.x + (idx === 1 ? activeSuperF.facing * (120 + p * 360) : idx >= 2 ? activeSuperF.facing * 45 : activeSuperF.facing * 40);
+            const wy = activeSuperF.y - (idx >= 2 ? 180 : 165);
+            const rad = idx === 0 ? 75 + p * 280 : idx === 1 ? 95 + p * 370 : idx === 2 ? 110 + p * 440 : 120 + p * 560;
+            const outer = idx === 0 ? [253, 224, 71] : idx === 1 ? [244, 114, 182] : idx === 2 ? [125, 211, 252] : [192, 132, 252];
             ctx.strokeStyle = `rgba(${outer[0]},${outer[1]},${outer[2]},${alpha * 0.55})`;
-            ctx.lineWidth = (idx === 2 ? 42 : 28) * alpha;
+            ctx.lineWidth = (idx === 3 ? 42 : 28) * alpha;
             ctx.beginPath();
             ctx.ellipse(wx, wy, rad, rad * 0.68, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.strokeStyle = `rgba(${outer[0]},${outer[1]},${outer[2]},${alpha * 0.92})`;
-            ctx.lineWidth = (idx === 2 ? 16 : 11) * alpha;
+            ctx.lineWidth = (idx === 3 ? 16 : 11) * alpha;
             ctx.beginPath();
             ctx.ellipse(wx, wy, rad, rad * 0.68, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
-            ctx.lineWidth = (idx === 2 ? 6 : 4) * alpha;
+            ctx.lineWidth = (idx === 3 ? 6 : 4) * alpha;
             ctx.beginPath();
             ctx.ellipse(wx, wy, rad * 0.96, rad * 0.64, 0, 0, Math.PI * 2);
             ctx.stroke();
-            if (idx === 2 && p < 0.34) {
+            // Expanding Star/Heart Guitar Shockwave accent on Act 3 hits (112 & 124)!
+            if (idx >= 2) {
+              ctx.save();
+              ctx.translate(wx, wy);
+              const hs = (0.9 + p * 4.2) * (idx === 3 ? 1.25 : 1);
+              ctx.scale(hs, hs);
+              ctx.strokeStyle = idx === 3 ? `rgba(244,114,182,${alpha * 0.92})` : `rgba(253,224,71,${alpha * 0.9})`;
+              ctx.lineWidth = 3.2;
+              ctx.beginPath();
+              if (idx === 3) {
+                ctx.moveTo(0, 32);
+                ctx.bezierCurveTo(-52, -10, -52, -52, 0, -22);
+                ctx.bezierCurveTo(52, -52, 52, -10, 0, 32);
+              } else {
+                for (let st = 0; st < 8; st++) {
+                  const sa = (Math.PI * st) / 4;
+                  const sr = st % 2 === 0 ? 54 : 18;
+                  if (st === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+                  else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+                }
+                ctx.closePath();
+              }
+              ctx.stroke();
+              ctx.restore();
+            }
+            if (idx === 3 && p < 0.34) {
               const fa = (0.34 - p) * 1.45 * env;
-              ctx.fillStyle = `rgba(255, 240, 248, ${fa * 0.72})`;
+              ctx.fillStyle = `rgba(255, 240, 248, ${fa * 0.38})`;
               ctx.fillRect(ovX, -100, ovW, H + 200);
             }
           }
@@ -6020,7 +6632,8 @@ export class FightingEngine {
         ctx.restore();
       } else if (sm?.superKind === 'avalancheDisaster') {
         // === AVALANCHE DISASTER: Alpine Blizzard Whiteout Spectacle ===
-        const env = fadeEnv(sf, 366, 20, 28);
+        const av = this.getAvalancheMeta(sm);
+        const env = fadeEnv(sf, av.totalF, 20, 28);
         const snowDir = activeSuperF.facing || 1;
         const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
         bgGrad.addColorStop(0, `rgba(12, 34, 68, ${0.72 * env})`);
@@ -6094,14 +6707,15 @@ export class FightingEngine {
         ctx.fillStyle = `rgba(255, 255, 255, ${0.65 * env})`;
         ctx.fillRect(ovX, flY - 2, ovW, 2.5);
         // Pass-entry & Poochon finale whiteout strobe pulses!
-        if ([44, 106, 172, 240, 298].some((pt) => sf >= pt && sf < pt + 8)) {
-          const near = [44, 106, 172, 240, 298].find((pt) => sf >= pt && sf < pt + 8);
-          const fa = (1 - (sf - near) / 8) * (near === 298 ? 0.42 : 0.20) * env;
+        const strobePts = [av.rollStart, 146, 252, 362, av.rollEnd];
+        const near = strobePts.find((pt) => sf >= pt && sf < pt + 8);
+        if (near !== undefined) {
+          const fa = (1 - (sf - near) / 8) * (near === av.rollEnd ? 0.42 : 0.20) * env;
           ctx.fillStyle = `rgba(240, 249, 255, ${fa})`;
           ctx.fillRect(ovX, -100, ovW, H + 200);
         }
         // Warm hero halo behind Janice on super_4 Poochon recovery
-        if (sf >= 298) {
+        if (sf >= av.rollEnd) {
           const hg = ctx.createRadialGradient(activeSuperF.x, activeSuperF.y - 155, 16, activeSuperF.x, activeSuperF.y - 155, 250);
           hg.addColorStop(0, `rgba(254, 240, 138, ${0.32 * env})`);
           hg.addColorStop(0.55, `rgba(186, 230, 253, ${0.18 * env})`);
@@ -6489,18 +7103,17 @@ export class FightingEngine {
         }
         ctx.restore();
       } else if (sm?.superKind === 'batterBlitzComet') {
-        // === BATTER BLITZ COMET: Dynamic Stage-Wide Cake-Batter Hurricane Atmosphere! ===
-        // Smooth intensity ramp during blender toss (0..64), full storm (64..358), comet climax (394..468), fade out (468..568)
+        // === BATTER BLITZ COMET: Dynamic Stage-Wide Cake-Batter Hurricane Atmosphere (420F)! ===
         let stormAmp = 1.0;
-        if (sf < 64) stormAmp = 0.25 + 0.75 * Math.min(1, sf / 64);
-        else if (sf >= 352 && sf < 394) stormAmp = 0.85 - 0.15 * ((sf - 352) / 42);
-        else if (sf >= 394 && sf < 460) stormAmp = 1.0;
-        else if (sf >= 460) stormAmp = Math.max(0, 1 - (sf - 460) / 88);
+        if (sf < 48) stormAmp = 0.25 + 0.75 * Math.min(1, sf / 48);
+        else if (sf >= 250 && sf < 272) stormAmp = 0.85 - 0.15 * ((sf - 250) / 22);
+        else if (sf >= 272 && sf < 338) stormAmp = 1.0;
+        else if (sf >= 338) stormAmp = Math.max(0, 1 - (sf - 338) / 76);
 
         const tX = activeSuperF.tornadoX ?? (activeSuperF.x + activeSuperF.facing * 160);
         const tDir = activeSuperF.tornadoDir || activeSuperF.facing;
-        const inTornado = sf >= 56 && sf < 372;
-        const inComet = sf >= 392 && sf < 452;
+        const inTornado = sf >= 44 && sf < 264;
+        const inComet = sf >= 270 && sf < 330;
 
         // 1. Dramatic swirling berry-violet-magenta storm wash across the entire stage background
         const bgGrad = ctx.createLinearGradient(0, -40, 0, H + 40);
@@ -6564,7 +7177,7 @@ export class FightingEngine {
             ctx.fill();
           }
 
-          if (Math.sin(sf * 0.85) > 0.94 || (sf >= 80 && sf <= 344 && (sf - 80) % 22 < 2)) {
+          if (Math.sin(sf * 0.85) > 0.94 || (sf >= 60 && sf <= 240 && (sf - 60) % 18 < 2)) {
             ctx.fillStyle = `rgba(254, 215, 236, ${0.18 * stormAmp})`;
             ctx.fillRect(ovX, -100, ovW, H + 200);
           }
@@ -6622,8 +7235,8 @@ export class FightingEngine {
 
         if (inComet) {
           const ctxX = activeSuperF.cakeTargetX ?? (activeSuperF.x + activeSuperF.facing * 360);
-          if (sf < 424) {
-            const wp = (sf - 392) / 32;
+          if (sf < 302) {
+            const wp = (sf - 270) / 32;
             const halfW = 240 * (1 - 0.14 * wp);
             const hFade = ctx.createLinearGradient(ctxX - halfW, 0, ctxX + halfW, 0);
             hFade.addColorStop(0, 'rgba(244, 114, 182, 0)');
@@ -6642,7 +7255,7 @@ export class FightingEngine {
             ctx.ellipse(ctxX, this.stage.floorY - 12, halfW * 0.9, 44, 0, 0, Math.PI * 2);
             ctx.fill();
           } else {
-            const cp = (sf - 424) / 28;
+            const cp = (sf - 302) / 28;
             const alpha = Math.max(0, 1 - cp);
             if (cp < 0.36) {
               ctx.fillStyle = `rgba(255, 240, 248, ${(0.36 - cp) * 1.9})`;
@@ -6741,9 +7354,16 @@ export class FightingEngine {
       this.drawFloorBadge(this.p1);
       this.drawFloorBadge(this.p2);
 
-      // Draw fighters (attacker on top!)
-      const first = this.p1.isAttacking ? this.p2 : this.p1;
-      const second = first === this.p1 ? this.p2 : this.p1;
+      // Draw fighters (attacker on top — EXCEPT a snow-captured opponent is drawn ON TOP of the snowball!)
+      let first = this.p1.isAttacking ? this.p2 : this.p1;
+      let second = first === this.p1 ? this.p2 : this.p1;
+      if (this.p1.snowCaptured && !this.p2.snowCaptured) {
+        first = this.p2;
+        second = this.p1;
+      } else if (this.p2.snowCaptured && !this.p1.snowCaptured) {
+        first = this.p1;
+        second = this.p2;
+      }
       for (const fx of this.superEffects) {
         if (fx.behind) this.drawSuperEffect(fx);
       }
@@ -7266,6 +7886,7 @@ export class FightingEngine {
   }
 
   drawShadow(f) {
+    if (f.snowCaptured || f.hideOffscreen) return;
     const ctx = this.ctx;
     const h = Math.max(0, this.stage.floorY - f.y);
     const scale = Math.max(0.42, 1 - h / 520);
@@ -7278,7 +7899,7 @@ export class FightingEngine {
   }
 
   drawFloorBadge(f) {
-    if (this.mode === 'demo') return;
+    if (this.mode === 'demo' || f.snowCaptured || f.hideOffscreen) return;
     const ctx = this.ctx;
     ctx.save();
     ctx.strokeStyle = f.slot === 1 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(251, 146, 60, 0.55)';
@@ -7512,9 +8133,7 @@ export class FightingEngine {
 
     // Smooth forward rolling rotation around exact boulder center for Janice's Avalanche Disaster!
     const inSnowRoll = f.def.id === 'janice'
-      && f.state === 'attack'
-      && f.currentMove?.superKind === 'avalancheDisaster'
-      && f.moveFrame >= 44 && f.moveFrame < 298
+      && this.isInAvalancheRoll(f)
       && (f.anim === 'super_2' || f.anim === 'super_3');
     if (inSnowRoll) {
       const ss = f.snowScale || 1;
@@ -7526,10 +8145,29 @@ export class FightingEngine {
       ctx.translate(0, pv);
     }
 
+    // Captured opponent tumbles around the rolling snowball perimeter opposite Janice's face!
+    const isSnowCaptured = !!(f.snowCaptured && f.snowCapturer);
+    if (isSnowCaptured) {
+      const cap = f.snowCapturer;
+      const ss = cap.snowScale || 1;
+      const pv = cap.anim === 'super_3' ? 91 : 85;
+      const oppS = f.snowRollScale || 0.82;
+      ctx.translate(0, -Math.max(0, (ss - 1) * 32));
+      ctx.scale(ss, ss);
+      ctx.translate(0, -pv);
+      ctx.rotate(f.snowRollAngle || 0);
+      ctx.translate(f.snowRollOffsetX || 52, f.snowRollOffsetY || -8);
+      ctx.scale(oppS, oppS);
+      ctx.translate(0, pv);
+    }
+
     // Compose ctx.filter cleanly so mirror hue-rotate is NEVER overwritten by charge/spiral/dissolve filters!
     const filters = [];
     if (f.isMirror) {
       filters.push('hue-rotate(140deg) saturate(1.15)');
+    }
+    if (isSnowCaptured) {
+      filters.push('brightness(1.06) saturate(0.85) drop-shadow(0 0 6px rgba(186,230,253,0.85))');
     }
     if (isHorizontalSpiral) {
       filters.push(f.spiralMode === 'vertical'
@@ -7557,6 +8195,21 @@ export class FightingEngine {
 
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, sx, sy, cw, ch, -ax, -by, cw, ch);
+
+    // Translucent snow-crust crescent draped over the lower half of the captured opponent!
+    if (isSnowCaptured) {
+      ctx.save();
+      ctx.filter = 'none';
+      const sg = ctx.createRadialGradient(0, -40, 8, 0, -40, 72);
+      sg.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+      sg.addColorStop(0.55, 'rgba(224, 242, 254, 0.50)');
+      sg.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(0, -44, 70, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Impact / state flash overlay masked to fighter silhouette honoring f.flashColor!
     if (f.flashTimer > 0) {
@@ -7625,6 +8278,24 @@ export class FightingEngine {
     }
 
     ctx.restore();
+    // Grounded contact snow-plume strip right along stage.floorY underneath Janice's rolling snowball!
+    if (inSnowRoll) {
+      ctx.save();
+      const ss = f.snowScale || 1;
+      const dir = f.facing || 1;
+      const plumeW = 240 * ss;
+      const px = f.x - dir * 32 * ss;
+      const py = this.stage.floorY - 8;
+      const pg = ctx.createRadialGradient(px, py, 16, px, py - 10, plumeW * 0.65);
+      pg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      pg.addColorStop(0.55, 'rgba(224, 242, 254, 0.68)');
+      pg.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.ellipse(px, py, plumeW * 0.68, 34 * ss, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     // Organic rising glowing aura flames & crackling sparks hugging the charging fighter (no circle rings!)
     if (showChargeAura) {
       ctx.save();
@@ -8331,35 +9002,37 @@ export class FightingEngine {
       ctx.lineWidth = fx.big ? 6 * p : 4 * p;
       drawPath(fx.pts);
 
-      // Blazing diamond concert starburst halo at impact point!
+      // Crisp concert starburst halo at impact point (tuned so overlapping Act 3 bolts don't blow out!)
       const bx = fx.x;
       const by = fx.y;
-      const burstG = ctx.createRadialGradient(bx, by, 4, bx, by, (fx.big ? 140 : 105) * (1.2 - p * 0.25));
-      burstG.addColorStop(0, 'rgba(255,255,255,0.68)');
+      const burstR = (fx.big ? 110 : 80) * (1.2 - p * 0.25);
+      const burstG = ctx.createRadialGradient(bx, by, 4, bx, by, burstR);
+      burstG.addColorStop(0, 'rgba(255,255,255,0.42)');
       burstG.addColorStop(0.38, fx.colors[0]);
       burstG.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = p * 0.56;
+      ctx.globalAlpha = p * 0.34;
       ctx.fillStyle = burstG;
       ctx.beginPath();
-      ctx.arc(bx, by, (fx.big ? 140 : 105) * (1.2 - p * 0.25), 0, Math.PI * 2);
+      ctx.arc(bx, by, burstR, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.globalAlpha = p;
+      ctx.globalAlpha = p * 0.48;
       ctx.fillStyle = fx.colors[0];
       for (let s = 0; s < 4; s++) {
         const ang = (s * Math.PI) / 4 + (1 - p) * 0.45;
         ctx.save();
         ctx.translate(bx, by);
         ctx.rotate(ang);
-        const len = (fx.big ? 240 : 185) * (1.15 - p * 0.28);
-        ctx.fillRect(-4, -len * 0.5, 8, len);
+        const len = (fx.big ? 165 : 125) * (1.15 - p * 0.28);
+        ctx.fillRect(-3.5, -len * 0.5, 7, len);
         ctx.restore();
       }
       // Glowing neon Taylor Swift heart pop at bolt impact!
       ctx.globalCompositeOperation = 'source-over';
       ctx.save();
+      ctx.globalAlpha = Math.min(0.88, p * 1.1);
       ctx.translate(bx, by - 40);
-      const hs = (fx.big ? 1.85 : 1.25) * (1.25 - p * 0.3);
+      const hs = (fx.big ? 1.45 : 1.0) * (1.2 - p * 0.25);
       ctx.scale(hs, hs);
       ctx.fillStyle = '#f472b6';
       ctx.beginPath();
@@ -9139,12 +9812,12 @@ export class FightingEngine {
           fi = Math.min(2, Math.floor(t * 3));
           growX = 0.65 + 0.35 * t;
           growY = 0.6 + 0.4 * t;
-        } else if (elapsed < 288) {
-          // LOOP middle frames F3..F9 at high speed for the full 5 seconds!
+        } else if (elapsed < fx.maxLife - 16) {
+          // LOOP middle frames F3..F9 at high speed for the tornado!
           fi = 3 + (Math.floor((elapsed - 14) / 3) % 7);
         } else {
           // F9..F11 thin & disperse upward
-          const d = (elapsed - 288) / 16;
+          const d = (elapsed - (fx.maxLife - 16)) / 16;
           fi = 9 + Math.min(2, Math.floor(d * 3));
           growX = 1.0 - 0.18 * d;
         }

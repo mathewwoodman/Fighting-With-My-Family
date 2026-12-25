@@ -557,7 +557,7 @@ class SoundEngine {
         const ctx = this.ctx;
         if (!ctx || this.muted) break;
         const now = ctx.currentTime;
-        this.duckBgm(4.0, 0.60);
+        this.duckBgm(3.2, 0.55);
         // 1. User's recorded Britt super move track!
         this.playSample('brittSuper', { vol: 0.96, fadeOut: 0.52 });
 
@@ -892,10 +892,10 @@ class SoundEngine {
         break;
       }
       case 'avalancheRoll':
-        // Rumbling tumbling giant snowball crescendo + alpine wind howl!
-        this.playNoise(0.55, 420, 0.42, 0.7, 0, 'lowpass', 180);
-        this.playNoise(0.52, 1650, 0.24, 1.4, 0.03, 'bandpass', 620);
-        this.playTone(115, 58, 0.46, 'sine', 0.48, 0);
+        // Rumbling tumbling giant snowball crescendo + alpine wind howl (~1.10s for slower readable passes)!
+        this.playNoise(1.10, 420, 0.44, 0.7, 0, 'lowpass', 180);
+        this.playNoise(1.05, 1650, 0.26, 1.4, 0.04, 'bandpass', 620);
+        this.playTone(115, 52, 0.92, 'sine', 0.48, 0);
         break;
       case 'snowBurst':
         // Huge powdery snowball explosion!
@@ -915,7 +915,7 @@ class SoundEngine {
         const ctx = this.ctx;
         if (!ctx || this.muted) break;
         const now = ctx.currentTime;
-        this.duckBgm(5.4, 0.60);
+        this.duckBgm(8.8, 0.65);
         const bus = ctx.createGain();
         bus.gain.setValueAtTime(0.001, now);
         bus.gain.linearRampToValueAtTime(0.9, now + 0.08);
@@ -1078,7 +1078,7 @@ class SoundEngine {
         const ctx = this.ctx;
         if (!ctx || this.muted) break;
         const now = ctx.currentTime;
-        this.duckBgm(7.2, 0.65);
+        this.duckBgm(7.0, 0.65);
         const bus = ctx.createGain();
         bus.gain.setValueAtTime(0.001, now);
         bus.gain.linearRampToValueAtTime(0.88, now + 0.06);

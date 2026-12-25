@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261225g';
+import { GAME_CONFIG } from './data.js?v=20261225j';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -228,8 +228,8 @@ export class FighterAI {
   }
 
   // Returns synthetic { dirs, action, dash, holdHeavy, ex, upTap } compatible with combat engine
-  think(me, opp, projectiles, dummyMode = null) {
-    const out = this._think(me, opp, projectiles, dummyMode);
+  think(me, opp, projectiles, dummyMode = null, hazards = []) {
+    const out = this._think(me, opp, projectiles, dummyMode, hazards);
     if (!dummyMode && out.action === 'down') {
       out.dirs.down = true;
       out.dirs.up = false;
@@ -255,7 +255,7 @@ export class FighterAI {
     return out;
   }
 
-  _think(me, opp, projectiles, dummyMode = null) {
+  _think(me, opp, projectiles, dummyMode = null, hazards = []) {
     const out = {
       dirs: { up: false, down: false, forward: false, back: false },
       action: null,
@@ -345,12 +345,13 @@ export class FighterAI {
       return out;
     }
 
-    // 1) Incoming projectile reaction (jump-in punish, clash, slide under, armor through, or block!)
+    // 1) Incoming projectile reaction (jump-in punish, dash-through, slide under, armor through, or proper high/low block!)
     const dangerProj = projectiles.find(
-      (pr) => pr.owner !== me.slot && Math.abs(pr.x - me.x) < 330 && ((pr.x - me.x) * pr.vx < 0)
+      (pr) => pr.owner !== me.slot && Math.abs(pr.x - me.x) < 420 && ((pr.x - me.x) * pr.vx < 0)
     );
     if (dangerProj && Math.random() < p.reactChance) {
       const pDist = Math.abs(dangerProj.x - me.x);
+      const projH = dangerProj.dynamicHeight || dangerProj.def?.height || 'mid';
       if (id === 'janice' && dist > 170 && dist < 440 && pDist < 230 && me.grounded && this.attackCooldown === 0 && Math.random() < 0.56) {
         // Low-profile Ski Slalom zips right underneath incoming fireballs!
         out.action = 's2';
@@ -369,11 +370,17 @@ export class FighterAI {
         this.attackCooldown = 34;
         return out;
       }
-      if (dist > 310 && pDist > 120 && pDist < 280 && me.grounded && this.jumpCooldown === 0 && Math.random() < 0.44) {
+      if (dangerProj.kind !== 'fishingHook' && dangerProj.kind !== 'ameliaFlourBag' && dist > 260 && pDist >= 70 && pDist <= 170 && projH !== 'low' && me.grounded && this.attackCooldown === 0 && Math.random() < (this.difficulty === 'hard' ? 0.34 : 0.20)) {
+        // Skillful forward-dash projectile evasion (frames 3-10 projInvuln)!
+        out.dash = 1;
+        this.attackCooldown = 20;
+        return out;
+      }
+      if (dist > 310 && pDist > 120 && pDist < 320 && me.grounded && this.jumpCooldown === 0 && Math.random() < 0.48) {
         // Classic SF fireball jump-in punish!
         out.dirs.up = true;
         out.dirs.forward = true;
-        this.jumpCooldown = 44;
+        this.jumpCooldown = 42;
         this.attackCooldown = 0;
         return out;
       }
@@ -388,14 +395,53 @@ export class FighterAI {
         out.action = 'super';
         return out;
       }
-      if (projAction && !myProjActive && this.projCooldown === 0 && dist > 380 && Math.random() < 0.22) {
+      if (projAction && !myProjActive && this.projCooldown === 0 && dist > 380 && Math.random() < 0.18) {
         out.action = projAction;
         this.projCooldown = 55;
         this.attackCooldown = 42;
         return out;
       }
+      // Proper height-aware block: crouch-block 'low' (cathBunny, sebGolfBall, low football), stand-block 'high'/'mid'!
       out.dirs.back = true;
+      out.dirs.down = projH === 'low';
       return out;
+    }
+
+    // 1b) Enemy ground hazard awareness (pantrySlip, lego, luggage, oil/wine): jump over or block cleanly!
+    const nearHazard = Array.isArray(hazards) && hazards.length > 0
+      ? hazards.find((h) => {
+          if (!h || h.owner === me.slot || h.life <= 8) return false;
+          const dx = Math.abs(h.x - me.x);
+          const triggerR = (h.w || 140) * 0.55;
+          return dx < triggerR + 95;
+        })
+      : null;
+    if (nearHazard && me.grounded && Math.random() < p.reactChance) {
+      const hdx = nearHazard.x - me.x;
+      const absHdx = Math.abs(hdx);
+      const halfW = (nearHazard.w || 140) * 0.55;
+      const hazardInFront = hdx * me.facing >= -18;
+      // Already standing on or at the immediate edge of a trap: crouch-block (low) or jump out!
+      if (absHdx < halfW + 18) {
+        if (this.jumpCooldown === 0 && Math.random() < 0.52) {
+          out.dirs.up = true;
+          out.dirs.forward = (opp.x - me.x) * me.facing > 0;
+          this.jumpCooldown = 28;
+          this.attackCooldown = 0;
+          return out;
+        }
+        out.dirs.back = true;
+        out.dirs.down = nearHazard.kind !== 'luggage';
+        return out;
+      }
+      // Approaching a trap ahead: jump over to punish the trap-layer (scaled by difficulty)!
+      if (hazardInFront && absHdx < halfW + 92 && this.jumpCooldown === 0 && Math.random() < (this.difficulty === 'hard' ? 0.68 : 0.45)) {
+        out.dirs.up = true;
+        out.dirs.forward = true;
+        this.jumpCooldown = 30;
+        this.attackCooldown = 0;
+        return out;
+      }
     }
 
     // 2) Hit-confirm cancel combos! Chains lights -> heavies -> character-specific 5S/6S/8S/2S -> EX / Super!
@@ -499,12 +545,38 @@ export class FighterAI {
     }
 
     // 3) Defensive high/low blocking when opponent attacks within threat range (only during startup/active — NOT recovery!)
-    const threatRange = opp.def.id === 'mat' && opp.currentMoveKey === 'special1' ? 320 : 265;
+    const threatRange =
+      opp.def.id === 'sebastian' && opp.currentMoveKey === 'special2' ? 765
+      : opp.def.id === 'mat' && opp.currentMoveKey === 'special1' ? 320
+      : 265;
     const oppInRecovery =
       opp.isAttacking &&
       opp.currentMove &&
       opp.moveFrame >= (opp.currentMove.startup || 8) + (opp.currentMove.active || 4);
     if (opp.isAttacking && !oppInRecovery && dist < threatRange && !opp.hasHitCurrentMove) {
+      if (opp.def.id === 'sebastian' && opp.currentMoveKey === 'special2' && me.grounded) {
+        const lStartup = opp.currentMove?.startup || 21;
+        // Jump over the sniper beam early on telegraph (jump-in punish!), or tap block right before active for a Just-Parry!
+        if (opp.moveFrame < lStartup - 5) {
+          if (dist > 220 && this.jumpCooldown === 0 && Math.random() < (this.difficulty === 'hard' ? 0.24 : 0.12)) {
+            out.dirs.up = true;
+            out.dirs.forward = true;
+            this.jumpCooldown = 36;
+            this.attackCooldown = 0;
+            return out;
+          }
+          // Hold neutral briefly so back-tap lands inside the 6F Just-Parry window right before beam fires!
+          if (this.difficulty === 'hard' && opp.moveFrame >= 3 && opp.moveFrame <= lStartup - 6 && Math.random() < 0.20) {
+            return out;
+          }
+        }
+        if (opp.moveFrame >= lStartup - 5 && Math.random() < (this.difficulty === 'hard' ? 0.78 : p.blockChance)) {
+          this.intent = 'block';
+          this.decisionTimer = Math.max(this.decisionTimer, 8);
+          out.dirs.back = true;
+          return out;
+        }
+      }
       if (opp.currentMove?.type === 'throw' && dist < 130 && me.grounded && Math.random() < p.reactChance * 0.45) {
         // Tech/punish grab attempt with backdash or jab!
         if (!iAmCornered && Math.random() < 0.5) out.dash = -1;
@@ -534,7 +606,7 @@ export class FighterAI {
           else if (id === 'robin' && dist > 155) out.action = 's1'; // Slide punish!
           else if (id === 'mat' && dist > 155) out.action = 's1';   // Saber punish!
           else if (id === 'britt' && dist < 210) out.action = 's2'; // Flash punish!
-          else if (id === 'paul' && dist < 225) out.action = 's1';  // Nine-Iron punish!
+          else if (id === 'paul' && dist < 225) out.action = 's1';  // Hulkamania Big Boot punish!
           else if (id === 'andrew' && dist < 210) out.action = 's1'; // Toolbox Slam guard-crush punish!
           else if (id === 'janice') out.action = dist < 235 ? 's1' : 's2'; // Suction Vacuum / Ski punish!
           else if (id === 'catherine') out.action = dist < 225 ? 's2' : 's1'; // Soap Blitz / Harvey Hop punish!
@@ -598,7 +670,7 @@ export class FighterAI {
     }
 
     // 5b) Britt 2S Shake It Off! & Catherine 2S Blessed Guard counters against close incoming attacks!
-    if ((id === 'britt' || id === 'catherine') && opp.isAttacking && dist < 195 && me.grounded && this.attackCooldown === 0 && Math.random() < p.reactChance * 0.22) {
+    if ((id === 'britt' || id === 'catherine') && opp.isAttacking && dist < (id === 'catherine' ? 225 : 195) && me.grounded && this.attackCooldown === 0 && Math.random() < p.reactChance * (id === 'catherine' ? 0.34 : 0.22)) {
       out.dirs.down = true;
       out.action = 's1';
       this.attackCooldown = 36;
@@ -639,7 +711,7 @@ export class FighterAI {
           return out;
         } else if (id === 'paul' && dist < 240 && Math.random() < 0.28) {
           out.dirs.down = true;
-          out.action = 's1'; // 2S Luggage Drop trap!
+          out.action = 's1'; // 2S Bogey Tantrum overhead OTG!
           this.attackCooldown = 42;
           return out;
         } else if (id === 'amelia' && dist > 120 && dist < 320 && Math.random() < 0.28) {
@@ -721,13 +793,14 @@ export class FighterAI {
     }
 
     // 8) Tactical Intent Selector (Pro spacing & archetype-specific gameplan!)
+    const isTrueZoner = id === 'britt' || id === 'andrew' || id === 'sebastian';
     const myZoneBias = id === 'andrew'
-      ? Math.min(0.80, p.zoneBias + 0.12)
-      : id === 'paul'
-        ? Math.min(0.68, p.zoneBias + 0.04)
-        : id === 'janice'
+      ? Math.min(0.76, p.zoneBias + 0.12)
+      : (id === 'britt' || id === 'sebastian')
+        ? Math.min(0.68, p.zoneBias + 0.06)
+        : (id === 'janice' || id === 'paul' || id === 'dale' || id === 'robin')
           ? 0
-          : p.zoneBias;
+          : p.zoneBias * 0.45;
     if (this.decisionTimer === 0) {
       this.decisionTimer = p.delay + Math.floor(Math.random() * 14);
       const r = Math.random();
@@ -736,24 +809,24 @@ export class FighterAI {
         // Escape the corner! Side-switch throw, jump out, or burst move!
         this.intent = r < 0.48 ? 'cornerEscape' : r < 0.78 ? 'pressure' : 'jumpIn';
       } else if (dist >= 370) {
-        if (id === 'janice') {
-          // Janice has no projectile — close distance briskly or ski in!
+        if (!isTrueZoner && !projAction) {
+          // Non-projectile fighters (Janice, Paul) close distance briskly!
           this.intent = r < 0.56 ? 'approach' : r < 0.80 ? 'poke' : 'jumpIn';
         } else if (projAction && !myProjActive && this.projCooldown === 0 && r < myZoneBias) {
           this.intent = 'zone';
         } else if (r < myZoneBias + 0.18) {
           this.intent = 'jumpIn';
-        } else if (r < myZoneBias + 0.30 && !iAmCornered) {
-          this.intent = 'retreat'; // Maintain fullscreen patience / bait jumps
+        } else if (isTrueZoner && r < myZoneBias + 0.30 && !iAmCornered) {
+          this.intent = 'retreat'; // True zoners maintain fullscreen patience / bait jumps
         } else {
           this.intent = 'approach';
         }
       } else if (dist >= 220) {
-        if (id === 'janice') {
+        if (!isTrueZoner) {
           this.intent = r < 0.34 ? 'poke' : r < 0.62 ? 'approach' : r < 0.82 ? 'footsie' : 'jumpIn';
           this.footsieDir = Math.random() < 0.35 ? -1 : 1;
         } else if (projAction && !iAmCornered && !myProjActive && this.projCooldown === 0 && r < myZoneBias * 0.48) {
-          this.intent = 'retreatToZone'; // Pro spacing: WALK/BACKDASH BACK before firing projectile!
+          this.intent = 'retreatToZone'; // True zoners: WALK/BACKDASH BACK before firing projectile!
         } else if (r < 0.42) {
           this.intent = 'footsie'; // Neutral micro-walk back & forth + pokes
           this.footsieDir = Math.random() < 0.52 ? -1 : 1;
@@ -765,10 +838,10 @@ export class FighterAI {
           this.intent = 'approach';
         }
       } else if (dist >= 120) {
-        // Close-mid scramble: Shimmy, pressure, back up for spacing, or quick throw entry
+        // Close-mid scramble: Shimmy, pressure, back up for spacing (true zoners only), or quick throw entry
         if (oppCornered && r < 0.68) {
           this.intent = 'pressure';
-        } else if (id !== 'janice' && !iAmCornered && r < (id === 'andrew' ? 0.38 : 0.28)) {
+        } else if (isTrueZoner && !iAmCornered && r < (id === 'andrew' ? 0.38 : 0.28)) {
           this.intent = 'retreatToZone'; // Create breathing room & escape scramble!
         } else if (r < 0.58) {
           this.intent = 'pressure';
@@ -1001,13 +1074,15 @@ export class FighterAI {
           } else if (id === 'janice' && r < 0.22) {
             // Mix low Turbo Vacuum vs overhead Ski Slalom up close (rest goes to crisp 4F LP / 5F LK!)
             out.action = Math.random() < 0.62 ? 's1' : 's2';
-          } else if (id === 'paul' && r < 0.32) {
-            // Mix low sweep vs overhead Nine-Iron!
-            if (Math.random() < 0.45) { out.dirs.down = true; out.action = 'hk'; }
+          } else if (id === 'paul' && r < 0.34) {
+            // Mix low sweep vs Big Boot / Passport Stamp pressure!
+            const pr2 = Math.random();
+            if (pr2 < 0.38) { out.dirs.down = true; out.action = 'hk'; }
+            else if (pr2 < 0.68) out.action = 's2'; // Passport Stamp!
             else out.action = 's1';
-          } else if (id === 'catherine' && r < 0.28) {
+          } else if (id === 'catherine' && r < 0.30) {
             // Mix Soap Blitz rush with Blessed Guard bait!
-            if (Math.random() < 0.28) { out.dirs.down = true; out.action = 's1'; }
+            if (Math.random() < 0.34) { out.dirs.down = true; out.action = 's1'; }
             else out.action = 's2';
           } else if (id === 'sebastian' && r < 0.28) {
             // Mix low Sand Bunker Blast vs Sweep!

@@ -317,8 +317,8 @@ export const FIGHTERS = [
         startup: 12,
         active: 9,
         recovery: 20,
-        damage: 142,
-        chip: 16,
+        damage: 130,
+        chip: 12,
         hitstun: 30,
         blockstun: 16,
         hitstop: 10,
@@ -342,7 +342,7 @@ export const FIGHTERS = [
         type: 'projectile',
         startup: 13,
         active: 4,
-        recovery: 18,
+        recovery: 26,
         spawnFrame: 14,
         meterGain: 12,
         sound: 'pokeball',
@@ -351,19 +351,19 @@ export const FIGHTERS = [
           kind: 'pokeball',
           startup: 13,
           active: 4,
-          recovery: 18,
+          recovery: 26,
           speed: 860,
           vx: 860,
           vy: -110,
           gravity: 155,
           radius: 26,
-          damage: 102,
-          chip: 16,
+          damage: 86,
+          chip: 6,
           hitstun: 24,
           blockstun: 14,
           hitstop: 6,
           knockback: 360,
-          guardDmg: 15,
+          guardDmg: 8,
           offsetX: 98,
           offsetY: -206,
           life: 160,
@@ -395,10 +395,10 @@ export const FIGHTERS = [
         finalKnockback: 620,
         finalLaunchY: -560,
         knockdown: true,
-        steadyWalkX: 220,    // Relentless striding east-heading barrage!
+        steadyWalkX: 255,    // Relentless striding east-heading barrage (consistent at 580px!)
         meterGain: 0,
         guardDmg: 6,
-        hitbox: { x: -45, y: -355, w: 355, h: 310 },
+        hitbox: { x: -80, y: -365, w: 460, h: 325 },
         spark: 'saberRed',
         sound: 'duelOfFates',
         trailColor: '#ef4444',
@@ -452,18 +452,18 @@ export const FIGHTERS = [
         name: 'ANCHOR TOSS',
         anim: 'special1',
         type: 'projectile',
-        startup: 16,
+        startup: 18,
         active: 8,
-        recovery: 19,
-        spawnFrame: 17,
+        recovery: 33,
+        spawnFrame: 19,
         meterGain: 14,
         sound: 'anchor',
         projectile: {
           name: 'ANCHOR TOSS',
           kind: 'anchor',
-          startup: 16,
+          startup: 18,
           active: 8,
-          recovery: 19,
+          recovery: 33,
           speed: 740,
           vx: 740,
           vy: -40,
@@ -471,18 +471,18 @@ export const FIGHTERS = [
           boomerang: true,
           maxHits: 1,
           radius: 30,
-          damage: 112,
-          chip: 15,
+          damage: 68,
+          chip: 6,
           hitstun: 26,
-          blockstun: 18,
+          blockstun: 14,
           hitstop: 8,
           knockback: 440,
           launchY: -380,
           knockdown: true,
-          guardDmg: 18,
+          guardDmg: 8,
           offsetX: 96,
           offsetY: -225,
-          life: 104,
+          life: 86,
         },
         canCancelInto: ['super'],
       },
@@ -494,7 +494,7 @@ export const FIGHTERS = [
         height: 'mid',
         startup: 8,
         active: 6,
-        recovery: 14,
+        recovery: 20,
         damage: 108,
         chip: 13,
         hitstun: 36,
@@ -514,40 +514,47 @@ export const FIGHTERS = [
         name: 'THE ERAS ENCORE',
         anim: 'super_1',
         superSequence: ['super_1', 'super_2', 'super_3', 'super_4'],
-        superSeqSplits: [0, 24, 60, 96, 124],
+        superSeqSplits: [0, 28, 86, 144, 186],
         type: 'multiSuper',
         superKind: 'erasEncore',
         height: 'mid',
         startup: 24,
-        active: 72,
-        recovery: 28,
-        hitSchedule: [30, 50, 70],
+        active: 118,
+        recovery: 44,
+        hitSchedule: [24, 42, 58, 68, 98, 112, 124],
+        hitWindow: 8,
+        hitDamages: [36, 36, 36, 36, 40, 42],
+        finalDamage: 108,    // 7 scaled hits ≈ 259 raw max (36+32+29+25+24+21+92)
         hitboxes: [
-          { x: -240, y: -440, w: 680, h: 440 }, // Phase 1: High-note golden-pink concert shockwave
-          { x: -80,  y: -520, w: 820, h: 520 }, // Phase 2: Lightning palm / lavender spin ribbon blast
-          { x: -180, y: -620, w: 980, h: 620 }, // Phase 3: Starlight guitar smash & sky-high lightning finale!
+          { x: -260, y: -440, w: 780, h: 440 },  // Act 1: super_1 high-note sonic wave
+          { x: -220, y: -480, w: 900, h: 480 },  // Act 2: super_2 lavender ribbon spin
+          { x: 0,    y: -420, w: 1120, h: 420 }, // Act 2: super_2 prismatic palm beam tick 1
+          { x: 0,    y: -420, w: 1120, h: 420 }, // Act 2: super_2 prismatic palm beam tick 2
+          { x: -200, y: -520, w: 960, h: 520 },  // Act 3: super_3 electric guitar wind-up arc
+          { x: -220, y: -580, w: 1140, h: 580 }, // Act 3: super_3 guitar smash peak + pyro fountains
+          { x: -260, y: -640, w: 1280, h: 640 }, // Act 3: super_3 ENCORE CRESCENDO finale!
         ],
-        damage: 100,         // 3 scaled waves ≈ 270 raw max!
-        chip: 11,            // 33 total chip on block
+        damage: 36,
+        chip: 5,             // 35 total chip on block (fair across 7 hits)
         hitstun: 36,
         blockstun: 16,
-        hitstop: 7,
-        pushback: 24,
-        knockback: 60,
-        launchY: -540,       // Floats opponent cleanly across 20F gaps between concert waves
-        finalKnockback: 580,
-        finalLaunchY: -560,
+        hitstop: 5,
+        pushback: 18,
+        knockback: 25,
+        launchY: -380,       // Floats opponent cleanly across palm beam & guitar leap
+        finalKnockback: 560,
+        finalLaunchY: -620,
         knockdown: true,
         meterGain: 0,
-        guardDmg: 12,
-        hitbox: { x: -240, y: -440, w: 640, h: 440 },
+        guardDmg: 6,
+        hitbox: { x: -260, y: -440, w: 780, h: 440 },
         spark: 'flash',
         sound: 'erasEncore',
         trailColor: '#f472b6',
         canCancelInto: [],
         uninterruptible: true,
         otg: true,
-        invulnFrames: 124,
+        invulnFrames: 186,
       },
       crouchPunch: {
         ...COMMON_MOVES.crouchPunch,
@@ -643,8 +650,8 @@ export const FIGHTERS = [
         height: 'low',
         startup: 9,
         active: 15,
-        recovery: 24,
-        damage: 100,
+        recovery: 21,
+        damage: 108,
         chip: 12,
         hitstun: 34,
         blockstun: 14,
@@ -670,7 +677,7 @@ export const FIGHTERS = [
         type: 'projectile',
         startup: 13,
         active: 4,
-        recovery: 21,
+        recovery: 23,
         spawnFrame: 14,
         meterGain: 12,
         sound: 'footballKick',
@@ -681,24 +688,24 @@ export const FIGHTERS = [
           dynamicBounceHeight: true, // Switches high/low as it bounces!
           startup: 13,
           active: 4,
-          recovery: 21,
+          recovery: 23,
           speed: 950,
           vx: 950,
           vy: -135,
           gravity: 1680,
           radius: 26,
-          damage: 78,
-          chip: 12,
+          damage: 82,
+          chip: 5,
           hitstun: 24,
           blockstun: 14,
           hitstop: 6,
           knockback: 360,
-          guardDmg: 14,
+          guardDmg: 7,
           offsetX: 92,
-          offsetY: -94,
-          life: 140,
+          offsetY: -115,
+          life: 150,
           maxHits: 1,
-          otg: true,
+          otg: false,
         },
         canCancelInto: ['super'],
       },
@@ -958,31 +965,31 @@ export const FIGHTERS = [
         name: 'FISHING ROD HOOK',
         anim: 'special2',
         type: 'projectile',
-        startup: 16,
+        startup: 18,
         active: 4,
-        recovery: 28,
-        spawnFrame: 16,
+        recovery: 32,
+        spawnFrame: 18,
         meterGain: 10,
         sound: 'rodCast',
         projectile: {
           name: 'FISHING ROD HOOK',
           kind: 'fishingHook',
           height: 'mid',
-          startup: 16,
+          startup: 18,
           active: 4,
-          recovery: 28,
+          recovery: 32,
           speed: 760,
           vx: 760,
           vy: -310,       // High arching cast that drops crisply into grounded & downed foes!
           gravity: 1680,  // Taut parabolic fishing line arc
           radius: 30,
-          damage: 74,
-          chip: 10,
+          damage: 64,
+          chip: 5,
           hitstun: 28,
           blockstun: 14,
           hitstop: 7,
           knockback: 180,
-          guardDmg: 16,
+          guardDmg: 7,
           offsetX: 108,
           offsetY: -225,
           life: 94,
@@ -1003,9 +1010,9 @@ export const FIGHTERS = [
         startup: 26,
         active: 68,
         recovery: 32,
-        steadyWalkX: 180, // Charges forward slightly during attack flurry!
-        damage: 72,       // Balanced 4-hit stadium-shaking flurry (72+65+58+64 = 259 dmg)
-        finalDamage: 92,
+        steadyWalkX: 290, // Charges forward aggressively during attack flurry (fixes 580px drop!)
+        damage: 72,       // Balanced 4-hit stadium-shaking flurry (72+65+58+65 = 260 dmg w/ finisher floor!)
+        finalDamage: 76,
         chip: 16,
         hitstun: 38,
         blockstun: 18,
@@ -1018,10 +1025,10 @@ export const FIGHTERS = [
         guardDmg: 18,
         hitSchedule: [32, 46, 75, 88],
         hitboxes: [
-          { x: -10, y: -340, w: 380, h: 320 }, // Right haymaker plasma arc
-          { x: -10, y: -420, w: 400, h: 400 }, // Rising uppercut flurry
-          { x: -190, y: -390, w: 660, h: 390 }, // Meteor double-fist ground slam!
-          { x: -240, y: -440, w: 800, h: 440 }, // Stadium-shaking roar shockwave!
+          { x: -20, y: -350, w: 500, h: 330 }, // Right haymaker plasma arc
+          { x: -20, y: -430, w: 540, h: 410 }, // Rising uppercut flurry
+          { x: -220, y: -400, w: 760, h: 400 }, // Meteor double-fist ground slam!
+          { x: -260, y: -460, w: 920, h: 460 }, // Stadium-shaking roar shockwave!
         ],
         meterGain: 0,
         sound: 'daleSuper',
@@ -1074,13 +1081,13 @@ export const FIGHTERS = [
       lightPunch: {
         ...COMMON_MOVES.lightPunch,
         startup: 4,
-        damage: 50,
+        damage: 68,
         meterGain: 7,
       },
       lightKick: {
         ...COMMON_MOVES.lightKick,
         startup: 5,
-        damage: 60,
+        damage: 78,
         meterGain: 8,
       },
       special1: {
@@ -1089,11 +1096,11 @@ export const FIGHTERS = [
         anim: 'special1',
         type: 'attack',
         height: 'low',
-        startup: 6,
+        startup: 8,
         active: 15,
-        recovery: 13,
-        damage: 136,
-        chip: 14,
+        recovery: 26,
+        damage: 98,
+        chip: 10,
         hitstun: 42,
         blockstun: 16,
         hitstop: 7,
@@ -1103,7 +1110,7 @@ export const FIGHTERS = [
         lungeX: 560,
         slideFriction: 0.90,
         meterGain: 16,
-        guardDmg: 20,
+        guardDmg: 15,
         hitbox: { x: 20, y: -155, w: 255, h: 145 },
         spark: 'heavy',
         sound: 'vacuumRoar',
@@ -1118,10 +1125,10 @@ export const FIGHTERS = [
         height: 'high',      // Overhead lunge mixup vs crouching blockers — breaks double-low trap!
         startup: 8,
         active: 26,
-        recovery: 16,
+        recovery: 19,
         projInvulnFrames: [4, 18], // Low-profile ski tuck zips right under standard projectiles!
         armorBreak: true,          // Pierces 1-hit armor reads (speedster counterplay vs Dale!)
-        damage: 128,
+        damage: 140,
         chip: 14,
         hitstun: 28,
         blockstun: 14,
@@ -1146,14 +1153,16 @@ export const FIGHTERS = [
         name: 'AVALANCHE DISASTER',
         anim: 'super_1',
         superSequence: ['super_1', 'super_2', 'super_3', 'super_4'],
-        superSeqSplits: [0, 44, 172, 298, 366],
+        superSeqSplits: [0, 48, 252, 466, 538],
+        rollStart: 48,
+        rollEnd: 466,
         type: 'avalancheSuper',
         superKind: 'avalancheDisaster',
         height: 'low',
-        startup: 44,
-        active: 254,
-        recovery: 68,
-        damage: 66,          // 4 escalating sequential pinball passes: 64 + 70 + 74 + 86
+        startup: 48,
+        active: 418,
+        recovery: 72,
+        damage: 40,          // Capture 40 + up to 8 rolling ticks (28 scaled) + finale slam 82*0.85 ≈ 247!
         chip: 16,
         hitstun: 36,
         blockstun: 16,
@@ -1161,8 +1170,8 @@ export const FIGHTERS = [
         pushback: 38,
         knockback: 180,
         launchY: -440,
-        finalLaunchY: -780,  // HUGE sky-high launch on Pass 4!
-        finalKnockback: 690,
+        finalLaunchY: -720,  // HUGE sky-high pop out of the exploding boulder on finale!
+        finalKnockback: 480,
         guardDmg: 22,
         meterGain: 0,
         sound: 'ultimateJanice',
@@ -1171,13 +1180,13 @@ export const FIGHTERS = [
         canCancelInto: [],
         uninterruptible: true,
         otg: true,
-        invulnFrames: 366,
+        invulnFrames: 538,
       },
       throw: {
         ...COMMON_MOVES.throw,
         anim: 'throw',
         range: 118,
-        damage: 120,
+        damage: 140,
         recovery: 24,
       },
     },
@@ -1191,7 +1200,7 @@ export const FIGHTERS = [
     accent: '#38bdf8',
     secondary: '#dc2626',
     maxHp: 1000,
-    walkForwardSpeed: 268,
+    walkForwardSpeed: 264,
     walkBackSpeed: 218,
     jumpVel: -905,
     jumpSpeedX: 310,
@@ -1210,6 +1219,20 @@ export const FIGHTERS = [
       'Set phasers to BRICK! Who wants a cuddle, pup?',
     ],
     moves: {
+      heavyPunch: {
+        ...COMMON_MOVES.heavyPunch,
+        startup: 11,
+        damage: 96,
+        guardDmg: 18,
+        hitbox: { x: 42, y: -275, w: 158, h: 92 },
+      },
+      crouchKick: {
+        ...COMMON_MOVES.crouchKick,
+        startup: 12,
+        damage: 86,
+        guardDmg: 15,
+        hitbox: { x: 34, y: -98, w: 166, h: 86 },
+      },
       special1: {
         id: 'toolboxSmash',
         name: 'TOOLBOX SLAM',
@@ -1218,9 +1241,9 @@ export const FIGHTERS = [
         height: 'high',
         startup: 14,
         active: 10,
-        recovery: 25,
-        damage: 118,
-        chip: 15,
+        recovery: 28,
+        damage: 106,
+        chip: 13,
         hitstun: 32,
         blockstun: 14,
         hitstop: 10,
@@ -1229,7 +1252,7 @@ export const FIGHTERS = [
         launchY: -500,
         knockdown: true,
         meterGain: 15,
-        guardDmg: 24,
+        guardDmg: 19,
         hitbox: { x: 25, y: -285, w: 168, h: 280 },
         spark: 'heavy',
         sound: 'toolboxSlam',
@@ -1244,7 +1267,7 @@ export const FIGHTERS = [
         type: 'projectile',
         startup: 16,
         active: 4,
-        recovery: 26,
+        recovery: 28,
         spawnFrame: 17,
         meterGain: 10,
         sound: 'cricketBowl',
@@ -1254,19 +1277,19 @@ export const FIGHTERS = [
           height: 'mid',
           startup: 16,
           active: 4,
-          recovery: 26,
+          recovery: 28,
           speed: 820,
           vx: 820,
           vy: -88,
           gravity: 1180,
           radius: 18,
-          damage: 66,
-          chip: 12,
+          damage: 55,
+          chip: 5,
           hitstun: 24,
           blockstun: 14,
           hitstop: 6,
           knockback: 340,
-          guardDmg: 14,
+          guardDmg: 7,
           offsetX: 118,
           offsetY: -185,
           life: 115,
@@ -1322,8 +1345,8 @@ export const FIGHTERS = [
       throw: {
         ...COMMON_MOVES.throw,
         anim: 'throw',
-        range: 130,
-        damage: 135,
+        range: 120,
+        damage: 120,
         recovery: 28,
       },
     },
@@ -1356,6 +1379,20 @@ export const FIGHTERS = [
       'Need a spare Ryan Adams vinyl? Catch!',
     ],
     moves: {
+      heavyPunch: {
+        ...COMMON_MOVES.heavyPunch,
+        startup: 11,
+        damage: 104,
+        guardDmg: 19,
+        hitbox: { x: 44, y: -278, w: 162, h: 90 },
+      },
+      heavyKick: {
+        ...COMMON_MOVES.heavyKick,
+        startup: 13,
+        damage: 116,
+        guardDmg: 20,
+        hitbox: { x: 44, y: -225, w: 168, h: 98 },
+      },
       special1: {
         id: 'hulkamaniaBigBoot',
         name: 'HULKAMANIA BIG BOOT!',
@@ -1363,13 +1400,13 @@ export const FIGHTERS = [
         fallbackAnim: 'heavyKick',
         type: 'attack',
         height: 'mid',
-        startup: 5,
+        startup: 8,
         active: 25,
-        recovery: 15,
+        recovery: 26,
         lungeX: 0,
         slideFriction: 0.91,
-        damage: 95,
-        chip: 18,
+        damage: 82,
+        chip: 11,
         hitstun: 34,
         blockstun: 14,
         hitstop: 9,
@@ -1378,21 +1415,21 @@ export const FIGHTERS = [
         launchY: -440,
         knockdown: true,
         meterGain: 16,
-        guardDmg: 28,
+        guardDmg: 16,
         hitbox: { x: 12, y: -260, w: 225, h: 220 },
         multiHits: [
           {
-            frames: [5, 11],
-            hitbox: { x: -95, y: -275, w: 245, h: 255 },
-            damage: 45,
-            chip: 8,
+            frames: [8, 13],
+            hitbox: { x: -30, y: -265, w: 175, h: 245 },
+            damage: 38,
+            chip: 4,
             knockback: 185,
             launchY: -380,
             hitstun: 36,
             blockstun: 14,
             hitstop: 6,
             knockdown: false,
-            guardDmg: 14,
+            guardDmg: 6,
             spark: 'flash',
             sound: 'exFlash',
             callout: 'HULKAMANIA!',
@@ -1401,15 +1438,15 @@ export const FIGHTERS = [
           {
             frames: [20, 29],
             hitbox: { x: 12, y: -260, w: 225, h: 220 },
-            damage: 95,
-            chip: 14,
+            damage: 82,
+            chip: 7,
             knockback: 520,
             launchY: -440,
             hitstun: 34,
             blockstun: 14,
             hitstop: 9,
             knockdown: true,
-            guardDmg: 22,
+            guardDmg: 10,
             spark: 'heavy',
             sound: 'punchHeavy',
             callout: 'BIG BOOT!',
@@ -1428,23 +1465,23 @@ export const FIGHTERS = [
         fallbackAnim: 'heavyPunch',
         type: 'attack',
         height: 'mid',
-        startup: 7,
+        startup: 9,
         active: 10,
-        recovery: 11,
+        recovery: 22,
         reflectFrames: [4, 11], // Quick non-EX passport stamp deflection!
-        damage: 96,
+        damage: 94,
         chip: 12,
         hitstun: 28,
-        blockstun: 18,          // Plus-frame close-quarters frame-trap pressure!
+        blockstun: 12,          // Clear -10 punish window on block!
         hitstop: 8,
         pushback: 26,
-        knockback: 210,
+        knockback: 260,
         launchY: -360,
         knockdown: false,
         otg: false,
         meterGain: 13,
-        guardDmg: 18,
-        hitbox: { x: 10, y: -225, w: 205, h: 185 },
+        guardDmg: 16,
+        hitbox: { x: 10, y: -230, w: 215, h: 190 },
         spark: 'heavy',
         sound: 'briefcaseThud',
         trailColor: '#ef4444',
@@ -1495,7 +1532,7 @@ export const FIGHTERS = [
     accent: '#5eead4',
     secondary: '#fde047',
     maxHp: 1000,
-    walkForwardSpeed: 332,
+    walkForwardSpeed: 348,
     walkBackSpeed: 262,
     jumpVel: -925,
     jumpSpeedX: 345,
@@ -1511,42 +1548,77 @@ export const FIGHTERS = [
     ],
     moveList: [],
     moves: {
+      lightPunch: {
+        ...COMMON_MOVES.lightPunch,
+        startup: 4,
+        damage: 56,
+      },
+      heavyPunch: {
+        ...COMMON_MOVES.heavyPunch,
+        startup: 9,
+        damage: 116,
+      },
+      heavyKick: {
+        ...COMMON_MOVES.heavyKick,
+        startup: 11,
+        damage: 132,
+      },
+      lightKick: {
+        ...COMMON_MOVES.lightKick,
+        startup: 5,
+        recovery: 11,
+        damage: 68,
+        hitbox: { x: 42, y: -195, w: 146, h: 80 },
+      },
+      crouchPunch: {
+        ...COMMON_MOVES.crouchPunch,
+        startup: 5,
+        recovery: 9,
+        damage: 50,
+        meterGain: 7,
+      },
+      crouchKick: {
+        ...COMMON_MOVES.crouchKick,
+        startup: 9,
+        damage: 110,
+        hitbox: { x: 34, y: -96, w: 166, h: 86 },
+      },
       special1: {
         id: 'harveyHop',
         name: 'HARVEY HOP',
         anim: 'special1',
         type: 'projectile',
-        startup: 12,
+        startup: 15,
         active: 5,
-        recovery: 18,
-        spawnFrame: 12,
+        recovery: 26,
+        spawnFrame: 15,
         meterGain: 12,
         sound: 'pokeball',
         projectile: {
           name: 'HARVEY HOP',
           kind: 'cathBunny',
           height: 'low',
-          startup: 12,
+          startup: 15,
           active: 5,
-          recovery: 18,
+          recovery: 26,
           speed: 590,
           vx: 590,
           vy: -360,
           gravity: 1320,
           radius: 36,
-          damage: 94,
-          chip: 13,
-          hitstun: 28,
+          damage: 78,
+          chip: 5,
+          hitstun: 25,
           blockstun: 14,
           hitstop: 6,
           knockback: 260,
           launchY: -340,
-          guardDmg: 15,
+          guardDmg: 7,
           offsetX: 92,
           offsetY: -54,
-          life: 165,
+          life: 120,
           maxHits: 1,
-          otg: true,
+          otg: false,
         },
         canCancelInto: ['super'],
       },
@@ -1558,10 +1630,10 @@ export const FIGHTERS = [
         height: 'mid',
         startup: 9,
         active: 12,
-        recovery: 18,
+        recovery: 17,
         lungeX: 620,
         slideFriction: 0.91,
-        damage: 118,
+        damage: 146,
         chip: 15,
         hitstun: 30,
         blockstun: 14,
@@ -1609,7 +1681,7 @@ export const FIGHTERS = [
         ...COMMON_MOVES.throw,
         anim: 'throw',
         range: 122,
-        damage: 128,
+        damage: 136,
         recovery: 24,
       },
     },
@@ -1623,7 +1695,7 @@ export const FIGHTERS = [
     accent: '#6ee7b7',
     secondary: '#ef4444',
     maxHp: 1000,
-    walkForwardSpeed: 295,
+    walkForwardSpeed: 312,
     walkBackSpeed: 240,
     jumpVel: -895,
     jumpSpeedX: 315,
@@ -1639,41 +1711,54 @@ export const FIGHTERS = [
     ],
     moveList: [],
     moves: {
+      lightPunch: {
+        ...COMMON_MOVES.lightPunch,
+        startup: 5,
+        recovery: 11,
+        damage: 56,
+      },
+      heavyKick: {
+        ...COMMON_MOVES.heavyKick,
+        startup: 12,
+        recovery: 22,
+        damage: 126,
+        hitbox: { x: 48, y: -225, w: 172, h: 96 },
+      },
       special1: {
         id: 'puttShot',
         name: 'PUTT SHOT',
         anim: 'special1',
         type: 'projectile',
-        startup: 11,
+        startup: 15,
         active: 4,
-        recovery: 16,
-        spawnFrame: 12,
+        recovery: 27,
+        spawnFrame: 15,
         meterGain: 12,
         sound: 'golfSwing',
         projectile: {
           name: 'PUTT SHOT',
           kind: 'sebGolfBall',
           height: 'low',
-          startup: 11,
+          startup: 15,
           active: 4,
-          recovery: 16,
-          speed: 820,
-          vx: 820,
+          recovery: 27,
+          speed: 760,
+          vx: 760,
           vy: 140,
           gravity: 1200,
           radius: 22,
-          damage: 88,
-          chip: 12,
+          damage: 80,
+          chip: 5,
           hitstun: 24,
           blockstun: 13,
           hitstop: 6,
           knockback: 310,
-          guardDmg: 14,
+          guardDmg: 7,
           offsetX: 96,
           offsetY: -28,
-          life: 165,
+          life: 125,
           maxHits: 1,
-          otg: true,
+          otg: false,
         },
         canCancelInto: ['super'],
       },
@@ -1683,22 +1768,22 @@ export const FIGHTERS = [
         anim: 'special2',
         type: 'attack',
         height: 'mid',
-        startup: 14,
+        startup: 21,
         active: 9,
-        recovery: 22,
-        damage: 98,
-        chip: 14,
-        hitstun: 28,
-        blockstun: 14,
+        recovery: 33,
+        damage: 88,
+        chip: 6,
+        hitstun: 26,
+        blockstun: 13,
         hitstop: 7,
-        pushback: 36,
-        knockback: 420,
+        pushback: 34,
+        knockback: 400,
         launchY: -220,
         sweetSpotDist: 340,
         sweetSpotMult: 1.32,
-        meterGain: 15,
-        guardDmg: 18,
-        hitbox: { x: 35, y: -342, w: 720, h: 120 },
+        meterGain: 14,
+        guardDmg: 12,
+        hitbox: { x: 35, y: -172, w: 720, h: 68 },
         spark: 'flash',
         sound: 'phaserBlast',
         trailColor: '#ef4444',
@@ -1735,7 +1820,7 @@ export const FIGHTERS = [
         ...COMMON_MOVES.throw,
         anim: 'throw',
         range: 120,
-        damage: 126,
+        damage: 134,
         recovery: 24,
       },
     },
@@ -1749,7 +1834,7 @@ export const FIGHTERS = [
     accent: '#fbcfe8',
     secondary: '#fde047',
     maxHp: 1000,
-    walkForwardSpeed: 340,
+    walkForwardSpeed: 326,
     walkBackSpeed: 268,
     jumpVel: -935,
     jumpSpeedX: 350,
@@ -1765,6 +1850,19 @@ export const FIGHTERS = [
     ],
     moveList: [],
     moves: {
+      lightKick: {
+        ...COMMON_MOVES.lightKick,
+        startup: 5,
+        recovery: 11,
+        damage: 52,
+      },
+      crouchKick: {
+        ...COMMON_MOVES.crouchKick,
+        startup: 10,
+        recovery: 17,
+        damage: 86,
+        hitbox: { x: 34, y: -96, w: 164, h: 86 },
+      },
       special1: {
         id: 'flourBagToss',
         name: 'FLOUR BAG TOSS',
@@ -1772,7 +1870,7 @@ export const FIGHTERS = [
         type: 'projectile',
         startup: 12,
         active: 4,
-        recovery: 18,
+        recovery: 35,
         spawnFrame: 12,
         meterGain: 12,
         sound: 'pokeball',
@@ -1782,25 +1880,25 @@ export const FIGHTERS = [
           height: 'high',
           startup: 12,
           active: 4,
-          recovery: 18,
+          recovery: 35,
           speed: 640,
           vx: 640,
           vy: -310,
           gravity: 960,
           radius: 30,
-          damage: 86,
-          chip: 11,
-          hitstun: 26,
-          blockstun: 13,
+          damage: 56,
+          chip: 5,
+          hitstun: 25,
+          blockstun: 10,
           hitstop: 6,
           knockback: 240,
-          guardDmg: 14,
-          slowTimer: 90,
+          guardDmg: 7,
+          slowTimer: 18,
           offsetX: 88,
           offsetY: -206,
           life: 140,
           maxHits: 1,
-          otg: true,
+          otg: false,
         },
         canCancelInto: ['super'],
       },
@@ -1812,21 +1910,21 @@ export const FIGHTERS = [
         height: 'mid',
         startup: 10,
         active: 14,
-        recovery: 18,
-        damage: 94,
-        chip: 13,
-        hitstun: 28,
-        blockstun: 15,
+        recovery: 27,
+        damage: 86,
+        chip: 9,
+        hitstun: 26,
+        blockstun: 13,
         hitstop: 6,
-        pushback: 46,
-        knockback: 590,
+        pushback: 44,
+        knockback: 560,
         launchY: -360,
         knockdown: true,
-        otg: true,
+        otg: false,
         reflectFrames: [4, 18],
         meterGain: 14,
-        guardDmg: 18,
-        hitbox: { x: 24, y: -265, w: 300, h: 170 },
+        guardDmg: 14,
+        hitbox: { x: 24, y: -265, w: 250, h: 170 },
         spark: 'flash',
         sound: 'vacuumRoar',
         trailColor: '#f472b6',
@@ -1840,8 +1938,8 @@ export const FIGHTERS = [
         superKind: 'batterBlitzComet',
         height: 'mid',
         startup: 56,
-        active: 398,
-        recovery: 114,
+        active: 284,
+        recovery: 80,
         damage: 270,
         chip: 20,
         hitstun: 36,
@@ -1857,7 +1955,7 @@ export const FIGHTERS = [
         canCancelInto: [],
         uninterruptible: true,
         otg: true,
-        invulnFrames: 575,
+        invulnFrames: 420,
       },
       throw: {
         ...COMMON_MOVES.throw,
@@ -1902,7 +2000,7 @@ export function getExMoveData(fighterDef, moveKey) {
     if (base.invulnFrames) ex.invulnFrames = base.invulnFrames + 6;
     if (base.armorFrames) ex.armorFrames = [2, (base.armorFrames[1] || 12) + 4];
     if (base.projectile) {
-      ex.projectile = { ...ex.projectile, vx: Math.round(ex.projectile.vx * 1.22), vy: Math.round(ex.projectile.vy * 1.12), damage: Math.round(ex.projectile.damage * 1.28), isEX: true };
+      ex.projectile = { ...ex.projectile, vx: Math.round(ex.projectile.vx * 1.22), vy: Math.round(ex.projectile.vy * 1.12), damage: Math.round(ex.projectile.damage * 1.28), chip: 9, guardDmg: 13, isEX: true };
     }
     ex.wallBounce = true;
     return ex;
@@ -1918,7 +2016,7 @@ export function getExMoveData(fighterDef, moveKey) {
     if (base.hazardDuration) ex.hazardDuration = Math.round(base.hazardDuration * 1.45);
     if (base.hitbox) ex.hitbox = { ...base.hitbox, w: base.hitbox.w + 48 };
     if (base.projectile) {
-      ex.projectile = { ...ex.projectile, vx: Math.round(ex.projectile.vx * 1.2), damage: Math.round(ex.projectile.damage * 1.25), isEX: true };
+      ex.projectile = { ...ex.projectile, vx: Math.round(ex.projectile.vx * 1.2), damage: Math.round(ex.projectile.damage * 1.25), chip: 9, guardDmg: 13, isEX: true };
     }
     if (base.buffDuration) {
       ex.buffDuration = Math.round(base.buffDuration * 1.25);
@@ -1932,25 +2030,24 @@ export function getExMoveData(fighterDef, moveKey) {
 
   if (id === 'mat' && moveKey === 'special1') {
     ex.startup = 9;
-    ex.damage = 165;
-    ex.chip = 22;
+    ex.damage = 156;
+    ex.chip = 19;
     ex.hitbox = { x: 18, y: -290, w: 270, h: 185 };
     ex.knockback = 660;
     ex.launchY = -580;
     ex.wallBounce = true;
-    ex.guardDmg = 28;
+    ex.guardDmg = 25;
   } else if (id === 'mat' && moveKey === 'special2') {
     ex.startup = 11;
-    ex.recovery = 16;
-    ex.doubleProjectileDelay = 10;
-    ex.projectile = { ...ex.projectile, vx: 960, speed: 960, damage: 78, chip: 14, hitstun: 24, guardDmg: 14, isEX: true };
+    ex.recovery = 20;
+    ex.projectile = { ...ex.projectile, vx: 1080, speed: 1080, damage: 104, chip: 9, hitstun: 28, guardDmg: 13, isEX: true };
   } else if (id === 'britt' && moveKey === 'special1') {
     ex.startup = 14;
-    ex.recovery = 18;
-    ex.projectile = { ...ex.projectile, vx: 620, speed: 620, radius: 36, damage: 88, maxHits: 2, life: 84, chip: 18, guardDmg: 22, isEX: true };
+    ex.recovery = 20;
+    ex.projectile = { ...ex.projectile, vx: 680, speed: 680, radius: 36, damage: 96, maxHits: 2, life: 88, chip: 9, guardDmg: 13, isEX: true };
   } else if (id === 'britt' && moveKey === 'special2') {
     ex.startup = 7;
-    ex.recovery = 15;
+    ex.recovery = 16;
     ex.damage = 112;
     ex.chip = 16;
     ex.hitstun = 40;
@@ -1968,8 +2065,8 @@ export function getExMoveData(fighterDef, moveKey) {
     ex.guardDmg = 24;
   } else if (id === 'robin' && moveKey === 'special2') {
     ex.startup = 10;
-    ex.recovery = 16;
-    ex.projectile = { ...ex.projectile, vx: 1150, speed: 1150, damage: 108, chip: 20, guardDmg: 24, otg: true, isEX: true };
+    ex.recovery = 18;
+    ex.projectile = { ...ex.projectile, vx: 1150, speed: 1150, damage: 108, chip: 9, guardDmg: 13, otg: false, isEX: true };
   } else if (id === 'dale' && moveKey === 'special1') {
     ex.startup = 11;
     ex.armorFrames = [2, 16];
@@ -1982,8 +2079,8 @@ export function getExMoveData(fighterDef, moveKey) {
     ex.guardDmg = 36;
   } else if (id === 'dale' && moveKey === 'special2') {
     ex.startup = 12;
-    ex.recovery = 18;
-    ex.projectile = { ...ex.projectile, vx: 980, speed: 980, damage: 120, chip: 18, otg: true, isEX: true };
+    ex.recovery = 20;
+    ex.projectile = { ...ex.projectile, vx: 980, speed: 980, damage: 120, chip: 9, guardDmg: 13, otg: true, isEX: true };
   } else if (id === 'janice' && moveKey === 'special1') {
     ex.startup = 7;
     ex.lungeX = 700;
@@ -2015,34 +2112,34 @@ export function getExMoveData(fighterDef, moveKey) {
     ex.otg = true;
   } else if (id === 'andrew' && moveKey === 'special2') {
     ex.startup = 10;
-    ex.recovery = 15;
-    ex.projectile = { ...ex.projectile, vx: 1180, speed: 1180, damage: 118, chip: 26, guardDmg: 28, isEX: true };
+    ex.recovery = 18;
+    ex.projectile = { ...ex.projectile, vx: 1180, speed: 1180, damage: 118, chip: 10, guardDmg: 14, isEX: true };
   } else if (id === 'paul' && moveKey === 'special1') {
     ex.startup = 5;
     ex.active = 25;
-    ex.recovery = 16;
+    ex.recovery = 18;
     ex.armorFrames = [2, 18];
     ex.lungeX = 0;
     ex.hitbox = { x: 10, y: -265, w: 255, h: 225 };
-    ex.damage = 112;
-    ex.chip = 22;
+    ex.damage = 102;
+    ex.chip = 20;
     ex.knockback = 660;
     ex.launchY = -460;
-    ex.guardDmg = 36;
+    ex.guardDmg = 28;
     ex.wallBounce = true;
     ex.multiHits = [
       {
         frames: [5, 11],
         hitbox: { x: -105, y: -285, w: 270, h: 265 },
-        damage: 58,
-        chip: 12,
+        damage: 50,
+        chip: 10,
         knockback: 205,
         launchY: -400,
         hitstun: 38,
         blockstun: 16,
         hitstop: 7,
         knockdown: false,
-        guardDmg: 18,
+        guardDmg: 14,
         spark: 'flash',
         sound: 'exFlash',
         callout: 'WHATCHA GONNA DO?!',
@@ -2051,8 +2148,8 @@ export function getExMoveData(fighterDef, moveKey) {
       {
         frames: [20, 29],
         hitbox: { x: 10, y: -265, w: 255, h: 225 },
-        damage: 112,
-        chip: 18,
+        damage: 102,
+        chip: 16,
         knockback: 660,
         launchY: -460,
         hitstun: 38,
@@ -2060,7 +2157,7 @@ export function getExMoveData(fighterDef, moveKey) {
         hitstop: 10,
         knockdown: true,
         wallBounce: true,
-        guardDmg: 28,
+        guardDmg: 22,
         spark: 'heavy',
         sound: 'punchHeavy',
         callout: 'EX BIG BOOT!',
@@ -2069,72 +2166,70 @@ export function getExMoveData(fighterDef, moveKey) {
     ];
   } else if (id === 'paul' && moveKey === 'special2') {
     ex.startup = 9;
-    ex.recovery = 16;
+    ex.recovery = 17;
     ex.armorFrames = [2, 12];
     ex.reflectFrames = [4, 16];
     ex.hitbox = { x: 10, y: -250, w: 265, h: 215 };
     ex.damage = 138;
-    ex.chip = 22;
-    ex.guardDmg = 36;
+    ex.chip = 20;
+    ex.guardDmg = 30;
     ex.knockback = 480;
     ex.launchY = -540;
     ex.wallBounce = true;
     ex.otg = true;
   } else if (id === 'paul' && moveKey === 'specialDown') {
     ex.startup = 11;
-    ex.recovery = 19;
+    ex.recovery = 22;
     ex.armorFrames = [3, 13];
     ex.lungeX = 520;
     ex.hitbox = { x: 8, y: -285, w: 280, h: 285 };
     ex.damage = 140;
-    ex.chip = 22;
-    ex.guardDmg = 38;
+    ex.chip = 20;
+    ex.guardDmg = 28;
     ex.knockback = 540;
     ex.launchY = -600;
     ex.wallBounce = true;
     ex.otg = true;
   } else if (id === 'catherine' && moveKey === 'special1') {
-    ex.startup = 9;
-    ex.recovery = 15;
-    ex.doubleProjectileDelay = 12;
-    ex.projectile = { ...ex.projectile, vx: 720, speed: 720, damage: 72, chip: 14, guardDmg: 16, otg: true, isEX: true };
+    ex.startup = 11;
+    ex.recovery = 23;
+    ex.projectile = { ...ex.projectile, vx: 780, speed: 780, vy: -430, damage: 98, chip: 8, guardDmg: 12, otg: false, isEX: true };
   } else if (id === 'catherine' && moveKey === 'special2') {
     ex.startup = 7;
     ex.lungeX = 760;
     ex.armorFrames = [2, 12];
     ex.damage = 142;
-    ex.chip = 22;
-    ex.guardDmg = 28;
+    ex.chip = 20;
+    ex.guardDmg = 26;
     ex.knockback = 490;
     ex.launchY = -520;
     ex.wallBounce = true;
   } else if (id === 'sebastian' && moveKey === 'special1') {
-    ex.startup = 8;
-    ex.recovery = 13;
-    ex.doubleProjectileDelay = 9;
-    ex.projectile = { ...ex.projectile, vx: 980, speed: 980, damage: 68, chip: 13, guardDmg: 15, otg: true, isEX: true };
-  } else if (id === 'sebastian' && moveKey === 'special2') {
     ex.startup = 10;
-    ex.recovery = 18;
+    ex.recovery = 19;
+    ex.projectile = { ...ex.projectile, vx: 1060, speed: 1060, damage: 106, chip: 8, guardDmg: 12, otg: false, isEX: true };
+  } else if (id === 'sebastian' && moveKey === 'special2') {
+    ex.startup = 12;
+    ex.recovery = 22;
     ex.damage = 124;
     ex.sweetSpotMult = 1.42;
     ex.chip = 20;
-    ex.guardDmg = 26;
+    ex.guardDmg = 24;
     ex.knockback = 560;
     ex.wallBounce = true;
   } else if (id === 'amelia' && moveKey === 'special1') {
     ex.startup = 9;
-    ex.recovery = 15;
-    ex.projectile = { ...ex.projectile, vx: 760, speed: 760, damage: 112, slowTimer: 135, chip: 16, guardDmg: 18, otg: true, isEX: true };
+    ex.recovery = 21;
+    ex.projectile = { ...ex.projectile, vx: 760, speed: 760, damage: 102, slowTimer: 75, chip: 8, guardDmg: 12, otg: false, isEX: true };
   } else if (id === 'amelia' && moveKey === 'special2') {
     ex.startup = 7;
     ex.active = 18;
-    ex.recovery = 14;
+    ex.recovery = 18;
     ex.reflectFrames = [2, 22];
     ex.hitbox = { x: 18, y: -280, w: 360, h: 195 };
     ex.damage = 122;
-    ex.chip = 20;
-    ex.guardDmg = 26;
+    ex.chip = 18;
+    ex.guardDmg = 24;
     ex.knockback = 720;
     ex.wallBounce = true;
     ex.otg = true;
@@ -2265,11 +2360,11 @@ const PHASE3_KITS = {
       height: 'high',
       startup: 13,
       active: 12,
-      recovery: 20,
+      recovery: 24,
       lungeX: 320,
       slideFriction: 0.90,
       damage: 132,
-      chip: 18,
+      chip: 16,
       hitstun: 36,
       blockstun: 16,
       hitstop: 10,
@@ -2278,7 +2373,7 @@ const PHASE3_KITS = {
       launchY: -540,
       knockdown: true,
       meterGain: 16,
-      guardDmg: 30,
+      guardDmg: 20,
       hitbox: { x: -75, y: -185, w: 380, h: 195 },
       spark: 'heavy',
       sound: 'briefcaseThud',
@@ -2317,7 +2412,7 @@ const PHASE3_KITS = {
       recovery: 22,
       invulnFrames: 7,
       riseVelY: -680,
-      damage: 108,
+      damage: 100,
       chip: 13,
       hitstun: 34,
       blockstun: 12,
@@ -2326,7 +2421,7 @@ const PHASE3_KITS = {
       launchY: -620,
       knockdown: true,
       meterGain: 13,
-      guardDmg: 24,
+      guardDmg: 19,
       hitbox: { x: 16, y: -335, w: 185, h: 280 },
       spark: 'heavy',
       sound: 'toolboxSlam',
@@ -2469,10 +2564,10 @@ const PHASE3_KITS = {
       anim: 'specialDown',
       fallbackAnim: 'flipForward',
       type: 'projectile',
-      startup: 8,
+      startup: 12,
       active: 4,
-      recovery: 16,
-      spawnFrame: 9,
+      recovery: 22,
+      spawnFrame: 12,
       lungeX: 380,
       riseVelY: -410,
       meterGain: 12,
@@ -2481,26 +2576,27 @@ const PHASE3_KITS = {
         name: 'RAINBOW LOB',
         kind: 'football',
         height: 'high',
-        startup: 8,
+        startup: 12,
         active: 4,
-        recovery: 16,
+        recovery: 22,
         speed: 440,
         vx: 440,
         vy: -760,          // Steep rainbow arc that drops behind blocking foes!
         gravity: 1380,
         radius: 24,
         damage: 84,
-        chip: 12,
+        chip: 5,
         hitstun: 28,
         blockstun: 14,
         hitstop: 6,
         knockback: 220,
-        guardDmg: 16,
+        guardDmg: 7,
         offsetX: 36,
         offsetY: -135,
         life: 135,
         maxHits: 1,
         noGroundBounce: true,
+        otg: false,
       },
       canCancelInto: ['super'],
     },
@@ -2532,7 +2628,7 @@ const PHASE3_KITS = {
       type: 'projectile',
       startup: 9,
       active: 4,
-      recovery: 16,
+      recovery: 20,
       spawnFrame: 9,
       lungeX: -220, // Crisp hop-back spacing reset as she pops the cork!
       slideFriction: 0.90,
@@ -2544,24 +2640,25 @@ const PHASE3_KITS = {
         height: 'mid',
         startup: 9,
         active: 4,
-        recovery: 16,
+        recovery: 20,
         speed: 740,
         vx: 580,
         vy: -640, // Steep 45° anti-air snipe against jumpers!
         gravity: 460,
         radius: 22,
         damage: 96,
-        chip: 12,
+        chip: 5,
         hitstun: 30,
         blockstun: 12,
         hitstop: 6,
         knockback: 260,
         launchY: -520,
-        guardDmg: 16,
+        guardDmg: 7,
         offsetX: 64,
         offsetY: -220,
         life: 92,
         maxHits: 1,
+        otg: false,
       },
       canCancelInto: ['super'],
     },
@@ -2574,9 +2671,9 @@ const PHASE3_KITS = {
       height: 'low',
       startup: 7,
       active: 14,
-      recovery: 15,
+      recovery: 19,
       projInvulnFrames: [3, 14], // Low-profile dodge ducks right under high/mid projectiles & pressure!
-      damage: 124,
+      damage: 130,
       chip: 14,
       hitstun: 42,
       blockstun: 16,
@@ -2653,7 +2750,7 @@ const PHASE3_KITS = {
       recovery: 26,
       riseVelY: -760,
       lungeX: 280,
-      damage: 48, // 2 hits possible: rising leap + cannonball pool crash (unarmored risk-reward!)
+      damage: 58, // 2 hits possible: rising leap + cannonball pool crash (unarmored risk-reward!)
       chip: 10,
       hitstun: 28,
       blockstun: 12,
@@ -2698,11 +2795,11 @@ const PHASE3_KITS = {
       height: 'mid',
       startup: 6,
       active: 13,
-      recovery: 20,
+      recovery: 17,
       invulnFrames: 6,
       riseVelY: -710,
       lungeX: 185,
-      damage: 112,
+      damage: 134,
       chip: 12,
       hitstun: 30,
       blockstun: 11,
@@ -2728,10 +2825,10 @@ const PHASE3_KITS = {
       active: 24,
       recovery: 15,
       counterFrames: [2, 26],
-      counterHeal: 45,
-      counterLabel: 'BLESSED! +45 HP',
+      counterHeal: 55,
+      counterLabel: 'BLESSED! +55 HP',
       counterColor: '#5eead4',
-      damage: 98,
+      damage: 118,
       hitstun: 36,
       meterGain: 16,
       sound: 'parry',
@@ -2744,10 +2841,10 @@ const PHASE3_KITS = {
       down: { id: 'marathonSweep',      name: 'MARATHON SWEEP',       color: '#5eead4', otg: true, extraKb: 120 },
     },
     moveList: [
-      { name: 'Harvey Hop', input: '5S (Neutral)', desc: 'Fluffy bunny hops low across the stage (OTG!)' },
+      { name: 'Harvey Hop', input: '5S (Neutral)', desc: 'Fluffy bunny hops low across the stage' },
       { name: 'Marigold Soap Blitz', input: '6S/4S (Side)', desc: 'Lather-packed glove dash & soap wave!' },
       { name: 'Irish Jig Upper', input: '8S (Up)', desc: 'Invulnerable rising anti-air uppercut' },
-      { name: 'Blessed Guard', input: '2S (Down)', desc: 'Halo parry counter that heals +45 HP!' },
+      { name: 'Blessed Guard', input: '2S (Down)', desc: 'Halo parry counter that heals +55 HP!' },
       { name: 'Box, Box! Pit Stop!', input: 'SUPER (100%)', desc: 'Mercedes F1 pit stop, tyre volley & warp launch!' },
       { name: 'Clean Sweep Charges', input: 'Hold 1 + Dir', desc: 'Power-Wash, Duster Twirl & Marathon Sweep!' },
     ],
@@ -2766,10 +2863,10 @@ const PHASE3_KITS = {
       height: 'mid',
       startup: 7,
       active: 14,
-      recovery: 20,
+      recovery: 18,
       riseVelY: -640,
       lungeX: 110,
-      damage: 110,
+      damage: 128,
       chip: 12,
       hitstun: 30,
       blockstun: 11,
@@ -2794,8 +2891,8 @@ const PHASE3_KITS = {
       height: 'low',
       startup: 10,
       active: 11,
-      recovery: 19,
-      damage: 114,
+      recovery: 17,
+      damage: 124,
       chip: 15,
       hitstun: 32,
       blockstun: 15,
@@ -2819,7 +2916,7 @@ const PHASE3_KITS = {
       down: { id: 'divotBlaster',   name: 'DIVOT BLASTER',    color: '#fbbf24', otg: true, quake: true, extraGuardDmg: 20 },
     },
     moveList: [
-      { name: 'Putt Shot', input: '5S (Neutral)', desc: 'Low rolling golf ball along the turf (OTG!)' },
+      { name: 'Putt Shot', input: '5S (Neutral)', desc: 'Low rolling golf ball along the turf' },
       { name: 'Rangefinder Laser', input: '6S/4S (Side)', desc: 'Long-range beam — bonus sweet-spot dmg afar!' },
       { name: 'Pin Flag Wave', input: '8S (Up)', desc: 'Tall fairway flag anti-air sweep' },
       { name: 'Sand Bunker Blast', input: '2S (Down)', desc: 'Wide low sand spray knockback (OTG!)' },
@@ -2845,7 +2942,7 @@ const PHASE3_KITS = {
       invulnFrames: 6,
       riseVelY: -690,
       lungeX: 165,
-      damage: 112,
+      damage: 114,
       chip: 12,
       hitstun: 30,
       blockstun: 11,
@@ -2869,9 +2966,9 @@ const PHASE3_KITS = {
       type: 'hazard',
       startup: 11,
       active: 6,
-      recovery: 18,
+      recovery: 24,
       spawnHazard: 'pantrySlip',
-      hazardDuration: 240,
+      hazardDuration: 145,
       meterGain: 9,
       sound: 'sweep',
       trailColor: '#fde047',
@@ -2887,7 +2984,7 @@ const PHASE3_KITS = {
       { name: 'Hairdryer Blast', input: '6S/4S (Side)', desc: 'Hot wind cone pushes back & reflects projectiles!' },
       { name: 'Hand Mixer Up', input: '8S (Up)', desc: 'Invulnerable rising egg-beater anti-air' },
       { name: 'Pantry Slip Drop', input: '2S (Down)', desc: 'Eggs, butter & peel trap launches foes skyward!' },
-      { name: 'Batter Blitz Comet', input: 'SUPER (100%)', desc: '5s pink batter tornado & half-map cake comet!' },
+      { name: 'Batter Blitz Comet', input: 'SUPER (100%)', desc: 'Pink batter tornado & half-map cake comet!' },
       { name: 'Bakery Charges', input: 'Hold 1 + Dir', desc: 'Oven Mitt, Blender Fountain & Glitter Flash!' },
     ],
   },
