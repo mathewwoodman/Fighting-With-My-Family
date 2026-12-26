@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226d';
-import { assets } from './sprites.js?v=20261226d';
-import { sound } from './audio.js?v=20261226d';
-import { FighterAI } from './ai.js?v=20261226d';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226e';
+import { assets } from './sprites.js?v=20261226e';
+import { sound } from './audio.js?v=20261226e';
+import { FighterAI } from './ai.js?v=20261226e';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1491,14 +1491,15 @@ export class FightingEngine {
         attacker,
         oldFacing,
         frame: 0,
-        duration: 24,
+        duration: 28,
         startX: clampX(attacker.x + oldFacing * 64),
         startY: this.stage.floorY - 40,
-        endX: clampX(attacker.x + oldFacing * 155),
-        peakY: this.stage.floorY - 235,
-        endY: this.stage.floorY - 110,
-        launchVx: oldFacing * (move.knockback * 0.85),
-        launchVy: -400,
+        peakX: clampX(attacker.x - oldFacing * 64),
+        peakY: this.stage.floorY - 245,
+        endX: clampX(attacker.x + oldFacing * 165),
+        endY: this.stage.floorY - 42,
+        launchVx: oldFacing * (move.knockback * 0.80),
+        launchVy: -380,
       };
       defender.x = defender.throwData.startX;
       defender.y = defender.throwData.startY;
@@ -1506,20 +1507,21 @@ export class FightingEngine {
       this.spawnSpark(attacker.x + oldFacing * 56, this.stage.floorY - 150, 'heavy');
       sound.play('throw');
     } else if (attacker.def.id === 'paul') {
-      // Paul Holiday Heave: synced to his custom 12-frame throw.webp (grab -> hoist over shoulder -> whip-slam forward)!
+      // Paul Holiday Heave: synced to his custom 12-frame throw.webp (F0-F5 hoist back over shoulder -> F6-F8 whip-slam forward into the floor)!
       defender.throwData = {
         kind: 'holidayHeave',
         attacker,
         oldFacing,
         frame: 0,
-        duration: 22,
+        duration: 30,
         startX: clampX(attacker.x + oldFacing * 68),
-        startY: this.stage.floorY - 35,
-        endX: clampX(attacker.x + oldFacing * 148),
-        peakY: this.stage.floorY - 245,
-        endY: this.stage.floorY - 96,
-        launchVx: oldFacing * (move.knockback * 0.88),
-        launchVy: -420,
+        startY: this.stage.floorY - 38,
+        peakX: clampX(attacker.x - oldFacing * 58),
+        peakY: this.stage.floorY - 275,
+        endX: clampX(attacker.x + oldFacing * 172),
+        endY: this.stage.floorY - 22,
+        launchVx: oldFacing * 360,
+        launchVy: -300,
       };
       defender.x = defender.throwData.startX;
       defender.y = defender.throwData.startY;
@@ -3905,10 +3907,10 @@ export class FightingEngine {
             this.spawnDust(tx, this.stage.floorY, 14);
           }
           if (mf === 64) {
-            sharkHit(44, -710, 18, { callout: 'JAWS!!', color: '#7dd3fc', cScale: 1.25, shake: 14, shakeF: 16 });
+            sharkHit(32, -710, 18, { callout: 'JAWS!!', color: '#7dd3fc', cScale: 1.25, shake: 14, shakeF: 16 });
           }
           if (mf === 82) {
-            sharkHit(32, -520, 16, { callout: 'CHOMP!', color: '#f87171', cScale: 1.2, shake: 12, shakeF: 14, sound: 'punchHeavy' });
+            sharkHit(24, -520, 16, { callout: 'CHOMP!', color: '#f87171', cScale: 1.2, shake: 12, shakeF: 14, sound: 'punchHeavy' });
             this.spawnSpark(tx, this.stage.floorY - 190, 'heavy');
           }
           if (mf === 106) {
@@ -4023,11 +4025,11 @@ export class FightingEngine {
             };
           }
 
-          if (mf === 142) sharkHit(24, -360, 14, { sound: 'punchLight' });
-          if (mf === 168) sharkHit(30, -410, 12, { sound: 'punchHeavy', callout: 'BAM!', color: '#7dd3fc', cScale: 1.0, shake: 9, shakeF: 10 });
-          if (mf === 198) sharkHit(26, -380, 10, { sound: 'punchLight' });
-          if (mf === 224) sharkHit(34, -440, 12, { sound: 'punchHeavy', callout: 'UPPERCUT!', color: '#fde047', cScale: 1.08, shake: 10, shakeF: 12 });
-          if (mf === 250) sharkHit(36, -480, -18, { sound: 'knockdownSlam', callout: 'TAIL WHIP!', color: '#38bdf8', cScale: 1.18, shake: 12, shakeF: 14 });
+          if (mf === 142) sharkHit(18, -360, 14, { sound: 'punchLight' });
+          if (mf === 168) sharkHit(22, -410, 12, { sound: 'punchHeavy', callout: 'BAM!', color: '#7dd3fc', cScale: 1.0, shake: 9, shakeF: 10 });
+          if (mf === 198) sharkHit(18, -380, 10, { sound: 'punchLight' });
+          if (mf === 224) sharkHit(24, -440, 12, { sound: 'punchHeavy', callout: 'UPPERCUT!', color: '#fde047', cScale: 1.08, shake: 10, shakeF: 12 });
+          if (mf === 250) sharkHit(26, -480, -18, { sound: 'knockdownSlam', callout: 'TAIL WHIP!', color: '#38bdf8', cScale: 1.18, shake: 12, shakeF: 14 });
         }
         // === ACT 4 (mf 264..327): super_4 — Heavy landing hook & clamping both hands onto the shark ===
         else if (mf <= 327) {
@@ -4040,7 +4042,7 @@ export class FightingEngine {
             this.triggerShake(10, 12);
           }
           if (mf === 268) {
-            sharkHit(32, -490, 8, { sound: 'punchHeavy', callout: 'GOTCHA!', color: '#fde047', cScale: 1.1 });
+            sharkHit(22, -490, 8, { sound: 'punchHeavy', callout: 'GOTCHA!', color: '#fde047', cScale: 1.1 });
           }
           // Pin opponent helplessly inside Dale's close-up haul slam zone right in front of him!
           if (opp && mf >= 280 && opp.hp > 0) {
@@ -4086,7 +4088,7 @@ export class FightingEngine {
             };
           }
           if (mf === 364) {
-            sharkHit(135, -640, 620, { isFinal: true, ignoreInvuln: true, sound: 'explosion', callout: 'BIGGER ROD!!', color: '#fde047', cScale: 1.38, shake: 20, shakeF: 24 });
+            sharkHit(105, -640, 620, { isFinal: true, ignoreInvuln: true, sound: 'explosion', callout: 'BIGGER ROD!!', color: '#fde047', cScale: 1.38, shake: 20, shakeF: 24 });
             sound.play('knockdownSlam');
             this.spawnDust(slamX, this.stage.floorY, 24);
             this.particles.push({ kind: 'ring', x: slamX, y: this.stage.floorY - 24, r: 220, vr: 18, life: 22, maxLife: 22, color: '#38bdf8' });
@@ -4313,24 +4315,39 @@ export class FightingEngine {
         }
         return;
       } else if (td.kind === 'tidyToss') {
-        // Keep real defender hidden across ALL baked-in grapple/toss frames (#0..#10) of janice/throw.webp,
-        // then pop them cleanly out behind Janice on frame #11 (Janice alone) with zero double-opponent overlap!
-        const attackerStillThrowing = td.attacker.state === 'attack' && td.attacker.anim === 'throw';
-        const hideUntil = td.hideUntil ?? 33;
-        if (attackerStillThrowing && td.frame < hideUntil) {
-          f.hiddenForBakedThrow = true;
-          f.x = td.endX;
-          f.y = td.endY;
+        // Janice new solo 12-frame spinning throw (no baked-in dummy): keep defender VISIBLE the whole time,
+        // whipping them behind/overhead during the spin before slamming forward on release!
+        f.hiddenForBakedThrow = false;
+        const t = Math.min(1, td.frame / td.duration);
+        const px = td.peakX ?? (td.attacker.x - td.oldFacing * 60);
+        if (t < 0.52) {
+          const p = t / 0.52;
+          const ease = 1 - (1 - p) * (1 - p);
+          f.x = td.startX + (px - td.startX) * ease;
+          f.y = td.startY + (td.peakY - td.startY) * Math.sin(p * Math.PI * 0.5);
         } else {
-          f.hiddenForBakedThrow = false;
-          f.x = td.endX;
-          f.y = td.endY;
-          if (!attackerStillThrowing && td.frame < td.duration) {
-            td.frame = td.duration;
-          }
+          const p = (t - 0.52) / 0.48;
+          const ease = p * p;
+          f.x = px + (td.endX - px) * p;
+          f.y = td.peakY + (td.endY - td.peakY) * ease;
+        }
+      } else if (td.kind === 'holidayHeave') {
+        // Paul Holiday Heave: F0-F5 hoist opponent up & back over his shoulder, F6-F8 whip-slam hard into the ground!
+        const t = Math.min(1, td.frame / td.duration);
+        const px = td.peakX ?? (td.attacker.x - td.oldFacing * 56);
+        if (t < 0.58) {
+          const p = t / 0.58;
+          const ease = 1 - (1 - p) * (1 - p);
+          f.x = td.startX + (px - td.startX) * ease;
+          f.y = td.startY + (td.peakY - td.startY) * Math.sin(p * Math.PI * 0.5);
+        } else {
+          const p = (t - 0.58) / 0.42;
+          const slamEase = p * p * (1.2 - 0.2 * p);
+          f.x = px + (td.endX - px) * p;
+          f.y = td.peakY + (td.endY - td.peakY) * Math.min(1, slamEase);
         }
       } else {
-        // Quadratic overhead arc (Robin Monkey Flip, Paul Holiday Heave, Catherine Express Delivery, Sebastian Sand Wedge Flip, Amelia Pastry Toss)
+        // Quadratic overhead arc (Robin Monkey Flip, Catherine Express Delivery, Sebastian Sand Wedge Flip, Amelia Pastry Toss)
         const t = Math.min(1, td.frame / td.duration);
         const u = 1 - t;
         f.x = u * u * td.startX + 2 * u * t * td.attacker.x + t * t * td.endX;
@@ -4349,6 +4366,26 @@ export class FightingEngine {
           td.attacker.beamAlpha = 1;
           this.spawnCallout(f.x, f.y - 120, 'DROPPED!', '#38bdf8', 1.15);
           this.triggerShake(10, 12);
+        } else if (td.kind === 'holidayHeave') {
+          // Hard overhead shoulder-slam straight into the floor!
+          this.spawnDust(f.x, this.stage.floorY, 18);
+          this.spawnSpark(f.x, this.stage.floorY - 20, 'heavy');
+          this.spawnCallout(f.x, this.stage.floorY - 140, 'SLAM!', '#facc15', 1.22);
+          this.particles.push({
+            kind: 'ring', x: f.x, y: this.stage.floorY - 10, r: 90,
+            vx: 0, vy: 0, life: 15, maxLife: 15, color: '#facc15',
+          });
+          this.triggerShake(13, 14);
+          sound.play('knockdownSlam');
+          f.otgHitUsed = false;
+          f.knockdownTimer = f.hp <= 0 ? 90 : 38;
+        } else if (td.kind === 'tidyToss') {
+          this.spawnDust(f.x, this.stage.floorY, 10);
+          this.spawnSpark(f.x, this.stage.floorY - 22, 'heavy');
+          this.triggerShake(9, 10);
+          sound.play('knockdownSlam');
+          f.otgHitUsed = false;
+          f.knockdownTimer = f.hp <= 0 ? 90 : 34;
         } else if (td.kind === 'fishingHook') {
           // Brutal ground SLAM right behind Dale (crater shockwave, massive dust, low bounce!)
           this.spawnDust(f.x, this.stage.floorY, 20);
@@ -4365,7 +4402,8 @@ export class FightingEngine {
           f.knockdownTimer = f.hp <= 0 ? 90 : 38;
           if (td.attacker) td.attacker.projCooldown = Math.max(td.attacker.projCooldown || 0, 56);
         }
-        f.state = (f.hp <= 0 || td.kind === 'fishingHook') ? 'knockdown' : 'hit';
+        const forceKnockdown = td.kind === 'fishingHook' || td.kind === 'holidayHeave' || td.kind === 'tidyToss';
+        f.state = (f.hp <= 0 || forceKnockdown) ? 'knockdown' : 'hit';
         f.vx = td.launchVx;
         f.vy = td.launchVy;
         f.grounded = false;
@@ -5869,6 +5907,12 @@ export class FightingEngine {
       attacker.projSpamCount = 0;
       attacker.projLastKind = null;
       attacker.projSpamDecayTimer = 0;
+    } else if (isRangefinderBeam && !isExOrSuper) {
+      attacker.projSpamCount = (attacker.projLastKind === 'rangefinderLaser')
+        ? (attacker.projSpamCount || 0) + 1
+        : 1;
+      attacker.projLastKind = 'rangefinderLaser';
+      attacker.projSpamDecayTimer = 240;
     }
 
     // OTG (Off-The-Ground) pickup & Counter hit bonus!
@@ -5880,6 +5924,9 @@ export class FightingEngine {
     }
     const isCounter = defender.state === 'attack';
     let dmg = (move.damage || 50) * (1 + charge * 0.75);
+    if (isRangefinderBeam && !isExOrSuper && attacker.projSpamCount > 2) {
+      dmg *= Math.max(0.50, 1 - (attacker.projSpamCount - 2) * 0.15);
+    }
     if (attacker.gear2Timer > 0 && !isSuperMove) {
       dmg *= 1.08;
     }
