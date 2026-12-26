@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261226b';
+import { GAME_CONFIG } from './data.js?v=20261226c';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {
@@ -11,6 +11,7 @@ export class FighterAI {
     this.decisionTimer = 0;
     this.intent = 'footsie'; // 'approach' | 'retreat' | 'zone' | 'footsie' | 'shimmy' | 'pressure' | 'jumpIn' | 'crouch' | 'cornerEscape'
     this.jumpCooldown = 0;
+    this.dodgeCooldown = 0;
     this.attackCooldown = 0;
     this.projCooldown = 0;
     this.footsieDir = 1; // alternates micro-walks during neutral dance
@@ -129,6 +130,12 @@ export class FighterAI {
       holdHeavy: false,
       ex: false,
       upTap: false,
+      jumpTap: false,
+      shield: false,
+      shieldTap: false,
+      downTap: false,
+      leftTap: false,
+      rightTap: false,
     };
     const isNeutralSpecial = (wantKey) => me.def.neutralSpecial === wantKey;
     const isSideSpecial = (wantKey) => me.def.sideSpecial === wantKey;
@@ -153,7 +160,26 @@ export class FighterAI {
       this.attackCooldown = 22;
       return out;
     }
+    if (want('dodge_spot') && me.grounded && this.dodgeCooldown === 0 && dist < 290) {
+      this.movesUsed.add('dodge_spot');
+      out.shield = true; out.shieldTap = true; out.dirs.down = true; out.downTap = true;
+      this.dodgeCooldown = 64; this.attackCooldown = 20;
+      return out;
+    }
+    if (want('dodge_roll') && me.grounded && this.dodgeCooldown === 0 && dist > 130 && dist < 390) {
+      this.movesUsed.add('dodge_roll');
+      out.shield = true; out.shieldTap = true; out.dirs.forward = true;
+      this.dodgeCooldown = 68; this.attackCooldown = 24;
+      return out;
+    }
+    if (want('dodge_air') && !me.grounded && (me.airDodgeLeft ?? 1) > 0 && this.dodgeCooldown === 0) {
+      this.movesUsed.add('dodge_air');
+      out.shield = true; out.shieldTap = true; out.dirs.back = !iAmCornered; out.dirs.forward = iAmCornered;
+      this.dodgeCooldown = 60; this.attackCooldown = 18;
+      return out;
+    }
     if (want('air_atk') && me.grounded && this.jumpCooldown === 0 && dist > 140 && dist < 410) {
+      out.jumpTap = true;
       out.dirs.up = true;
       out.dirs.forward = dist > 180;
       this.jumpCooldown = 38;
@@ -263,6 +289,12 @@ export class FighterAI {
       holdHeavy: false,
       ex: false,
       upTap: false,
+      jumpTap: false,
+      shield: false,
+      shieldTap: false,
+      downTap: false,
+      leftTap: false,
+      rightTap: false,
     };
 
     // Training Mode dummy behaviors
@@ -297,6 +329,7 @@ export class FighterAI {
     const myProjActive = projectiles.some((pr) => pr.owner === me.slot);
 
     if (this.jumpCooldown > 0) this.jumpCooldown--;
+    if (this.dodgeCooldown > 0) this.dodgeCooldown--;
     if (this.attackCooldown > 0) this.attackCooldown--;
     if (this.projCooldown > 0) this.projCooldown--;
     if (this.decisionTimer > 0) this.decisionTimer--;
@@ -376,8 +409,16 @@ export class FighterAI {
         this.attackCooldown = 20;
         return out;
       }
+      if (pDist > 55 && pDist < 220 && me.grounded && this.dodgeCooldown === 0 && Math.random() < (this.difficulty === 'hard' ? 0.36 : this.difficulty === 'demo' ? 0.42 : 0.22)) {
+        // Smash-style dodge through or spot-dodge incoming projectile!
+        out.shield = true; out.shieldTap = true;
+        if (Math.random() < 0.58) { out.dirs.forward = true; } else { out.dirs.down = true; out.downTap = true; }
+        this.dodgeCooldown = 58; this.attackCooldown = 16;
+        return out;
+      }
       if (dist > 310 && pDist > 120 && pDist < 320 && me.grounded && this.jumpCooldown === 0 && Math.random() < 0.48) {
-        // Classic SF fireball jump-in punish!
+        // Classic SF fireball jump-in punish (dedicated jump button)!
+        out.jumpTap = true;
         out.dirs.up = true;
         out.dirs.forward = true;
         this.jumpCooldown = 42;
@@ -424,6 +465,7 @@ export class FighterAI {
       // Already standing on or at the immediate edge of a trap: crouch-block (low) or jump out!
       if (absHdx < halfW + 18) {
         if (this.jumpCooldown === 0 && Math.random() < 0.52) {
+          out.jumpTap = true;
           out.dirs.up = true;
           out.dirs.forward = (opp.x - me.x) * me.facing > 0;
           this.jumpCooldown = 28;
@@ -436,6 +478,7 @@ export class FighterAI {
       }
       // Approaching a trap ahead: jump over to punish the trap-layer (scaled by difficulty)!
       if (hazardInFront && absHdx < halfW + 92 && this.jumpCooldown === 0 && Math.random() < (this.difficulty === 'hard' ? 0.68 : 0.45)) {
+        out.jumpTap = true;
         out.dirs.up = true;
         out.dirs.forward = true;
         this.jumpCooldown = 30;
@@ -559,6 +602,7 @@ export class FighterAI {
         // Jump over the sniper beam early on telegraph (jump-in punish!), or tap block right before active for a Just-Parry!
         if (opp.moveFrame < lStartup - 5) {
           if (dist > 220 && this.jumpCooldown === 0 && Math.random() < (this.difficulty === 'hard' ? 0.24 : 0.12)) {
+            out.jumpTap = true;
             out.dirs.up = true;
             out.dirs.forward = true;
             this.jumpCooldown = 36;
@@ -581,6 +625,19 @@ export class FighterAI {
         // Tech/punish grab attempt with backdash or jab!
         if (!iAmCornered && Math.random() < 0.5) out.dash = -1;
         else out.action = 'lp';
+        return out;
+      }
+      if (me.grounded && this.dodgeCooldown === 0 && dist < 245 && Math.random() < (this.difficulty === 'hard' ? 0.28 : this.difficulty === 'demo' ? 0.36 : 0.16)) {
+        out.shield = true; out.shieldTap = true;
+        if (Math.random() < 0.48) { out.dirs.down = true; out.downTap = true; }
+        else { out.dirs.forward = dist < 170; out.dirs.back = dist >= 170; }
+        this.dodgeCooldown = 62;
+        return out;
+      }
+      if (!me.grounded && (me.airDodgeLeft ?? 1) > 0 && this.dodgeCooldown === 0 && Math.random() < (this.difficulty === 'demo' ? 0.48 : 0.30)) {
+        out.shield = true; out.shieldTap = true;
+        out.dirs.back = !iAmCornered; out.dirs.forward = iAmCornered;
+        this.dodgeCooldown = 54;
         return out;
       }
       if (this.intent === 'block' || (Math.random() < p.blockChance)) {
@@ -971,6 +1028,7 @@ export class FighterAI {
           out.action = 'throw'; // Throws opponent INTO the corner behind us!
           this.attackCooldown = 28;
         } else if (me.grounded && this.jumpCooldown === 0 && dist < 210 && Math.random() < 0.22) {
+          out.jumpTap = true;
           out.dirs.up = true;
           out.dirs.forward = true;
           this.jumpCooldown = 48;
@@ -1012,6 +1070,7 @@ export class FighterAI {
 
       case 'jumpIn':
         if (me.grounded && this.jumpCooldown === 0) {
+          out.jumpTap = true;
           out.dirs.up = true;
           out.dirs.forward = true;
           this.jumpCooldown = 46;

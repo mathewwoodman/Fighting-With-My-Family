@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226b';
-import { assets } from './sprites.js?v=20261226b';
-import { sound } from './audio.js?v=20261226b';
-import { FighterAI } from './ai.js?v=20261226b';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226c';
+import { assets } from './sprites.js?v=20261226c';
+import { sound } from './audio.js?v=20261226c';
+import { FighterAI } from './ai.js?v=20261226c';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -626,7 +626,7 @@ export class FightingEngine {
     this.bannerText = isFinal ? 'FINAL ROUND' : `ROUND ${this.roundNumber}`;
     this.bannerSub = this.stage.name;
     this.bannerColor = '#ffd43b';
-    if (this.mode !== 'demo') {
+    {
       const roundKey = `round${Math.max(1, Math.min(3, this.roundNumber))}`;
       sound.play('roundBell');
       sound.play(roundKey);
@@ -733,7 +733,7 @@ export class FightingEngine {
         this.bannerText = 'FIGHT!';
         this.bannerSub = '';
         this.bannerColor = '#ff6b6b';
-        if (this.mode !== 'demo') sound.play('fightCall');
+        sound.play('fightCall');
       }
       if (this.phaseTimer <= 0) {
         this.phase = 'fight';
@@ -752,7 +752,7 @@ export class FightingEngine {
       if (f.def.id === 'britt' && f.state === 'victory' && f.anim === 'victory') {
         if (f.animFrame === 2 && !f._brittFlashPlayed) {
           f._brittFlashPlayed = true;
-          if (this.mode !== 'demo') sound.play('cameraFlash');
+          sound.play('cameraFlash');
           this.spawnSpark(f.x + f.facing * 26, f.y - 210, 'flash');
         } else if (f.animFrame !== 2) {
           f._brittFlashPlayed = false;
@@ -1078,7 +1078,7 @@ export class FightingEngine {
 
     // Exclusive Air Mobility + Smash Air Dodge (X + Left/Right in air, 1 per jump!)
     if (!f.grounded && f.state !== 'hit' && f.state !== 'thrown' && f.state !== 'knockdown' && f.state !== 'attack' && f.state !== 'airDodge') {
-      if (ctrl.fromHuman && ctrl.shield && (f.airDodgeLeft ?? 1) > 0 && (dirs.forward || dirs.back)) {
+      if (ctrl.shield && (f.airDodgeLeft ?? 1) > 0 && (dirs.forward || dirs.back)) {
         const dodgeWorldDir = dirs.forward ? f.facing : -f.facing;
         f.airDodgeLeft = 0;
         f.state = 'airDodge';
@@ -1092,10 +1092,10 @@ export class FightingEngine {
         f.setAnim('airDodge', true);
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 110, r: 34, vr: 11, life: 12, maxLife: 12, color: '#67e8f9' });
         sound.play('dash');
-        this.cb.onRumble?.(f.slot, 0.25, 0.15, 70);
+        if (ctrl.fromHuman) this.cb.onRumble?.(f.slot, 0.25, 0.15, 70);
         return;
       }
-      const airJumpPressed = ctrl.fromHuman ? !!ctrl.jumpTap : !!ctrl.upTap;
+      const airJumpPressed = !!(ctrl.jumpTap || ctrl.upTap);
       if (f.def.doubleJump && f.airJumpsLeft > 0 && airJumpPressed) {
         f.airJumpsLeft--;
         f.vy = -850;
@@ -1133,9 +1133,9 @@ export class FightingEngine {
     }
 
     if (!f.canAct) {
-      if (f.state === 'block' && ((ctrl.fromHuman && ctrl.shield) || (!ctrl.fromHuman && dirs.back))) {
+      if (f.state === 'block' && (ctrl.shield || (!ctrl.fromHuman && dirs.back))) {
         f.isBlocking = true;
-        f.shieldActive = !!(ctrl.fromHuman && ctrl.shield);
+        f.shieldActive = !!ctrl.shield;
         f.blockLow = dirs.down;
       } else if (f.state === 'block' && ctrl.fromHuman && !ctrl.shield) {
         // Released X cleanly out of active shield (no stuck block!)
@@ -1157,7 +1157,7 @@ export class FightingEngine {
     }
 
     // Smash Human Shield (X) & Dodges (X+Down = Spot Dodge, X+Left/Right = Roll Dodge!)
-    if (ctrl.fromHuman && ctrl.shield && f.grounded) {
+    if (ctrl.shield && f.grounded) {
       const freshDown = !!ctrl.downTap;
       const freshSide = !!(ctrl.leftTap || ctrl.rightTap);
       const wantSpot = dirs.down && (freshDown || ctrl.shieldTap);
@@ -1174,7 +1174,7 @@ export class FightingEngine {
         f.setAnim('spotDodge', true);
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 110, r: 28, vr: 9, life: 10, maxLife: 10, color: '#67e8f9' });
         sound.play('dash');
-        this.cb.onRumble?.(f.slot, 0.2, 0.1, 60);
+        if (ctrl.fromHuman) this.cb.onRumble?.(f.slot, 0.2, 0.1, 60);
         return;
       }
       if (wantRoll) {
@@ -1190,7 +1190,7 @@ export class FightingEngine {
         f.setAnim('rollDodge', true);
         this.spawnDust(f.x, f.y, 4);
         sound.play('dash');
-        this.cb.onRumble?.(f.slot, 0.25, 0.15, 75);
+        if (ctrl.fromHuman) this.cb.onRumble?.(f.slot, 0.25, 0.15, 75);
         return;
       }
       // Hold X on ground -> active Smash Shield Bubble!
@@ -1261,9 +1261,9 @@ export class FightingEngine {
     }
 
     // Jump: Smash dedicated button (A / Space) for humans — Tap-Jump OFF so Up+B / Up+Y feel razor clean!
-    const wantJump = ctrl.fromHuman ? !!ctrl.jumpTap : !!dirs.up;
+    const wantJump = ctrl.fromHuman ? !!ctrl.jumpTap : !!(ctrl.jumpTap || dirs.up);
     if (wantJump && f.grounded) {
-      if (!ctrl.fromHuman) {
+      if (!ctrl.fromHuman && !ctrl.jumpTap) {
         f.upGraceTimer = (f.upGraceTimer || 0) + 1;
         if (f.upGraceTimer < 4 && !ctrl.skipUpGrace) {
           return;
@@ -1312,7 +1312,7 @@ export class FightingEngine {
       f.state = 'walkForward';
       f.setAnim('walkForward');
       f._footstepCooldown = (f._footstepCooldown || 0) - 1;
-      if (f.grounded && this.mode !== 'demo' && f._footstepCooldown <= 0) {
+      if (f.grounded && f._footstepCooldown <= 0) {
         sound.play('footstep');
         f._footstepCooldown = 22;
       }
@@ -1321,7 +1321,7 @@ export class FightingEngine {
       f.state = 'walkBack';
       f.setAnim('walkBack');
       f._footstepCooldown = (f._footstepCooldown || 0) - 1;
-      if (f.grounded && this.mode !== 'demo' && f._footstepCooldown <= 0) {
+      if (f.grounded && f._footstepCooldown <= 0) {
         sound.play('footstep');
         f._footstepCooldown = 24;
       }
@@ -1608,7 +1608,7 @@ export class FightingEngine {
     this.superFlashOwner = f;
     this.spawnCallout(f.x, f.y - 310, f.currentMove.name, '#ffd43b', 1.35);
     this.triggerShake(8, 10);
-    if (this.mode !== 'demo') sound.play('superFlash');
+    sound.play('superFlash');
   }
 
   triggerExBurst(f) {
@@ -1698,9 +1698,7 @@ export class FightingEngine {
             maxHits: 1,
             otg: false,
           });
-          if (this.mode !== 'demo') {
-            sound.play('dash');
-          }
+          sound.play('dash');
           for (let s = 0; s < 4; s++) {
             this.particles.push({
               x: f.x - f.facing * 12,
@@ -1812,7 +1810,7 @@ export class FightingEngine {
             life: 8, maxLife: 8,
           });
         }
-        if (f.chargeFrames % 12 === 0 && this.mode !== 'demo') sound.play('chargeTick');
+        if (f.chargeFrames % 12 === 0) sound.play('chargeTick');
         const col = f.chargeLevel >= 0.85 ? '#f97316' : (f.chargeLevel >= 0.5 ? '#facc15' : '#fde047');
         if (f.chargeFrames % 2 === 0) {
           // Energy sparks pulled INWARD toward the fighter's poised windup!
@@ -1935,7 +1933,7 @@ export class FightingEngine {
               life: 22, maxLife: 22,
             });
           }
-          if (this.mode !== 'demo') {
+          if (true) {
             sound.play('chargeRelease');
             if (f.def.id === 'paul' && f.chargeDir === 'up') {
               this.spawnCallout(f.x, f.y - 340, 'PANINI SWAP!', '#facc15', 1.12);
@@ -2292,7 +2290,7 @@ export class FightingEngine {
             f.spawnedVehicles.add(idx);
             this.spawnHotWheelsVehicle(f, vDef);
             this.triggerShake(vDef.unavoidable ? 12 : 6, vDef.unavoidable ? 14 : 8);
-            if (this.mode !== 'demo' && vDef.sound) sound.play(vDef.sound);
+            if (vDef.sound) sound.play(vDef.sound);
           }
         });
         // Exhaust fire/speed sparks off Robin's flag while waving!
@@ -2881,7 +2879,7 @@ export class FightingEngine {
           const estT = Math.max(0.32, Math.min(1.15, dxEst / speed));
           const grav = 155 + (waveIdx % 3) * 35;
           const aimVy = Math.max(-360, Math.min(160, (targetY - spawnY - 0.5 * grav * estT * estT) / estT));
-          if (waveIdx % 2 === 0 && this.mode !== 'demo') sound.play('suitcaseFling');
+          if (waveIdx % 2 === 0) sound.play('suitcaseFling');
           this.projectiles.push({
             owner: f.slot,
             def: {
@@ -3609,7 +3607,7 @@ export class FightingEngine {
             life: 24, maxLife: 24,
           });
           this.triggerShake(8, 8);
-          if (this.mode !== 'demo') sound.play('saber');
+          sound.play('saber');
         }
         // Subtle overlapping crimson light-ribbon glow accentuating the loop transitions without obscuring Mat's hand-drawn art!
         if (mf === 22 || mf === 88) {
@@ -3755,30 +3753,30 @@ export class FightingEngine {
         const gy = f.y - 180;
         if (f.moveFrame === 22) {
           this.spawnTaylorLightning(f.x + f.facing * 260, this.stage.floorY, 0);
-          if (this.mode !== 'demo') sound.play('thunderBolt');
+          sound.play('thunderBolt');
         } else if (f.moveFrame === 40) {
           this.spawnTaylorLightning(f.x + f.facing * 320, this.stage.floorY, 1);
-          if (this.mode !== 'demo') sound.play('thunderBolt');
+          sound.play('thunderBolt');
         } else if (f.moveFrame === 56) {
           this.triggerShake(8, 10);
-          if (this.mode !== 'demo') sound.play('cameraFlash');
+          sound.play('cameraFlash');
         } else if (f.moveFrame === 96) {
           this.spawnGuitarBolt(gx, gy, f.facing, -0.35, 0);
           this.spawnGuitarBolt(gx, gy, f.facing, 0.12, 1);
-          if (this.mode !== 'demo') sound.play('thunderBolt');
+          sound.play('thunderBolt');
         } else if (f.moveFrame === 110) {
           this.spawnGuitarBolt(gx, gy, f.facing, -0.52, 1);
           this.spawnGuitarBolt(gx, gy, f.facing, 0.05, 0);
           this.spawnGuitarBolt(gxBack, gy, -f.facing, -0.40, 2);
           this.triggerShake(12, 14);
-          if (this.mode !== 'demo') sound.play('thunderBolt');
+          sound.play('thunderBolt');
         } else if (f.moveFrame === 122) {
           const tx = opp ? opp.x : (f.x + f.facing * 280);
           this.spawnTaylorLightning(tx, this.stage.floorY, 2);
           this.spawnGuitarBolt(gx, gy, f.facing, -0.25, 2);
           this.spawnGuitarBolt(gxBack, gy, -f.facing, -0.25, 0);
           this.triggerShake(16, 18);
-          if (this.mode !== 'demo') sound.play('thunderBolt');
+          sound.play('thunderBolt');
         } else if (f.moveFrame === 148) {
           this.spawnCallout(f.x, f.y - 310, 'ENCORE!', '#fde047', 1.42);
         }
@@ -3855,14 +3853,14 @@ export class FightingEngine {
           f.animFrame = Math.min(11, Math.floor((mf / 56) * 12));
           f.y = this.stage.floorY; f.grounded = true; f.vx = 0;
           if (mf === 26) {
-            if (this.mode !== 'demo') sound.play('rodCast');
+            sound.play('rodCast');
             this.spawnCallout(f.x + fDir * 55, f.y - 280, 'CAST!', '#7dd3fc', 0.96);
           }
           if (mf >= 28) {
             f._sharkLine = { x1: f.x + fDir * 95, y1: f.y - 190, x2: tx, y2: this.stage.floorY - 12, t: mf };
           }
           if (mf === 42) {
-            if (this.mode !== 'demo') sound.play('rodHook');
+            sound.play('rodHook');
             this.spawnCallout(tx, this.stage.floorY - 220, 'BITE!!', '#fde047', 1.15);
             this.particles.push({ kind: 'ring', x: tx, y: this.stage.floorY - 12, r: 95, vr: 14, life: 16, maxLife: 16, color: '#38bdf8' });
             this.triggerShake(8, 12);
@@ -3896,7 +3894,7 @@ export class FightingEngine {
             };
           }
           if (mf === 60) {
-            if (this.mode !== 'demo') sound.play('explosion');
+            sound.play('explosion');
             this.spawnDust(tx, this.stage.floorY, 14);
           }
           if (mf === 64) {
@@ -4030,7 +4028,7 @@ export class FightingEngine {
           f.animFrame = Math.min(11, Math.floor(((mf - 264) / 64) * 12));
           f.y = this.stage.floorY; f.grounded = true; f.vx = 0;
           if (mf === 264) {
-            if (this.mode !== 'demo') sound.play('knockdownSlam');
+            sound.play('knockdownSlam');
             this.spawnDust(f.x, this.stage.floorY, 10);
             this.triggerShake(10, 12);
           }
@@ -4082,7 +4080,7 @@ export class FightingEngine {
           }
           if (mf === 364) {
             sharkHit(135, -640, 620, { isFinal: true, ignoreInvuln: true, sound: 'explosion', callout: 'BIGGER ROD!!', color: '#fde047', cScale: 1.38, shake: 20, shakeF: 24 });
-            if (this.mode !== 'demo') sound.play('knockdownSlam');
+            sound.play('knockdownSlam');
             this.spawnDust(slamX, this.stage.floorY, 24);
             this.particles.push({ kind: 'ring', x: slamX, y: this.stage.floorY - 24, r: 220, vr: 18, life: 22, maxLife: 22, color: '#38bdf8' });
             this.particles.push({ kind: 'ring', x: slamX, y: this.stage.floorY - 24, r: 150, vr: 14, life: 18, maxLife: 18, color: '#ffffff' });
@@ -4108,7 +4106,7 @@ export class FightingEngine {
             };
           }
           if (mf === 422) {
-            if (this.mode !== 'demo') sound.play('rodHook');
+            sound.play('rodHook');
             this.spawnCallout(f.x + fDir * 60, f.y - 295, 'GOT IT BACK!', '#7dd3fc', 1.05);
             this.spawnSpark(f.x + fDir * 45, f.y - 210, 'block');
           }
@@ -5594,7 +5592,7 @@ export class FightingEngine {
           if (m.superKind === 'duelOfFates') {
             this.spawnSaberSwoosh(ix, iy, (i % 2 === 0 ? -0.55 : 0.45) * attacker.facing);
             if (isFinal) {
-              if (this.mode !== 'demo') sound.play('knockdownSlam');
+              sound.play('knockdownSlam');
               this.spawnSpark(ix, iy, 'flash');
               this.triggerShake(16, 18);
             }
@@ -6081,7 +6079,7 @@ export class FightingEngine {
     this.bannerSub = '';
     this.bannerColor = '#ff4d4d';
     this.triggerShake(20, 26);
-    if (this.mode !== 'demo') sound.play('ko');
+    sound.play('ko');
   }
 
   resolveTimeOver() {
@@ -6162,7 +6160,7 @@ export class FightingEngine {
     this.bannerColor = winner.def.accent || '#ffd43b';
     this.phase = 'roundOver';
     this.phaseTimer = 148;
-    if (this.mode !== 'demo') {
+    if (true) {
       sound.play('victory');
       if (winner.def.id === 'mat') {
         sound.play('saber');

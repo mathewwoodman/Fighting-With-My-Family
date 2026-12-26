@@ -352,7 +352,7 @@
       "fps": 14,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 0.95
+      "drawScale": 0.78
     },
     "ko": {
       "src": "assets/fighters/sebastian/ko.webp",
@@ -364,7 +364,7 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 0.93
+      "drawScale": 0.74
     },
     "wakeup": {
       "src": "assets/fighters/sebastian/wakeup.webp",
