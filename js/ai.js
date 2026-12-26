@@ -3,7 +3,7 @@
 // whiff punishing, corner awareness & side-switching throw escapes, hit-confirms,
 // meaty okizeme pressure, sharp anti-airs, and spaced jump-in aerials.
 
-import { GAME_CONFIG } from './data.js?v=20261225z';
+import { GAME_CONFIG } from './data.js?v=20261226a';
 
 export class FighterAI {
   constructor(difficulty = 'normal') {

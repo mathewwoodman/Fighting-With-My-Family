@@ -90,7 +90,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261225z`;
+          const busted = url.includes('?') ? url : `${url}?v=20261226a`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -142,8 +142,26 @@ class SoundEngine {
   }
 
   playSample(key, { vol = 0.9, rate = 1.0, maxDur = null, delay = 0, fadeOut = 0, bypassScale = false, reverb = 0 } = {}) {
+    if (!this.ctx || this.muted) return false;
     const buf = this.samples[key];
-    if (!buf || !this.ctx || this.muted) return false;
+    if (!buf) {
+      // If fetched into rawSamples but still decoding (e.g. Round 1 fired right after first click!),
+      // decode immediately and play once ready instead of silently dropping it!
+      const raw = this.rawSamples[key];
+      if (raw && !this._pendingPlayKeys?.has(key)) {
+        this._pendingPlayKeys = this._pendingPlayKeys || new Set();
+        this._pendingPlayKeys.add(key);
+        this.ctx.decodeAudioData(raw.slice(0))
+          .then((decoded) => {
+            this.samples[key] = decoded;
+            this._pendingPlayKeys.delete(key);
+            this.playSample(key, { vol, rate, maxDur, delay: Math.max(0, delay), fadeOut, bypassScale, reverb });
+          })
+          .catch(() => { this._pendingPlayKeys.delete(key); });
+        return true;
+      }
+      return false;
+    }
     const t = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
@@ -1090,13 +1108,13 @@ class SoundEngine {
         }
         break;
       case 'round1':
-        this.playSample('round1', { vol: 0.88 });
+        this.playSample('round1', { vol: 1.0, delay: 0.14, bypassScale: true, reverb: 0.24 });
         break;
       case 'round2':
-        this.playSample('round2', { vol: 0.88, maxDur: 2.2, fadeOut: 0.25 });
+        this.playSample('round2', { vol: 1.0, delay: 0.14, maxDur: 2.35, fadeOut: 0.28, bypassScale: true, reverb: 0.24 });
         break;
       case 'round3':
-        this.playSample('round3', { vol: 0.88 });
+        this.playSample('round3', { vol: 1.0, delay: 0.14, bypassScale: true, reverb: 0.24 });
         break;
       case 'f1Startup':
         if (!this.playSample('cathF1Startup', { vol: 0.82, maxDur: 2.0, fadeOut: 0.32 })) {

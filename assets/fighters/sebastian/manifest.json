@@ -352,7 +352,7 @@
       "fps": 14,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 0.77
+      "drawScale": 0.95
     },
     "ko": {
       "src": "assets/fighters/sebastian/ko.webp",
@@ -364,7 +364,7 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 0.74
+      "drawScale": 0.93
     },
     "wakeup": {
       "src": "assets/fighters/sebastian/wakeup.webp",
@@ -399,7 +399,7 @@
       "fps": 13,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 0.72
+      "drawScale": 0.9
     },
     "special2": {
       "src": "assets/fighters/sebastian/special2.webp",
@@ -422,7 +422,7 @@
       "fps": 13,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 1.24
+      "drawScale": 0.98
     },
     "specialDown": {
       "src": "assets/fighters/sebastian/specialDown.webp",
@@ -467,7 +467,7 @@
       "fps": 13,
       "loop": false,
       "scaleApplied": 0.8,
-      "drawScale": 1.12
+      "drawScale": 0.98
     },
     "chargeDown": {
       "src": "assets/fighters/sebastian/chargeDown.webp",
