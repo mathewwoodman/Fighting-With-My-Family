@@ -14,6 +14,9 @@ on:
       - 'scripts/copy-web.mjs'
       - '.github/workflows/build-android-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -117,6 +120,27 @@ jobs:
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Fighting-With-My-Family.apk && ls -lh Fighting-With-My-Family.apk
+
+      - name: Publish APK to GitHub Releases (latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          NOTES="Latest Android APK build (\`${SHORT_SHA}\`): ${COMMIT_MSG}"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Fighting-With-My-Family.apk --clobber
+            gh release edit latest \
+              --title "Latest Android APK (${SHORT_SHA})" \
+              --notes "${NOTES}" \
+              --target "${GITHUB_SHA}"
+          else
+            gh release create latest Fighting-With-My-Family.apk \
+              --title "Latest Android APK (${SHORT_SHA})" \
+              --notes "${NOTES}" \
+              --target "${GITHUB_SHA}" \
+              --latest
+          fi
 
       - name: Upload downloadable APK artifact
         uses: actions/upload-artifact@v4
