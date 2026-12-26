@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226c';
-import { assets } from './sprites.js?v=20261226c';
-import { sound } from './audio.js?v=20261226c';
-import { FighterAI } from './ai.js?v=20261226c';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226d';
+import { assets } from './sprites.js?v=20261226d';
+import { sound } from './audio.js?v=20261226d';
+import { FighterAI } from './ai.js?v=20261226d';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -770,6 +770,15 @@ export class FightingEngine {
       }
       this.updateFighterPhysics(this.p1);
       this.updateFighterPhysics(this.p2);
+      for (const f of [this.p1, this.p2]) {
+        if (f.flashTimer > 0) f.flashTimer--;
+        if (f.afterImages && f.afterImages.length) {
+          for (let ai = f.afterImages.length - 1; ai >= 0; ai--) {
+            f.afterImages[ai].life--;
+            if (f.afterImages[ai].life <= 0) f.afterImages.splice(ai, 1);
+          }
+        }
+      }
       this.p1.tickAnim(GAME_CONFIG.fixedDt);
       this.p2.tickAnim(GAME_CONFIG.fixedDt);
       tickBrittVictoryFlash(this.p1);
@@ -890,6 +899,12 @@ export class FightingEngine {
         f.displayHp = f.hp;
       }
       if (f.flashTimer > 0) f.flashTimer--;
+      if (f.afterImages && f.afterImages.length) {
+        for (let ai = f.afterImages.length - 1; ai >= 0; ai--) {
+          f.afterImages[ai].life--;
+          if (f.afterImages[ai].life <= 0) f.afterImages.splice(ai, 1);
+        }
+      }
       if (f.invulnTimer > 0) f.invulnTimer--;
       if (f.comboTimer > 0) {
         f.comboTimer--;
@@ -1724,15 +1739,7 @@ export class FightingEngine {
         const maxFi = Math.max(0, (dMeta?.frames || 6) - 1);
         f.animFrame = Math.min(maxFi, Math.floor(prog * (maxFi + 0.99)));
       }
-      // Subtle ghost afterimages on peak i-frames
-      if (f.dodgeTimer % 4 === 0 && f.invulnTimer > 0) {
-        f.afterImages = f.afterImages || [];
-        f.afterImages.push({
-          x: f.x, y: f.y, facing: f.facing,
-          anim: f.anim, animFrame: f.animFrame,
-          life: 10, maxLife: 10, color: '#38bdf8',
-        });
-      }
+
       if (f.state === 'rollDodge') {
         f.vx *= prog > 0.72 ? 0.78 : 0.94;
       } else if (f.state === 'airDodge') {
@@ -6115,12 +6122,31 @@ export class FightingEngine {
       this.p2.setAnim(this.p2.hp <= 0 ? 'ko' : 'idle', true);
     }
     let restoredAv = false;
+    this.superEffects = [];
+    this.projectiles = [];
+    this.superFlashTimer = 0;
     for (const f of [this.p1, this.p2]) {
       f.hiddenForBakedThrow = false;
       f.hideOffscreen = false;
       f.snowRollAngle = 0;
       f.snowScale = 1;
       f.avalancheCapturedOpp = false;
+      f.currentMove = null;
+      f.currentMoveKey = null;
+      f.afterImages = [];
+      f.saberTrail = [];
+      f.flashTimer = 0;
+      f.isCharging = false;
+      f.chargeFrames = 0;
+      f.chargeLevel = 0;
+      f.inCockpit = false;
+      f.cockpitBlend = 0;
+      f.pitExitFrames = 0;
+      f.beamAlpha = 0;
+      f.spiralTimer = 0;
+      f._sharkState = null;
+      f._sharkSplash = null;
+      f._sharkLine = null;
       if (f.avalancheCamX != null) {
         restoredAv = true;
         if (f.x < this.cameraX - 520 || f.x > this.cameraX + 520) {
@@ -6146,6 +6172,9 @@ export class FightingEngine {
     }
     winner.wins++;
     winner.state = 'victory';
+    winner.grounded = true;
+    winner.y = this.stage.floorY;
+    winner.vy = 0;
     winner.vx = winner.def.id === 'robin' ? winner.facing * 360 : 0;
     winner.setAnim('victory', true);
     if (loser.hp > 0) {
