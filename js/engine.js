@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226a';
-import { assets } from './sprites.js?v=20261226a';
-import { sound } from './audio.js?v=20261226a';
-import { FighterAI } from './ai.js?v=20261226a';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226b';
+import { assets } from './sprites.js?v=20261226b';
+import { sound } from './audio.js?v=20261226b';
+import { FighterAI } from './ai.js?v=20261226b';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1469,28 +1469,26 @@ export class FightingEngine {
         kind: 'transporterBeam', x: attStartX, y: this.stage.floorY, life: 28, maxLife: 28, tall: true,
       });
     } else if (attacker.def.id === 'janice') {
-      // Janice Tidy Toss: throw.webp has a baked-in grapple/toss dummy on frames #0..#10 (moveFrame 0..32 of 35),
-      // so keep the live defender hidden until frame #11 (Janice alone) and release them cleanly behind her!
-      defender.hiddenForBakedThrow = true;
+      // Janice Tidy Toss: new solo 12-frame 360° spinning whip-toss (no baked-in dummy!) —
+      // keep the live defender visible as she whips them around and releases forward on F8!
       defender.throwData = {
         kind: 'tidyToss',
         attacker,
         oldFacing,
         frame: 0,
-        hideUntil: 33,
-        duration: 33,
-        startX: clampX(attacker.x + oldFacing * 56),
+        duration: 24,
+        startX: clampX(attacker.x + oldFacing * 64),
         startY: this.stage.floorY - 40,
-        endX: clampX(attacker.x - oldFacing * 175),
-        peakY: this.stage.floorY - 220,
-        endY: this.stage.floorY - 125,
-        launchVx: -oldFacing * (move.knockback * 0.72),
-        launchVy: -360,
+        endX: clampX(attacker.x + oldFacing * 155),
+        peakY: this.stage.floorY - 235,
+        endY: this.stage.floorY - 110,
+        launchVx: oldFacing * (move.knockback * 0.85),
+        launchVy: -400,
       };
       defender.x = defender.throwData.startX;
       defender.y = defender.throwData.startY;
       throwLabel = 'TIDY TOSS!';
-      this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 150, 'heavy');
+      this.spawnSpark(attacker.x + oldFacing * 56, this.stage.floorY - 150, 'heavy');
       sound.play('throw');
     } else if (attacker.def.id === 'paul') {
       // Paul Holiday Heave: synced to his custom 12-frame throw.webp (grab -> hoist over shoulder -> whip-slam forward)!
@@ -2180,26 +2178,6 @@ export class FightingEngine {
           y: f.y - 68,
           facing: f.facing,
           scale: scR,
-          additive: false,
-          alpha: 0.96,
-          life: 26,
-          maxLife: 26,
-        });
-      }
-      // Dale 6S Fishing Rod Hook — custom electric-blue energy fishing line burst!
-      if (m.id === 'fishingHook' && !f.bigBootTriggered && f.moveFrame >= 10) {
-        f.bigBootTriggered = true;
-        this.superEffects.push({
-          kind: 'fighterFxStrip',
-          fighterId: 'dale',
-          animKey: 'fx_energyLine',
-          trackFighter: f,
-          offX: 220,
-          offY: -24,
-          x: f.x + f.facing * 220,
-          y: f.y - 24,
-          facing: f.facing,
-          scale: m.isEX ? 1.24 : 1.05,
           additive: false,
           alpha: 0.96,
           life: 26,
