@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226e';
-import { assets } from './sprites.js?v=20261226e';
-import { sound } from './audio.js?v=20261226e';
-import { FighterAI } from './ai.js?v=20261226e';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226f';
+import { assets } from './sprites.js?v=20261226f';
+import { sound } from './audio.js?v=20261226f';
+import { FighterAI } from './ai.js?v=20261226f';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1098,12 +1098,12 @@ export class FightingEngine {
         f.airDodgeLeft = 0;
         f.state = 'airDodge';
         f.dodgeKind = 'airDodge';
-        f.dodgeTimer = 20;
-        f.dodgeMax = 20;
+        f.dodgeTimer = 22;
+        f.dodgeMax = 22;
         f.dodgeDir = dodgeWorldDir;
-        f.vx = dodgeWorldDir * 620;
+        f.vx = dodgeWorldDir * 1020;
         f.vy = Math.min(f.vy * 0.25, 0);
-        f.invulnTimer = 13;
+        f.invulnTimer = 15;
         f.setAnim('airDodge', true);
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 110, r: 34, vr: 11, life: 12, maxLife: 12, color: '#67e8f9' });
         sound.play('dash');
@@ -1196,12 +1196,12 @@ export class FightingEngine {
         const dodgeWorldDir = dirs.forward ? f.facing : -f.facing;
         f.state = 'rollDodge';
         f.dodgeKind = 'rollDodge';
-        f.dodgeTimer = 22;
-        f.dodgeMax = 22;
+        f.dodgeTimer = 24;
+        f.dodgeMax = 24;
         f.dodgeDir = dodgeWorldDir;
-        f.vx = dodgeWorldDir * 560;
+        f.vx = dodgeWorldDir * 1080;
         f.crouching = false;
-        f.invulnTimer = 15;
+        f.invulnTimer = 17;
         f.setAnim('rollDodge', true);
         this.spawnDust(f.x, f.y, 4);
         sound.play('dash');
@@ -1743,14 +1743,24 @@ export class FightingEngine {
       }
 
       if (f.state === 'rollDodge') {
-        f.vx *= prog > 0.72 ? 0.78 : 0.94;
+        f.vx *= prog > 0.72 ? 0.76 : 0.955;
       } else if (f.state === 'airDodge') {
-        f.vx *= prog > 0.65 ? 0.85 : 0.96;
+        f.vx *= prog > 0.68 ? 0.82 : 0.97;
         if (f.dodgeTimer > 8) f.vy = Math.min(f.vy, 60);
       } else {
         f.vx = 0;
       }
       if (f.dodgeTimer <= 0 || (f.state === 'airDodge' && f.grounded)) {
+        if ((f.state === 'rollDodge' || f.state === 'airDodge') && f.dodgeDir) {
+          const opp = f === this.p1 ? this.p2 : this.p1;
+          const myBox = f.getPushbox();
+          const oppBox = opp?.getPushbox?.();
+          if (oppBox && rectsOverlap(myBox, oppBox)) {
+            const minSep = (myBox.w + oppBox.w) * 0.5 + 2;
+            const targetX = opp.x + f.dodgeDir * minSep;
+            f.x = Math.max(this.stageLeft, Math.min(this.stageRight, targetX));
+          }
+        }
         f.vx = 0;
         f.invulnTimer = Math.min(f.invulnTimer, 0);
         f.state = f.grounded ? 'idle' : 'jump';
@@ -2365,17 +2375,19 @@ export class FightingEngine {
             inAnyPass = true;
             f.hideOffscreen = false;
             const pt = (f.moveFrame - p.s) / (p.e - p.s);
+            // Constant acceleration across each pass: starts slow (0.67x avg) and reaches 2x starting speed (1.33x avg) at the far side!
+            const easedPt = (2 * pt + pt * pt) / 3;
             const fromX = p.dir > 0 ? leftEdge - 120 : rightEdge + 120;
             const toX = p.dir > 0 ? rightEdge + 120 : leftEdge - 120;
             f.x = p.idx === 0
-              ? f.avalancheStartX + (toX - f.avalancheStartX) * pt
-              : fromX + (toX - fromX) * pt;
+              ? f.avalancheStartX + (toX - f.avalancheStartX) * easedPt
+              : fromX + (toX - fromX) * easedPt;
             f.y = this.stage.floorY;
             f.facing = p.dir;
             f.anim = p.anim;
-            f.animFrame = p.fStart + Math.min(p.fCount - 1, Math.floor(pt * p.fCount));
-            // Physically grounded no-slip tumbling spin (2.3-2.7x slower than legacy!)
-            f.snowRollAngle = (f.snowRollAngle || 0) + p.spin;
+            f.animFrame = p.fStart + Math.min(p.fCount - 1, Math.floor(easedPt * p.fCount));
+            // Physically grounded accelerating spin matched to instantaneous speed (1x -> 2x)
+            f.snowRollAngle = (f.snowRollAngle || 0) + p.spin * (1 + pt) * 0.72;
             f.snowScale = p.scale;
             if (f.moveFrame === p.s) {
               this.triggerShake(8 + p.idx * 3, 10 + p.idx * 2);
@@ -6189,7 +6201,7 @@ export class FightingEngine {
       f.inCockpit = false;
       f.cockpitBlend = 0;
       f.pitExitFrames = 0;
-      f.beamAlpha = 0;
+      f.beamAlpha = 1;
       f.spiralTimer = 0;
       f._sharkState = null;
       f._sharkSplash = null;
