@@ -545,6 +545,45 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.8
+    },
+    "spotDodge": {
+      "src": "assets/fighters/sebastian/spotDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.866
+    },
+    "rollDodge": {
+      "src": "assets/fighters/sebastian/rollDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 17,
+      "loop": false,
+      "scaleApplied": 0.855
+    },
+    "airDodge": {
+      "src": "assets/fighters/sebastian/airDodge.webp",
+      "frames": 10,
+      "cols": 10,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.87
     }
   }
 }

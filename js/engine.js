@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225w';
-import { assets } from './sprites.js?v=20261225w';
-import { sound } from './audio.js?v=20261225w';
-import { FighterAI } from './ai.js?v=20261225w';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225x';
+import { assets } from './sprites.js?v=20261225x';
+import { sound } from './audio.js?v=20261225x';
+import { FighterAI } from './ai.js?v=20261225x';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1721,9 +1721,11 @@ export class FightingEngine {
       f.dodgeTimer = (f.dodgeTimer || 1) - 1;
       const tot = f.dodgeMax || 20;
       const prog = Math.max(0, Math.min(1, 1 - f.dodgeTimer / tot));
-      // Sync 6-frame dodge strip smoothly across the dodge window!
+      // Sync dodge strip smoothly across the dodge window using the sheet's actual frame count!
       if (f.anim === f.dodgeKind) {
-        f.animFrame = Math.min(5, Math.floor(prog * 5.99));
+        const dMeta = assets.getFighterAssets(f.def.id)?.manifest?.animations?.[f.dodgeKind];
+        const maxFi = Math.max(0, (dMeta?.frames || 6) - 1);
+        f.animFrame = Math.min(maxFi, Math.floor(prog * (maxFi + 0.99)));
       }
       // Subtle ghost afterimages on peak i-frames
       if (f.dodgeTimer % 4 === 0 && f.invulnTimer > 0) {

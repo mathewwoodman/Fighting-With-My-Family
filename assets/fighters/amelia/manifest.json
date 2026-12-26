@@ -554,6 +554,45 @@
       "fps": 12,
       "loop": false,
       "scaleApplied": 0.796
+    },
+    "spotDodge": {
+      "src": "assets/fighters/amelia/spotDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.806
+    },
+    "rollDodge": {
+      "src": "assets/fighters/amelia/rollDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 17,
+      "loop": false,
+      "scaleApplied": 0.808
+    },
+    "airDodge": {
+      "src": "assets/fighters/amelia/airDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.812
     }
   }
 }
