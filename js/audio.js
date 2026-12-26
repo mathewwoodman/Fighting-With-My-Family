@@ -12,8 +12,21 @@ class SoundEngine {
     this.comp = null;
     this.sfxBus = null;
     this.bgmGain = null;
-    this._bgmBaseGain = 0.14;
+    this.bgmPresenceDip = null;
+    this._bgmMenuGain = 0.28;   // -11 dB below -16 LUFS MP3 -> warm lobby vibe
+    this._bgmBattleGain = 0.21; // -13.5 dB below -16 LUFS MP3 -> sits cleanly underneath SFX/VFX/voices!
+    this._bgmBaseGain = this._bgmMenuGain;
     this._bgmDuckUntil = 0;
+    this._musicTrack = null;
+    this._pendingMusic = null;
+    this._musicEl = null;
+    this._musicSource = null;
+    this.musicUrls = {
+      menu: 'assets/music/menu.mp3',
+      dunham_croft: 'assets/music/dunham_croft.mp3',
+      princess_cays: 'assets/music/princess_cays.mp3',
+      sheringham: 'assets/music/sheringham.mp3',
+    };
     this.noiseCache = {};
     this.sampleUrls = {
       cameraFlash: 'assets/sfx/camera_flash.mp3',
@@ -90,7 +103,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261226f`;
+          const busted = url.includes('?') ? url : `${url}?v=20261226g`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -241,8 +254,15 @@ class SoundEngine {
       this.sfxBus.connect(sfxTrim);
       sfxTrim.connect(lowShelf);
 
+      this.bgmPresenceDip = this.ctx.createBiquadFilter();
+      this.bgmPresenceDip.type = 'peaking';
+      this.bgmPresenceDip.frequency.value = 2200;
+      this.bgmPresenceDip.Q.value = 1.05;
+      this.bgmPresenceDip.gain.value = 0;
+
       this.bgmGain = this.ctx.createGain();
       this.bgmGain.gain.value = this._bgmBaseGain;
+      this.bgmPresenceDip.connect(this.bgmGain);
       this.bgmGain.connect(this.master);
 
       this.decodeSamples();
@@ -250,12 +270,19 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this._pendingMusic) {
+      const next = this._pendingMusic;
+      this._pendingMusic = null;
+      this.startBgm(next);
+    } else if (this.bgmPlaying && this._musicEl && this._musicEl.paused && !this.muted) {
+      this._musicEl.play().catch(() => {});
+    }
   }
 
   duckBgm(holdSec = 4.5, fadeSec = 0.55, duckLevel = 0.02) {
     if (!this.ctx || !this.bgmGain || this.muted) return;
     const now = this.ctx.currentTime;
-    const baseGain = this._bgmBaseGain ?? 0.14;
+    const baseGain = this._bgmBaseGain ?? this._bgmBattleGain;
     const holdEnd = Math.max(this._bgmDuckUntil || 0, now + Math.max(0.2, holdSec));
     this._bgmDuckUntil = holdEnd;
     const g = this.bgmGain.gain;
@@ -281,6 +308,9 @@ class SoundEngine {
     this.muted = !this.muted;
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.78, this.ctx.currentTime, 0.02);
+    }
+    if (this._musicEl) {
+      this._musicEl.muted = this.muted;
     }
     return this.muted;
   }
@@ -1108,12 +1138,15 @@ class SoundEngine {
         }
         break;
       case 'round1':
+        this.duckBgm(1.3, 0.45, 0.06);
         this.playSample('round1', { vol: 1.0, delay: 0.14, bypassScale: true, reverb: 0.24 });
         break;
       case 'round2':
+        this.duckBgm(1.8, 0.45, 0.06);
         this.playSample('round2', { vol: 1.0, delay: 0.14, maxDur: 2.35, fadeOut: 0.28, bypassScale: true, reverb: 0.24 });
         break;
       case 'round3':
+        this.duckBgm(1.4, 0.45, 0.06);
         this.playSample('round3', { vol: 1.0, delay: 0.14, bypassScale: true, reverb: 0.24 });
         break;
       case 'f1Startup':
@@ -1406,6 +1439,7 @@ class SoundEngine {
         this.playNoise(0.09, 2100, 0.22, 1.4, 0, 'bandpass', 920);
         break;
       case 'ko': {
+        this.duckBgm(2.2, 0.45, 0.03);
         // LOUD echoing arena K.O. finisher (bypasses new-SFX reduction + stereo stadium reverb!)
         if (this.playSample('koSfx', { vol: 1.0, maxDur: 2.1, fadeOut: 0.25, bypassScale: true, reverb: 0.56 })) {
           this.playTone(112, 26, 0.72, 'sine', 0.56, 0.0, this.sampleBus || this.master);
@@ -1518,95 +1552,109 @@ class SoundEngine {
     }
   }
 
-  startBgm(mode = 'battle') {
-    this.stopBgm();
-    this.bgmPlaying = true;
-    this.bgmStep = 0;
-    const bpm = mode === 'battle' ? 142 : 112;
-    const stepMs = (60 / bpm / 2) * 1000;
+  startBgm(track = 'menu') {
+    const resolved = this.musicUrls[track] ? track : (track === 'battle' ? 'dunham_croft' : 'menu');
+    const url = this.musicUrls[resolved];
+    const isMenu = resolved === 'menu';
+    const targetGain = isMenu ? this._bgmMenuGain : this._bgmBattleGain;
 
-    // Punchy classic arcade bass & melody with 4-bar phrase variation (E minor / G / A / C)
-    const bassA = [82.4, 82.4, 98, 82.4, 110, 110, 98, 73.4, 65.4, 65.4, 73.4, 82.4, 98, 110, 123.5, 98];
-    const bassB = [82.4, 164.8, 98, 82.4, 110, 110, 123.5, 98, 65.4, 130.8, 73.4, 82.4, 98, 123.5, 146.8, 123.5];
-    const leadA = [329.6, 0, 392, 0, 440, 392, 329.6, 0, 261.6, 0, 329.6, 392, 493.9, 440, 392, 329.6];
-    const leadB = [392, 0, 440, 493.9, 523.2, 493.9, 440, 0, 329.6, 0, 392, 440, 587.3, 493.9, 440, 392];
-    const bassMenu = [130.8, 0, 146.8, 0, 164.8, 0, 196.0, 146.8];
-    const padMenu  = [261.6, 0, 293.7, 0, 329.6, 0, 392.0, 0];
-
-    // Dedicated warm lowpass filter on battle bass/lead so BGM grooves without harsh buzz
-    let bassFilter = null;
-    let leadFilter = null;
-    if (this.ctx && this.bgmGain) {
-      bassFilter = this.ctx.createBiquadFilter();
-      bassFilter.type = 'lowpass';
-      bassFilter.frequency.value = 540;
-      bassFilter.Q.value = 1.1;
-      bassFilter.connect(this.bgmGain);
-      leadFilter = this.ctx.createBiquadFilter();
-      leadFilter.type = 'lowpass';
-      leadFilter.frequency.value = 1650;
-      leadFilter.Q.value = 0.8;
-      leadFilter.connect(this.bgmGain);
+    // Keep the active track playing smoothly without restarting (e.g., Title -> Menu -> Select!)
+    if (this.bgmPlaying && this._musicTrack === resolved && this._musicEl) {
+      if (this._musicEl.paused && this.ctx?.state === 'running' && !this.muted) {
+        this._musicEl.play().catch(() => {});
+      }
+      return;
     }
 
-    this.bgmTimer = setInterval(() => {
-      if (!this.bgmPlaying || !this.ctx || this.muted || this.ctx.state !== 'running') return;
-      const tgt = this.bgmGain;
-      const bassTgt = bassFilter || tgt;
-      const leadTgt = leadFilter || tgt;
-      if (mode === 'battle') {
-        const i = this.bgmStep % 16;
-        const bar = Math.floor(this.bgmStep / 16) % 4;
-        const bass = (bar === 1 || bar === 3) ? bassB[i] : bassA[i];
-        const lead = (bar === 2 || bar === 3) ? leadB[i] : leadA[i];
+    this._musicTrack = resolved;
+    this._bgmBaseGain = targetGain;
+    this._bgmDuckUntil = 0;
 
-        // Warm punchy bass
-        this.playTone(bass, bass * 0.995, 0.14, 'sawtooth', 0.28, 0, bassTgt);
-        this.playTone(bass, bass, 0.13, 'triangle', 0.14, 0, tgt);
-        // Smoothed lead phrase
-        if (lead && (bar !== 0 || i % 2 === 0)) {
-          this.playTone(lead, lead, 0.11, 'triangle', 0.16, 0, leadTgt);
-          if (bar >= 2) this.playTone(lead, lead, 0.09, 'square', 0.05, 0, leadTgt);
-        }
-        // Subtle punchy kick (routed through bgmGain!)
-        if (i === 0 || i === 4 || i === 8 || i === 10 || i === 12) {
-          this.playTone(138, 42, 0.11, 'sine', 0.42, 0, tgt);
-          this.playNoise(0.025, 220, 0.14, 0.9, 0, 'lowpass', 90, tgt);
-        }
-        // Crisp filtered snare on 4 & 12 (+ light ghost tap on 15 on turnarounds)
-        if (i === 4 || i === 12 || (bar === 3 && i === 15)) {
-          const snVol = i === 15 ? 0.12 : 0.22;
-          this.playNoise(0.095, 1950, snVol, 1.15, 0, 'bandpass', 780, tgt);
-          this.playTone(195, 118, 0.06, 'triangle', snVol * 0.72, 0, tgt);
-        }
-        // Hi-hat groove routed cleanly through bgmGain (ducks with BGM, bypasses sfxBus!)
-        if (i % 2 === 0) {
-          this.playNoise(0.032, 6200, 0.075, 2.0, 0, 'highpass', null, tgt);
-        } else if (bar >= 1 && (i === 7 || i === 15)) {
-          this.playNoise(0.075, 6800, 0.06, 1.4, 0, 'highpass', null, tgt);
-        }
-      } else {
-        const i = this.bgmStep % bassMenu.length;
-        if (bassMenu[i]) {
-          this.playTone(bassMenu[i], bassMenu[i], 0.22, 'triangle', 0.22, 0, tgt);
-        }
-        if (padMenu[i]) {
-          this.playTone(padMenu[i], padMenu[i], 0.28, 'sine', 0.10, 0, tgt);
-        }
-        if (i % 2 === 1) {
-          this.playNoise(0.03, 5200, 0.038, 1.6, 0, 'highpass', null, tgt);
-        }
+    if (!this.ctx) {
+      this._pendingMusic = resolved;
+      this.bgmPlaying = true;
+      return;
+    }
+
+    const busted = `${url}?v=20261226g`;
+    if (!this._musicEl) {
+      const el = new Audio();
+      el.loop = true;
+      el.preload = 'auto';
+      el.crossOrigin = 'anonymous';
+      el.muted = this.muted;
+      this._musicEl = el;
+      try {
+        this._musicSource = this.ctx.createMediaElementSource(el);
+        this._musicSource.connect(this.bgmPresenceDip || this.bgmGain || this.master);
+      } catch {
+        this._musicSource = null;
       }
-      this.bgmStep++;
-    }, stepMs);
+    }
+
+    if (this.bgmPresenceDip) {
+      // Gentle -2.5 dB midrange pocket during battles so punches/voices cut straight through!
+      this.bgmPresenceDip.gain.setTargetAtTime(isMenu ? 0 : -2.5, this.ctx.currentTime, 0.12);
+    }
+
+    const el = this._musicEl;
+    el.muted = this.muted;
+    if (this._musicSource) {
+      el.volume = 1.0; // Gain controlled cleanly by Web Audio GainNode (works on iOS too!)
+    } else {
+      el.volume = this.muted ? 0 : targetGain;
+    }
+
+    if (el.src.indexOf(busted) === -1) {
+      el.pause();
+      el.src = busted;
+      el.currentTime = 0;
+    }
+
+    this.bgmPlaying = true;
+    const now = this.ctx.currentTime;
+    if (this.bgmGain) {
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setValueAtTime(0.001, now);
+      this.bgmGain.gain.linearRampToValueAtTime(targetGain, now + 0.38);
+    }
+
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Browser autoplay blocked until first user gesture — resume seamlessly on unlock()
+        this._pendingMusic = resolved;
+      });
+    }
   }
 
-  stopBgm() {
+  stopBgm(fadeSec = 0.25) {
     this.bgmPlaying = false;
+    this._pendingMusic = null;
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
+    if (this.ctx && this.bgmGain && fadeSec > 0) {
+      const now = this.ctx.currentTime;
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setValueAtTime(Math.max(0.001, this.bgmGain.gain.value), now);
+      this.bgmGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+    }
+    const el = this._musicEl;
+    const trackAtStop = this._musicTrack;
+    if (el) {
+      if (fadeSec > 0) {
+        setTimeout(() => {
+          if (!this.bgmPlaying && this._musicEl === el && this._musicTrack === trackAtStop) {
+            el.pause();
+          }
+        }, Math.round(fadeSec * 1000) + 40);
+      } else {
+        el.pause();
+      }
+    }
+    this._musicTrack = null;
   }
 }
 

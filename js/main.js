@@ -1,10 +1,10 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261226f';
-import { assets } from './sprites.js?v=20261226f';
-import { sound } from './audio.js?v=20261226f';
-import { InputManager } from './input.js?v=20261226f';
-import { FightingEngine } from './engine.js?v=20261226f';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261226g';
+import { assets } from './sprites.js?v=20261226g';
+import { sound } from './audio.js?v=20261226g';
+import { InputManager } from './input.js?v=20261226g';
+import { FightingEngine } from './engine.js?v=20261226g';
 
 const $ = (id) => document.getElementById(id);
 
@@ -113,6 +113,7 @@ function enterTitle() {
   engine.stopMatch();
   $('modal-pause').classList.add('hidden');
   showScreen('title');
+  sound.startBgm('menu');
   scheduleAttract();
 }
 
@@ -123,6 +124,7 @@ function enterMenu() {
   engine.stopMatch();
   $('modal-pause').classList.add('hidden');
   showScreen('menu');
+  sound.startBgm('menu');
   updateMenuHighlight();
 }
 
@@ -155,6 +157,7 @@ let p2ConfirmTick = 0;
 
 function enterSelect(mode) {
   state.mode = mode;
+  sound.startBgm('menu');
   const bothPick = mode === 'versus' || mode === 'demo';
   state.p1Locked = false;
   state.p2Locked = !bothPick;
@@ -647,6 +650,7 @@ $('btn-mute').addEventListener('click', () => {
   syncMuteBtn(sound.toggleMute());
 });
 $('btn-scanlines').addEventListener('click', () => $('scanlines').classList.toggle('off'));
+window.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
 $('btn-start').addEventListener('click', enterMenu);
 
 // ==================== GLOBAL KEYBOARD SHORTCUTS ====================

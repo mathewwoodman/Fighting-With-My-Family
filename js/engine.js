@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226f';
-import { assets } from './sprites.js?v=20261226f';
-import { sound } from './audio.js?v=20261226f';
-import { FighterAI } from './ai.js?v=20261226f';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261226g';
+import { assets } from './sprites.js?v=20261226g';
+import { sound } from './audio.js?v=20261226g';
+import { FighterAI } from './ai.js?v=20261226g';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -489,15 +489,12 @@ export class FightingEngine {
     this.startRound(true);
     this.paused = false;
     this.input.captureGameKeys = mode !== 'demo';
-    if (mode !== 'demo') {
-      sound.startBgm('battle');
-    }
+    sound.startBgm(this.stage.id);
   }
 
   stopMatch() {
     this.phase = 'idle';
     this.input.captureGameKeys = false;
-    sound.stopBgm();
   }
 
   initAmbient() {

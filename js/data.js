@@ -19,41 +19,12 @@ export const GAME_CONFIG = {
 
 export const STAGES = [
   {
-    id: 'living_room',
-    name: 'LIVING ROOM DOJO',
-    subtitle: 'Sunday Afternoon Showdown',
-    src: 'assets/stages/living_room.jpg',
-    floorY: 648,
-    accent: '#f59e0b',
-    shadowColor: 'rgba(38, 22, 12, 0.42)',
-    ambient: 'dust',
-  },
-  {
-    id: 'garden',
-    name: 'BACK GARDEN BBQ',
-    subtitle: 'Golden Hour Decking',
-    src: 'assets/stages/garden.jpg',
-    floorY: 654,
-    accent: '#fb923c',
-    shadowColor: 'rgba(28, 32, 14, 0.38)',
-    ambient: 'embers',
-  },
-  {
-    id: 'kitchen',
-    name: 'CHECKERED KITCHEN',
-    subtitle: 'Tea & Toast Showdown',
-    src: 'assets/stages/kitchen.jpg',
-    floorY: 646,
-    accent: '#10b981',
-    shadowColor: 'rgba(20, 34, 28, 0.34)',
-    ambient: 'steam',
-  },
-  {
     id: 'dunham_croft',
     name: 'DUNHAM CROFT',
     subtitle: 'Halloween Street Showdown',
     src: 'assets/stages/dunham_croft/thumb.jpg',
     thumb: 'assets/stages/dunham_croft/thumb.jpg',
+    music: 'assets/music/dunham_croft.mp3',
     worldWidth: 5760,
     centerX: 2880,      // Centre house (x_raw = 1408) is exact starting point!
     stageLeft: 890,     // Left cemetery gate & gravestones (x_raw ≈ 435)
@@ -86,6 +57,7 @@ export const STAGES = [
     subtitle: 'Tropical Beach Showdown',
     src: 'assets/stages/princess_cays/stage_full.webp',
     thumb: 'assets/stages/princess_cays/thumb.jpg',
+    music: 'assets/music/princess_cays.mp3',
     worldWidth: 5760,
     centerX: 2880,
     stageLeft: 560,     // Left boardwalk fence by karaoke stage
@@ -103,6 +75,7 @@ export const STAGES = [
     subtitle: 'Clock Festival Showdown',
     src: 'assets/stages/sheringham/thumb.jpg',
     thumb: 'assets/stages/sheringham/thumb.jpg',
+    music: 'assets/music/sheringham.mp3',
     worldWidth: 2330,
     centerX: 1165,
     stageLeft: 180,
@@ -328,7 +301,7 @@ export const FIGHTERS = [
     stats: { power: 8, speed: 7, range: 9, defense: 7 },
     portraitSrc: 'assets/fighters/mat/portrait.png',
     manifestSrc: 'assets/fighters/mat/manifest.json',
-    homeStage: 'living_room',
+    homeStage: 'dunham_croft',
     victoryQuotes: [
       '"May the floral shirt be with you!"',
       '"Gotta catch all those dubs!"',
@@ -467,7 +440,7 @@ export const FIGHTERS = [
     stats: { power: 7, speed: 9, range: 8, defense: 7 },
     portraitSrc: 'assets/fighters/britt/portrait.png',
     manifestSrc: 'assets/fighters/britt/manifest.json',
-    homeStage: 'garden',
+    homeStage: 'princess_cays',
     victoryQuotes: [
       '"Anchors aweigh! Who wants a rematch?"',
       '"Say cheese! Got your best side."',
@@ -633,7 +606,7 @@ export const FIGHTERS = [
     stats: { power: 7, speed: 10, range: 7, defense: 7 },
     portraitSrc: 'assets/fighters/robin/portrait.png',
     manifestSrc: 'assets/fighters/robin/manifest.json',
-    homeStage: 'kitchen',
+    homeStage: 'sheringham',
     victoryQuotes: [
       '"Top bins! Knee slide across the rug!"',
       '"Too fast — watch out for the slide tackle!"',
@@ -1107,7 +1080,7 @@ export const FIGHTERS = [
     hurtboxCrouchH: 198,
     manifestSrc: 'assets/fighters/janice/manifest.json',
     portraitSrc: 'assets/fighters/janice/portrait.png',
-    homeStage: 'kitchen',
+    homeStage: 'sheringham',
     stats: { power: 7, speed: 8, range: 8, defense: 7 },
     victoryQuotes: [
       'Now pass me the Pinot Grigio, darling.',
@@ -1576,7 +1549,7 @@ export const FIGHTERS = [
     stats: { power: 7, speed: 9, range: 7, defense: 8 },
     portraitSrc: 'assets/fighters/catherine/portrait.png',
     manifestSrc: 'assets/fighters/catherine/manifest.json',
-    homeStage: 'living_room',
+    homeStage: 'dunham_croft',
     victoryQuotes: [
       '"Box, box! Fresh tyres and a trophy to boot!"',
       '"Harvey approves of that victory lap!"',
@@ -1739,7 +1712,7 @@ export const FIGHTERS = [
     stats: { power: 8, speed: 6, range: 10, defense: 7 },
     portraitSrc: 'assets/fighters/sebastian/portrait.png',
     manifestSrc: 'assets/fighters/sebastian/manifest.json',
-    homeStage: 'garden',
+    homeStage: 'princess_cays',
     victoryQuotes: [
       '"Straight down the middle — textbook par!"',
       '"Rangefinder locked: 100% victory."',
@@ -1878,7 +1851,7 @@ export const FIGHTERS = [
     stats: { power: 7, speed: 9, range: 8, defense: 7 },
     portraitSrc: 'assets/fighters/amelia/portrait.png',
     manifestSrc: 'assets/fighters/amelia/manifest.json',
-    homeStage: 'kitchen',
+    homeStage: 'sheringham',
     victoryQuotes: [
       '"Fresh out of the oven — want a slice?"',
       '"Oops! Got a bit of icing on my blazer!"',
