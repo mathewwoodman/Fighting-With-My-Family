@@ -448,6 +448,45 @@
       "baselineY": 224,
       "cellWidth": 280,
       "cellHeight": 240
+    },
+    "spotDodge": {
+      "src": "assets/fighters/andrew/spotDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.816
+    },
+    "rollDodge": {
+      "src": "assets/fighters/andrew/rollDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 17,
+      "loop": false,
+      "scaleApplied": 0.778
+    },
+    "airDodge": {
+      "src": "assets/fighters/andrew/airDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.812
     }
   }
 }

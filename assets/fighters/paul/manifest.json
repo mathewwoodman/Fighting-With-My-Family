@@ -266,16 +266,16 @@
     },
     "special1": {
       "src": "assets/fighters/paul/special1.webp",
-      "frames": 16,
-      "cols": 16,
+      "frames": 12,
+      "cols": 12,
       "rows": 1,
-      "cellWidth": 280,
-      "cellHeight": 240,
-      "anchorX": 140,
-      "baselineY": 224,
-      "fps": 14,
+      "cellWidth": 320,
+      "cellHeight": 250,
+      "anchorX": 160,
+      "baselineY": 234,
+      "fps": 15,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.79
     },
     "special2": {
       "src": "assets/fighters/paul/special2.webp",
@@ -367,16 +367,16 @@
     },
     "specialUp": {
       "src": "assets/fighters/paul/specialUp.webp",
-      "frames": 16,
-      "cols": 16,
+      "frames": 12,
+      "cols": 12,
       "rows": 1,
       "cellWidth": 280,
-      "cellHeight": 240,
+      "cellHeight": 290,
       "anchorX": 140,
-      "baselineY": 224,
+      "baselineY": 274,
       "fps": 14,
       "loop": false,
-      "scaleApplied": 0.805
+      "scaleApplied": 0.837
     },
     "specialDown": {
       "src": "assets/fighters/paul/specialDown.webp",
@@ -455,6 +455,82 @@
       "fps": 16,
       "loop": true,
       "scaleApplied": 0.805
+    },
+    "spotDodge": {
+      "src": "assets/fighters/paul/spotDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.78
+    },
+    "rollDodge": {
+      "src": "assets/fighters/paul/rollDodge.webp",
+      "frames": 11,
+      "cols": 11,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 17,
+      "loop": false,
+      "scaleApplied": 0.766
+    },
+    "airDodge": {
+      "src": "assets/fighters/paul/airDodge.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.805
+    },
+    "throw": {
+      "src": "assets/fighters/paul/throw.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.798
+    },
+    "fx_bigBoot": {
+      "src": "assets/fighters/paul/fx_bigBoot.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 260,
+      "cellHeight": 220,
+      "anchorX": 130,
+      "baselineY": 110,
+      "fps": 22,
+      "loop": false
+    },
+    "fx_cupLift": {
+      "src": "assets/fighters/paul/fx_cupLift.webp",
+      "frames": 12,
+      "cols": 12,
+      "rows": 1,
+      "cellWidth": 260,
+      "cellHeight": 260,
+      "anchorX": 130,
+      "baselineY": 256,
+      "fps": 18,
+      "loop": false
     }
   }
 }

@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225x';
-import { assets } from './sprites.js?v=20261225x';
-import { sound } from './audio.js?v=20261225x';
-import { FighterAI } from './ai.js?v=20261225x';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261225y';
+import { assets } from './sprites.js?v=20261225y';
+import { sound } from './audio.js?v=20261225y';
+import { FighterAI } from './ai.js?v=20261225y';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1492,25 +1492,25 @@ export class FightingEngine {
       this.spawnSpark(attacker.x + oldFacing * 48, this.stage.floorY - 150, 'heavy');
       sound.play('throw');
     } else if (attacker.def.id === 'paul') {
-      // Paul Holiday Heave: brisk shoulder heave synced with his heavyPunch fallback animation!
+      // Paul Holiday Heave: synced to his custom 12-frame throw.webp (grab -> hoist over shoulder -> whip-slam forward)!
       defender.throwData = {
         kind: 'holidayHeave',
         attacker,
         oldFacing,
         frame: 0,
-        duration: 16,
-        startX: clampX(attacker.x + oldFacing * 64),
-        startY: this.stage.floorY - 30,
-        endX: clampX(attacker.x - oldFacing * 128),
-        peakY: this.stage.floorY - 210,
-        endY: this.stage.floorY - 125,
-        launchVx: -oldFacing * (move.knockback * 0.78),
-        launchVy: -410,
+        duration: 22,
+        startX: clampX(attacker.x + oldFacing * 68),
+        startY: this.stage.floorY - 35,
+        endX: clampX(attacker.x + oldFacing * 148),
+        peakY: this.stage.floorY - 245,
+        endY: this.stage.floorY - 96,
+        launchVx: oldFacing * (move.knockback * 0.88),
+        launchVy: -420,
       };
       defender.x = defender.throwData.startX;
       defender.y = defender.throwData.startY;
       throwLabel = 'HOLIDAY HEAVE!';
-      this.spawnSpark(attacker.x + oldFacing * 56, this.stage.floorY - 160, 'heavy');
+      this.spawnSpark(attacker.x + oldFacing * 72, this.stage.floorY - 155, 'heavy');
       sound.play('throw');
     } else if (attacker.def.id === 'catherine') {
       // Catherine Express Delivery: crisp pit-lane low-arc toss behind!
@@ -2061,6 +2061,21 @@ export class FightingEngine {
         if (m.sound) sound.play(m.sound);
       }
       // Paul Hulkamania Big Boot! Flaming powerup pop (mf 5..11 -> Hit 1) into dash-forward flying boot (mf 20..29 -> Hit 2)!
+      if (m.id === 'hulkamaniaBigBoot' && f.anim === 'special1') {
+        const mfB = f.moveFrame;
+        if (mfB < 5) f.animFrame = 0;
+        else if (mfB < 10) f.animFrame = 1;
+        else if (mfB < 14) f.animFrame = 2;
+        else if (mfB < 17) f.animFrame = 3;
+        else if (mfB < 19) f.animFrame = 4;
+        else if (mfB < 21) f.animFrame = 5;
+        else if (mfB < 23) f.animFrame = 6;
+        else if (mfB < 27) f.animFrame = 7;
+        else if (mfB < 32) f.animFrame = 8;
+        else if (mfB < 38) f.animFrame = 9;
+        else if (mfB < 44) f.animFrame = 10;
+        else f.animFrame = 11;
+      }
       if (m.id === 'hulkamaniaBigBoot' && !f.bigBootTriggered && f.moveFrame >= 5) {
         f.bigBootTriggered = true;
         f.flashTimer = 8;
@@ -2082,7 +2097,26 @@ export class FightingEngine {
           });
         }
       }
-      if (m.id === 'hulkamaniaBigBoot' && f.moveFrame >= 11 && f.moveFrame <= 22) {
+      if (m.id === 'hulkamaniaBigBoot' && !f.spawnedHazard && f.moveFrame >= 21) {
+        f.spawnedHazard = true;
+        this.superEffects.push({
+          kind: 'fighterFxStrip',
+          fighterId: 'paul',
+          animKey: 'fx_bigBoot',
+          trackFighter: f,
+          offX: 192,
+          offY: -162,
+          x: f.x + f.facing * 192,
+          y: f.y - 162,
+          facing: f.facing,
+          scale: m.isEX ? 1.05 : 0.92,
+          additive: false,
+          alpha: 0.98,
+          life: 28,
+          maxLife: 28,
+        });
+      }
+      if (m.id === 'hulkamaniaBigBoot' && f.moveFrame >= 11 && f.moveFrame <= 24) {
         f.vx = f.facing * (m.isEX ? 580 : 440);
         if (f.moveFrame % 2 === 0) {
           f.afterImages.push({
@@ -2094,6 +2128,41 @@ export class FightingEngine {
         if (f.moveFrame % 3 === 0) {
           this.spawnDust(f.x - f.facing * 20, this.stage.floorY, 2);
         }
+      }
+      // Paul 8S European Cup Lift! Starlight shockwave burst upward around/over the trophy at peak lift (F4)!
+      if (m.id === 'europeanCupLift' && f.anim === 'specialUp') {
+        const mfU = f.moveFrame;
+        if (mfU < 3) f.animFrame = 0;
+        else if (mfU < 5) f.animFrame = 1;
+        else if (mfU < 8) f.animFrame = 2;
+        else if (mfU < 10) f.animFrame = 3;
+        else if (mfU < 14) f.animFrame = 4;
+        else if (mfU < 18) f.animFrame = 5;
+        else if (mfU < 22) f.animFrame = 6;
+        else if (mfU < 26) f.animFrame = 7;
+        else if (mfU < 30) f.animFrame = 8;
+        else if (mfU < 34) f.animFrame = 9;
+        else if (mfU < 38) f.animFrame = 10;
+        else f.animFrame = 11;
+      }
+      if (m.id === 'europeanCupLift' && !f.spawnedHazard && f.moveFrame >= 10) {
+        f.spawnedHazard = true;
+        this.superEffects.push({
+          kind: 'fighterFxStrip',
+          fighterId: 'paul',
+          animKey: 'fx_cupLift',
+          trackFighter: f,
+          offX: 16,
+          offY: -10,
+          x: f.x + f.facing * 16,
+          y: f.y - 10,
+          facing: f.facing,
+          scale: m.isEX ? 1.18 : 1.02,
+          additive: false,
+          alpha: 0.96,
+          life: 32,
+          maxLife: 32,
+        });
       }
       // Dale 5S 'MILL!!!' Roar — unclipped electric-blue sonic boom shockwave!
       if (m.id === 'millRoar' && !f.bigBootTriggered && f.moveFrame >= (m.startup || 10)) {
@@ -10746,6 +10815,28 @@ export class FightingEngine {
           ctx.filter = `hue-rotate(${Math.round(fx.hue - 205)}deg) saturate(1.9) brightness(1.15)`;
         }
         ctx.drawImage(img, -sz * 0.45, -h * 0.5, sz, h);
+      }
+    } else if (fx.kind === 'fighterFxStrip') {
+      const fAssets = assets.getFighterAssets(fx.fighterId);
+      const img = fAssets?.images?.[fx.animKey];
+      const meta = fAssets?.manifest?.animations?.[fx.animKey];
+      if (img && meta) {
+        const p = Math.max(0, Math.min(0.999, 1 - fx.life / fx.maxLife));
+        const n = meta.frames || 1;
+        const fi = Math.min(n - 1, Math.floor(p * n));
+        const cw = meta.cellWidth || (img.width / n);
+        const ch = meta.cellHeight || img.height;
+        const cols = meta.cols || n;
+        const sx = (fi % cols) * cw;
+        const sy = Math.floor(fi / cols) * ch;
+        const ax = meta.anchorX ?? cw * 0.5;
+        const by = meta.baselineY ?? ch * 0.5;
+        const sc = (fx.scale || 1) * GAME_CONFIG.drawScale;
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        if (fx.additive) ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = fx.alpha ?? 1;
+        ctx.drawImage(img, sx, sy, cw, ch, -ax * sc, -by * sc, cw * sc, ch * sc);
       }
     }
     ctx.restore();
