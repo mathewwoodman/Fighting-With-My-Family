@@ -284,3 +284,87 @@ def run_qa_with_repair(
         "qa_history": qa_history,
         "target_height": target_height,
     }
+
+
+def plan_stage_crowds(
+    client: object,
+    target_concept_img: object,
+    scene_prompt: str,
+    world_width: int = 2240,
+    floor_y: int = 660,
+    requested_count: str = "auto",
+) -> List[Dict[str, object]]:
+    """Plan an unrestricted dynamic list of distinct crowd groups from target_concept_img."""
+    from .catalog import build_stage_crowd_plan_prompt
+
+    prompt = build_stage_crowd_plan_prompt(
+        scene_prompt,
+        world_width=world_width,
+        floor_y=floor_y,
+        requested_count=requested_count,
+    )
+    raw = client.generate_json(prompt, images=[target_concept_img])  # type: ignore[attr-defined]
+    groups = raw.get("crowd_groups") if isinstance(raw, dict) else None
+    if not isinstance(groups, list):
+        return []
+    out: List[Dict[str, object]] = []
+    seen_ids = set()
+    for i, g in enumerate(groups):
+        if not isinstance(g, dict):
+            continue
+        gid = str(g.get("id") or f"crowd_{i + 1}").strip().lower().replace(" ", "_")
+        if gid in seen_ids:
+            gid = f"{gid}_{i + 1}"
+        seen_ids.add(gid)
+        out.append({
+            "id": gid,
+            "label": str(g.get("label") or gid),
+            "description": str(g.get("description") or "").strip(),
+            "xPct": float(g.get("xPct", (i + 1) / (len(groups) + 1))),
+            "footYPct": float(g.get("footYPct", 0.72)),
+            "adultHeightPx": int(g.get("adultHeightPx", 250)),
+            "frames": max(1, int(g.get("frames", 12))),
+            "role": str(g.get("role") or "idle_and_react_cheer"),
+            "distinctFrom": list(g.get("distinctFrom") or []),
+        })
+    return out
+
+
+def compare_stage_to_target(
+    client: object,
+    target_concept_img: object,
+    final_composite_img: object,
+    scene_prompt: str,
+) -> Dict[str, object]:
+    """Compare assembled stage composite against target_concept_img for major discrepancies."""
+    from .catalog import build_stage_compare_prompt
+
+    prompt = build_stage_compare_prompt(scene_prompt)
+    raw = client.generate_json(prompt, images=[target_concept_img, final_composite_img])  # type: ignore[attr-defined]
+    if not isinstance(raw, dict):
+        return {"pass": False, "score": 0, "summary": "Invalid QA response", "discrepancies": []}
+    try:
+        score = max(0, min(100, int(raw.get("score", 0))))
+    except (TypeError, ValueError):
+        score = 0
+    disc_raw = raw.get("discrepancies")
+    discrepancies: List[Dict[str, str]] = []
+    if isinstance(disc_raw, list):
+        for item in disc_raw:
+            if not isinstance(item, dict):
+                continue
+            discrepancies.append({
+                "severity": str(item.get("severity", "major")),
+                "area": str(item.get("area", "general")),
+                "issue": str(item.get("issue", "")),
+                "fix": str(item.get("fix", "")),
+            })
+    has_major = any(d["severity"].lower() in ("major", "critical", "high") for d in discrepancies)
+    passed = bool(raw.get("pass", (score >= 78 and not has_major)))
+    return {
+        "pass": passed,
+        "score": score,
+        "summary": str(raw.get("summary", "")).strip(),
+        "discrepancies": discrepancies,
+    }
+

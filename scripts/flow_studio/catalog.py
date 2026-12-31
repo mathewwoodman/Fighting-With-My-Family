@@ -832,3 +832,98 @@ def build_ambient_copy_prompt(
         f"{bg_rule}\n"
         f"5. Zero text, zero UI, zero fighters in the play zone."
     )
+
+
+def build_stage_target_concept_prompt(
+    scene_prompt: str,
+    world_width: int = 2240,
+    floor_y: int = 660,
+    ambient_prompt: str = "lively diverse cheering spectators and environmental life",
+    art_style: str = DEFAULT_ART_STYLE,
+    aspect_ratio: str = "21:9",
+) -> str:
+    """Optimistic full-scene target concept image generated BEFORE splitting layers/crowds."""
+    return (
+        f"Create an optimistic, finished, full-scene {aspect_ratio} 2D arcade fighting game stage TARGET CONCEPT "
+        f"for: {scene_prompt} (worldWidth={world_width}px, playable floorY={floor_y}px on a 720px viewport).\n"
+        "PURPOSE: This image is the master visual target used to build all parallax layers, props, and distinct "
+        "animated crowd characters — AND the final assembled stage will be checked against it for discrepancies.\n"
+        "REQUIREMENTS:\n"
+        "- Show the complete finished world together: sky & clouds, far skyline/houses/trees, midground architecture, "
+        "pitch/ground plane, foreground framing accents, interactive props, and environmental lighting.\n"
+        f"- Populate the background with PROPERLY SCALED, REALISTIC NON-CHIBI diverse spectators/characters matching: {ambient_prompt}. "
+        "Background adults standing just behind the fighting lane MUST be ~80–88% of a standing adult fighter's height (NOT tiny miniatures), "
+        "and EVERY spectator MUST be distinct (zero duplicated clones or repeated faces/outfits!).\n"
+        "- Keep the bottom playable fighting lane flat, wide, level, and completely clear of fighters or clutter.\n"
+        "- Strictly orthographic side-on fighting game camera (level horizon, zero tilt, zero fisheye).\n"
+        f"- Art style: {art_style}. Zero text, zero UI bars, zero watermarks."
+    )
+
+
+def build_stage_crowd_plan_prompt(
+    scene_prompt: str,
+    world_width: int = 2240,
+    floor_y: int = 660,
+    requested_count: str = "auto",
+) -> str:
+    """Ask vision QA to derive a limitless dynamic list of distinct crowd groups from target_concept.webp."""
+    count_rule = (
+        "Identify EVERY distinct spectator or crowd group visible in the target concept image — "
+        "there is NO fixed limit (1, 2, 3, 5, 8+ groups are all fine; include as many distinct groups as needed "
+        "to faithfully match the concept image without duplicating anyone!)."
+        if str(requested_count).lower() == "auto"
+        else f"Plan exactly {int(requested_count)} completely distinct spectator or crowd groups matching the target concept image."
+    )
+    return (
+        f"You are a 2D fighting game stage director examining the finished TARGET CONCEPT image for: {scene_prompt}.\n"
+        f"World dimensions: worldWidth={world_width}px, playable floorY={floor_y}px (adult fighters stand ~300–320px tall; kid fighters ~238px tall).\n"
+        f"{count_rule}\n"
+        "CRITICAL RULES:\n"
+        "- NEVER duplicate the same person, face, or outfit across two groups.\n"
+        "- Size every background group realistically in pixels relative to the fighting lane: "
+        "adult standing height along the far touchline should be ~220–270px (NOT tiny <160px figurines!).\n"
+        "- Give each group a 12-frame loop (`frames`: 12) unless a simple static/prop object fits better.\n"
+        "Return STRICT JSON ONLY:\n"
+        "{\n"
+        '  "crowd_groups": [\n'
+        "    {\n"
+        '      "id": "unique_slug",\n'
+        '      "label": "Short plain name",\n'
+        '      "description": "Exact distinct people, clothing, hair, poses — zero duplicates with other groups",\n'
+        '      "xPct": 0.25,\n'
+        '      "footYPct": 0.72,\n'
+        '      "adultHeightPx": 250,\n'
+        '      "frames": 12,\n'
+        '      "role": "idle_and_react_cheer",\n'
+        '      "distinctFrom": ["other_group_ids"]\n'
+        "    }\n"
+        "  ]\n"
+        "}"
+    )
+
+
+def build_stage_compare_prompt(scene_prompt: str) -> str:
+    """Compare final assembled stage composite against target_concept.webp for major discrepancies."""
+    return (
+        "You are a strict 2D fighting game art director comparing TWO images side by side:\n"
+        "- Image 1: TARGET CONCEPT (the optimistic finished stage reference).\n"
+        "- Image 2: FINAL ASSEMBLED STAGE (the actual stacked layers, crowds, props, and lighting in-game).\n"
+        f"Stage: {scene_prompt}.\n"
+        "Inspect carefully for MAJOR discrepancies including:\n"
+        "1. crowd_scale — background adults/spectators too tiny or way too large relative to the goal/architecture/fighters.\n"
+        "2. duplicated_crowd — repeated/cloned faces, outfits, or groups appearing twice.\n"
+        "3. missing_landmark — major building, tree line, goal, fence, or crowd zone missing compared to Image 1.\n"
+        "4. style_drift — chibi/cartoon proportions clashing with crisp realistic comic-ink fighter style.\n"
+        "5. horizon_or_layer_mismatch — floating feet, wrong perspective, cutoffs, magenta halos, or bad layering.\n"
+        "6. fighting_lane_clutter — obstacles overlapping the flat bottom fighting strip.\n"
+        "Return STRICT JSON ONLY:\n"
+        "{\n"
+        '  "pass": true,\n'
+        '  "score": 88,\n'
+        '  "summary": "1-2 plain English sentences.",\n'
+        '  "discrepancies": [\n'
+        '    {"severity": "major", "area": "crowd_scale", "issue": "...", "fix": "..."}\n'
+        "  ]\n"
+        "}"
+    )
+

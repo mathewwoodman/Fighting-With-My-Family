@@ -49,6 +49,7 @@ from .catalog import (
     build_portrait_prompt,
     build_reaction_prop_prompt,
     build_reference_sprite_prompt,
+    build_stage_target_concept_prompt,
     build_ultimate_filename,
     build_ultimate_planner_prompt,
     build_vfx_prompt,
@@ -81,7 +82,7 @@ from .image_ops import (
     update_manifest,
 )
 from .job_state import DEFAULT_STATE_FILENAME, JobState
-from .qa_repair import run_qa_with_repair
+from .qa_repair import compare_stage_to_target, plan_stage_crowds, run_qa_with_repair
 from .scaffolder import build_fighter_data_snippet, build_stage_data_snippet
 from .schemas import format_job_result, validate_review_overrides
 
@@ -1012,19 +1013,29 @@ def cmd_stage(args: argparse.Namespace) -> int:
     is_plan_only = bool(args.dry_run or args.estimate)
 
     plan_items: List[Dict[str, Any]] = []
+    use_target_qa = not bool(getattr(args, "skip_target_qa", False))
+    crowd_count_arg = str(getattr(args, "crowd_count", "auto") or "auto").strip().lower()
+    if use_target_qa:
+        plan_items.append({"id": "target_concept", "kind": "stage_target", "tier": "likeness"})
     for role, label, needs_chroma in PARALLAX_ROLES:
-        # Hero sky keyframe uses likeness tier; supporting layers use volume tier.
-        tier = "likeness" if role == "sky" else "volume"
+        tier = "likeness" if role in ("sky", "midground-crowd") else "volume"
         plan_items.append({"id": f"layer:{role}", "kind": "stage_layer", "tier": tier, "metadata": {"label": label, "chroma": needs_chroma}})
     if args.include_ambient:
-        plan_items.append({"id": "ambient_crowd", "kind": "ambient_crowd", "tier": "volume"})
+        n_preview = 3 if crowd_count_arg == "auto" else max(1, int(crowd_count_arg))
+        for gi in range(n_preview):
+            plan_items.append({
+                "id": f"crowd:auto_{gi + 1}" if crowd_count_arg == "auto" else f"crowd:group_{gi + 1}",
+                "kind": "ambient_crowd",
+                "tier": "likeness",
+                "metadata": {"crowd_count": crowd_count_arg},
+            })
     for prop in reaction_props:
         plan_items.append({"id": f"reaction:{prop}", "kind": "reaction_prop", "tier": "volume"})
     for prop in destructibles:
         for dstate in DESTRUCTIBLE_STATES:
             plan_items.append({"id": f"destructible:{prop}:{dstate}", "kind": "destructible_prop", "tier": "volume"})
 
-    estimate = estimate_plan(plan_items, max_retries=args.max_retries, include_qa=False)
+    estimate = estimate_plan(plan_items, max_retries=args.max_retries, include_qa=use_target_qa)
     routing = _routing_preview(args, args.max_retries)
 
     if is_plan_only:
@@ -1098,17 +1109,51 @@ def cmd_stage(args: argparse.Namespace) -> int:
         "worldWidth": world_width,
         "floorY": floor_y,
         "layers": {},
+        "animations": {},
+        "crowds": [],
         "layerSeamScores": {},
         "reactionProps": [],
         "destructibles": [],
+        "targetConcept": None,
+        "targetQa": None,
     }
     composite_img: Optional[Image.Image] = None
+    target_concept_img: Optional[Image.Image] = None
 
     try:
+        # 0. Generate optimistic full-scene TARGET CONCEPT first!
+        if use_target_qa:
+            tc_path = out_dir / "target_concept.webp"
+            if args.resume and tc_path.exists():
+                _log("[target_concept] Resume: loading existing target concept.", args)
+                target_concept_img = Image.open(tc_path).convert("RGBA")
+            else:
+                _log("[target_concept] Generating optimistic target reference image (likeness tier)...", args)
+                tc_prompt = build_stage_target_concept_prompt(
+                    scene_prompt,
+                    world_width=world_width,
+                    floor_y=floor_y,
+                    ambient_prompt=ambient_prompt,
+                    art_style=args.style,
+                    aspect_ratio=args.aspect,
+                )
+                target_concept_img = client.generate_image(
+                    tc_prompt,
+                    aspect_ratio=args.aspect,
+                    tier="likeness",
+                    attempt=0,
+                    max_retries=args.max_retries,
+                )
+                save_webp(target_concept_img, tc_path)
+                state.mark_done("target_concept", output_path=_repo_rel(tc_path), model_used=client.last_model_used, tier="likeness", attempts=1)
+                state.update_budget(budget.summary_dict())
+            stage_meta["targetConcept"] = f"assets/stages/{args.id}/target_concept.webp"
+
+        layer_refs = [target_concept_img] if target_concept_img is not None else []
         for role, label, needs_chroma in PARALLAX_ROLES:
             item_id = f"layer:{role}"
             layer_path = out_dir / f"{role}.webp"
-            tier = "likeness" if role == "sky" else "volume"
+            tier = "likeness" if role in ("sky", "midground-crowd") else "volume"
             if args.resume and state.get_item(item_id) and state.get_item(item_id).get("status") == "done" and layer_path.exists():  # type: ignore[union-attr]
                 _log(f"[{item_id}] Resume: skipping completed {layer_path.name}", args)
                 img = Image.open(layer_path).convert("RGBA")
@@ -1129,6 +1174,7 @@ def cmd_stage(args: argparse.Namespace) -> int:
                     prompt = build_depth_layer_prompt(role, scene_prompt, ambient_prompt, args.style, args.aspect)
                 img = client.generate_image(
                     prompt,
+                    reference_images=layer_refs,
                     aspect_ratio=args.aspect,
                     tier=tier,
                     attempt=0,
@@ -1160,24 +1206,82 @@ def cmd_stage(args: argparse.Namespace) -> int:
             make_stage_thumb(composite_img, size=(480, 270), out_path=thumb_path)
             stage_meta["thumb"] = f"assets/stages/{args.id}/thumb.jpg"
 
+        # Limitless distinct animated crowd groups planned from target_concept (NO hardcoded 1 or 2 limit!)
         if args.include_ambient:
-            amb_path = out_dir / "ambient_crowd.webp"
-            if args.resume and state.get_item("ambient_crowd") and state.get_item("ambient_crowd").get("status") == "done" and amb_path.exists():  # type: ignore[union-attr]
-                _log("[ambient_crowd] Resume: skipping completed strip.", args)
-            else:
-                _log("[ambient_crowd] Generating ambient crowd/prop loop (volume tier)...", args)
-                amb_raw = client.generate_image(
-                    build_ambient_crowd_prompt(scene_prompt, art_style=args.style, ambient_action=ambient_prompt),
-                    aspect_ratio="16:9",
-                    tier="volume",
-                    attempt=0,
-                    max_retries=args.max_retries,
+            planned_groups: List[Dict[str, object]] = []
+            if target_concept_img is not None:
+                _log(f"[crowds] Planning distinct crowd groups from target concept (count={crowd_count_arg})...", args)
+                planned_groups = plan_stage_crowds(
+                    client,
+                    target_concept_img,
+                    scene_prompt,
+                    world_width=world_width,
+                    floor_y=floor_y,
+                    requested_count=crowd_count_arg,
                 )
-                amb_clean = clean_magenta_halo(chroma_key_image(amb_raw, CHROMA_HEX))
-                save_webp(amb_clean, amb_path)
-                state.mark_done("ambient_crowd", output_path=_repo_rel(amb_path), model_used=client.last_model_used, tier="volume", attempts=1)
-                state.update_budget(budget.summary_dict())
-            stage_meta["ambientCrowd"] = f"assets/stages/{args.id}/ambient_crowd.webp"
+            if not planned_groups:
+                fallback_n = 3 if crowd_count_arg == "auto" else max(1, int(crowd_count_arg))
+                for gi in range(fallback_n):
+                    planned_groups.append({
+                        "id": f"crowd_group_{gi + 1}",
+                        "label": f"Crowd Group {gi + 1}",
+                        "description": f"Distinct non-chibi spectators for section {gi + 1} of {fallback_n} ({ambient_prompt}); zero duplicates with other groups.",
+                        "xPct": (gi + 1) / (fallback_n + 1),
+                        "footYPct": 0.72,
+                        "adultHeightPx": 248,
+                        "frames": 12,
+                    })
+
+            for g in planned_groups:
+                gid = str(g["id"])
+                item_id = f"crowd:{gid}"
+                c_path = out_dir / f"{gid}.webp"
+                frames_n = int(g.get("frames", 12))
+                if args.resume and state.get_item(item_id) and state.get_item(item_id).get("status") == "done" and c_path.exists():  # type: ignore[union-attr]
+                    _log(f"[{item_id}] Resume: skipping completed crowd strip.", args)
+                else:
+                    _log(f"[{item_id}] Generating {frames_n}-frame distinct crowd '{g['label']}' (likeness tier)...", args)
+                    c_prompt = (
+                        f"Create a crisp {frames_n}-frame horizontal/grid animation sprite sheet ({ambient_prompt}) "
+                        f"matching the exact realistic non-chibi comic-ink proportions and lighting of the target concept.\n"
+                        f"GROUP: {g['description']}\n"
+                        f"STRICT UNIQUENESS: NEVER duplicate faces, poses, or outfits from any other group ({g.get('distinctFrom', [])}).\n"
+                        f"Solid flat {CHROMA_HEX} magenta background, zero grass, zero ground shadows, zero text, zero grid lines."
+                    )
+                    c_raw = client.generate_image(
+                        c_prompt,
+                        reference_images=layer_refs,
+                        aspect_ratio="16:9",
+                        tier="likeness",
+                        attempt=0,
+                        max_retries=args.max_retries,
+                    )
+                    c_clean = clean_magenta_halo(chroma_key_image(c_raw, CHROMA_HEX))
+                    save_webp(c_clean, c_path)
+                    state.mark_done(item_id, output_path=_repo_rel(c_path), model_used=client.last_model_used, tier="likeness", attempts=1)
+                    state.update_budget(budget.summary_dict())
+                rel_src = f"assets/stages/{args.id}/{gid}.webp"
+                stage_meta["crowds"].append({
+                    **g,
+                    "src": rel_src,
+                })
+                stage_meta["animations"][gid] = {
+                    "src": f"{gid}.webp",
+                    "frames": frames_n,
+                    "fps": 10,
+                    "loop": True,
+                    "tier": "likeness",
+                }
+
+        # Run final composite vs target_concept discrepancy QA!
+        if use_target_qa and target_concept_img is not None and composite_img is not None:
+            comp_path = out_dir / "final_composite.jpg"
+            composite_img.convert("RGB").save(comp_path, "JPEG", quality=90)
+            _log("[target_qa] Comparing final assembled stage against target_concept.webp...", args)
+            qa_report = compare_stage_to_target(client, target_concept_img, composite_img, scene_prompt)
+            stage_meta["targetQa"] = qa_report
+            if not qa_report.get("pass"):
+                warnings.append(f"Stage QA flagged discrepancies vs target (score={qa_report.get('score')}): {qa_report.get('summary')}")
 
         for idx, prop in enumerate(reaction_props):
             item_id = f"reaction:{prop}"
@@ -1875,7 +1979,9 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--floor-y", type=int, default=0)
     ps.add_argument("--ambient", default="")
     ps.add_argument("--aspect", default="21:9")
-    ps.add_argument("--include-ambient", action="store_true", help="Generate ambient crowd/bystander loop strip")
+    ps.add_argument("--include-ambient", action="store_true", help="Generate ambient crowd/bystander loop strips (limitless count planned from target concept)")
+    ps.add_argument("--crowd-count", default="auto", help="Number of distinct animated crowd groups: 'auto' (limitless, matched to target concept) or integer N")
+    ps.add_argument("--skip-target-qa", action="store_true", help="Skip optimistic target concept generation and final discrepancy check")
     ps.add_argument("--include-reactions", action="store_true", help="Generate default background reaction props")
     ps.add_argument("--reaction-props", default="", help="Comma-separated reaction prop names")
     ps.add_argument("--destructibles", default="", help="Comma-separated 3-state destructible prop names (prop1,prop2)")

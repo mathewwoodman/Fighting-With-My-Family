@@ -4,27 +4,82 @@
   "worldWidth": 2240,
   "floorY": 660,
   "aspectRatio": "21:9",
+  "targetConcept": "target_concept.webp",
+  "targetQa": {
+    "pass": false,
+    "score": 75,
+    "summary": "The final assembled stage introduces several physics and staging issues, notably floating/jumping characters and altered prop layouts compared to the target concept.",
+    "discrepancies": [
+      {
+        "severity": "major",
+        "area": "horizon_or_layer_mismatch",
+        "issue": "The left group of three spectators (man, woman, child) are now unnaturally floating/jumping in the air instead of standing firmly on the pitch.",
+        "fix": "Re-anchor the left group's feet to the ground plane to match their standing positions in the target concept."
+      },
+      {
+        "severity": "minor",
+        "area": "fighting_lane_clutter",
+        "issue": "The dugout on the far left has been removed and replaced with a corner flag, and the ball bag/cones on the right have shifted into a water bottle crate.",
+        "fix": "Align foreground props more closely with the target concept layout to prevent unexpected changes to the stage boundaries."
+      }
+    ]
+  },
   "layers": {
     "sky": "layers/sky.webp",
     "far-silhouette": "layers/far.webp",
     "midground-crowd": "layers/midground.webp",
     "foreground-framing": "layers/foreground.webp"
   },
+  "crowds": [
+    {
+      "id": "crowd_far_left",
+      "src": "props/crowd_far_left.webp",
+      "cx": 415,
+      "footY": 570,
+      "h": 256,
+      "frames": 12
+    },
+    {
+      "id": "crowd_center",
+      "src": "props/crowd_center.webp",
+      "cx": 1020,
+      "footY": 580,
+      "h": 256,
+      "frames": 12
+    },
+    {
+      "id": "crowd_goal_right",
+      "src": "props/crowd_goal_right.webp",
+      "cx": 1895,
+      "footY": 584,
+      "h": 258,
+      "frames": 12
+    }
+  ],
   "animations": {
-    "crowd_left_12": {
-      "src": "props/crowd_left_12.webp",
+    "crowd_far_left": {
+      "src": "props/crowd_far_left.webp",
       "frames": 12,
-      "cellWidth": 210,
-      "cellHeight": 210,
+      "cellWidth": 359,
+      "cellHeight": 280,
       "fps": 10,
       "loop": true,
       "tier": "likeness"
     },
-    "crowd_right_12": {
-      "src": "props/crowd_right_12.webp",
+    "crowd_center": {
+      "src": "props/crowd_center.webp",
       "frames": 12,
-      "cellWidth": 210,
-      "cellHeight": 210,
+      "cellWidth": 404,
+      "cellHeight": 280,
+      "fps": 10,
+      "loop": true,
+      "tier": "likeness"
+    },
+    "crowd_goal_right": {
+      "src": "props/crowd_goal_right.webp",
+      "frames": 12,
+      "cellWidth": 361,
+      "cellHeight": 280,
       "fps": 10,
       "loop": true,
       "tier": "likeness"

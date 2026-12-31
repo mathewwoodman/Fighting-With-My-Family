@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231e';
-import { assets } from './sprites.js?v=20261231e';
-import { sound } from './audio.js?v=20261231e';
-import { FighterAI } from './ai.js?v=20261231e';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231f';
+import { assets } from './sprites.js?v=20261231f';
+import { sound } from './audio.js?v=20261231f';
+import { FighterAI } from './ai.js?v=20261231f';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -7818,37 +7818,43 @@ export class FightingEngine {
         ctx.fillRect(0, mgY, mgW, mgH);
       }
 
-      // 12-FRAME animated cheering Sheringham FC coaches & teammates along the far touchline!
-      // Idle: loops happy clapping/waving frames (0–3 & 10–11). Big hits/supers/KO: FULL 12-frame jump cheer!
+      // Dynamic, limitless animated cheering crowd groups from stage.layers.crowds[]
       const pProps = layers?.props;
-      if (pProps && (pProps.crowdLeft || pProps.crowdRight)) {
+      const crowdDefs = this.stage.layers?.crowds;
+      if (pProps && Array.isArray(crowdDefs) && crowdDefs.length) {
         const excited = (this.pitchCheerTimer || 0) > 0
           || (this.shakeTimer || 0) > 0
           || (this.superFlashTimer || 0) > 0
           || this.phase === 'koSlow'
           || this.phase === 'roundOver'
           || this.phase === 'matchOver';
-        const idleSeq = [0, 1, 2, 1, 0, 10, 11, 10];
-        const squads = [
-          { img: pProps.crowdLeft, cx: 705, footY: 562, h: 174, phase: 0 },
-          { img: pProps.crowdRight, cx: 1210, footY: 564, h: 174, phase: 3 },
-        ];
-        for (const sq of squads) {
-          if (!sq.img || !sq.img.naturalWidth) continue;
-          const totalFrames = 12;
-          const cw = Math.floor(sq.img.naturalWidth / totalFrames);
-          const ch = sq.img.naturalHeight;
-          const dw = Math.round(cw * (sq.h / ch));
-          const dh = sq.h;
+        for (const sq of crowdDefs) {
+          const img = pProps[sq.propKey];
+          if (!img || !img.naturalWidth) continue;
+          const totalFrames = Math.max(1, sq.frames || 12);
+          const cw = Math.floor(img.naturalWidth / totalFrames);
+          const ch = img.naturalHeight;
+          const dh = sq.h || 255;
+          const dw = Math.round(cw * (dh / ch));
+          const idleSeq = Array.isArray(sq.idleSeq) && sq.idleSeq.length ? sq.idleSeq : [0, 1, 2, 1, 0, Math.max(0, totalFrames - 2), Math.max(0, totalFrames - 1), Math.max(0, totalFrames - 2)];
+          const phase = sq.phase || 0;
+          const fpsExc = sq.excitedFps || 10.5;
+          const fpsIdle = sq.idleFps || 4.0;
           const frameIdx = excited
-            ? ((Math.floor(tSec * 11) + sq.phase) % totalFrames)
-            : idleSeq[(Math.floor(tSec * 4.5) + sq.phase) % idleSeq.length];
+            ? ((Math.floor(tSec * fpsExc) + phase) % totalFrames)
+            : idleSeq[(Math.floor(tSec * fpsIdle) + phase) % idleSeq.length];
           ctx.save();
           ctx.fillStyle = this.stage?.shadowColor || 'rgba(18, 42, 24, 0.34)';
           ctx.beginPath();
-          ctx.ellipse(sq.cx, sq.footY - 4, dw * 0.42, 7, 0, 0, Math.PI * 2);
+          ctx.ellipse(sq.cx, sq.footY - 4, dw * 0.42, 8, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.drawImage(sq.img, frameIdx * cw, 0, cw, ch, sq.cx - dw / 2, sq.footY - dh, dw, dh);
+          if (sq.flipX) {
+            ctx.translate(sq.cx, sq.footY - dh);
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, frameIdx * cw, 0, cw, ch, -dw / 2, 0, dw, dh);
+          } else {
+            ctx.drawImage(img, frameIdx * cw, 0, cw, ch, sq.cx - dw / 2, sq.footY - dh, dw, dh);
+          }
           ctx.restore();
         }
       }

@@ -38,7 +38,7 @@ DEFAULT_VOLUME_MODEL = os.environ.get(
     os.environ.get("FLOW_IMAGE_MODEL", "gemini-nano-banana-2.1"),
 )
 DEFAULT_IMAGE_MODEL = DEFAULT_VOLUME_MODEL
-DEFAULT_QA_MODEL = os.environ.get("FLOW_QA_MODEL", "gemini-2.5-flash")
+DEFAULT_QA_MODEL = os.environ.get("FLOW_QA_MODEL", "gemini-3.5-flash-lite")
 
 RETRYABLE_HTTP_STATUSES = (429, 500, 502, 503, 504)
 _VALID_IMAGE_TIERS = ("likeness", "volume")
