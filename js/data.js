@@ -17,6 +17,13 @@ export const GAME_CONFIG = {
   drawScale: 1.82,       // Renders ~192px sprites at ~350px tall on 1280x720 stage!
 };
 
+// Optional stage props schema (Flow Studio v2):
+//   destructibles: [{ id, x, w, h, intactSrc, crackedSrc?, debrisSrc?, hp?, radius? }]
+//     Purely visual fighter-plane props (never block hits or movement).
+//     States step 0 (intact) -> 1 (cracked) -> 2 (debris) on nearby heavy hits/knockdowns/slams.
+//   reactionProps: [{ id, x, y?, w, h, src, radius? }]
+//     Background/edge props that gently rattle/bounce on nearby heavy hits or knockdowns.
+// All fields below are empty on the 3 base stages; populate once generated assets exist.
 export const STAGES = [
   {
     id: 'dunham_croft',
@@ -50,6 +57,8 @@ export const STAGES = [
         'assets/stages/dunham_croft/fg_0.webp',
       ],
     },
+    destructibles: [],
+    reactionProps: [],
   },
   {
     id: 'princess_cays',
@@ -68,6 +77,8 @@ export const STAGES = [
     ambient: 'spray',
     parallax: true,
     beachParallax: true,
+    destructibles: [],
+    reactionProps: [],
   },
   {
     id: 'sheringham',
@@ -105,6 +116,8 @@ export const STAGES = [
         pottyCrab: 'assets/stages/sheringham/potty_crab.webp',
       },
     },
+    destructibles: [],
+    reactionProps: [],
   },
 ];
 

@@ -77,12 +77,28 @@ const GLOBAL_VFX_IMAGES = [
   ['sonicBoomWave', 'assets/sfx/vfx/sonic_boom_wave.webp'],
 ];
 
+// Optional shared VFX keys produced by Flow Studio v2 (`vfx-pack`).
+// NEVER fetched unless explicitly registered via loadOptionalVfx(key, src) or registerOptionalVfx(key, src).
+const OPTIONAL_VFX_KEYS = new Set([
+  'clashBurst',
+  'parryFlash',
+  'burstRing',
+  'pushblockWave',
+  'koBurst',
+  'superFlashBanner',
+  'menuEmber',
+  'hitSparkLight',
+  'hitSparkHeavy',
+  'lowHpPulse',
+]);
+
 class AssetManager {
   constructor() {
-    this.fighters = {};       // id -> { manifest, images: { animKey: HTMLImageElement }, portrait, fullLoaded }
+    this.fighters = {};       // id -> { manifest, images: { animKey: HTMLImageElement }, portrait, vnPortraits?, cutIn?, fullLoaded }
     this.stages = {};         // id -> HTMLImageElement
-    this.stageLayers = {};    // id -> { bg: [], mg: [], fg: [] }
+    this.stageLayers = {};    // id -> { bg: [], far: [], mg: [], fg: [], props: {}, destructibles: {}, reactionProps: {} }
     this.sfxImages = {};      // key -> HTMLImageElement
+    this.optionalVfxManifest = new Map(); // key -> src (only registered when actually present)
     this.titleBg = null;
     this.titleLogo = null;
     this.koAnim = null;
@@ -132,6 +148,17 @@ class AssetManager {
         if (src) this._inFlight.delete(src);
         delete entry.images[animKey];
         fighterEvicted = true;
+      }
+      if (entry.vnPortraits) {
+        for (const [expr, src] of Object.entries(entry.manifest?.vnPortraits || {})) {
+          if (src) this._inFlight.delete(src);
+          delete entry.vnPortraits[expr];
+        }
+      }
+      if (entry.cutIn) {
+        const cutInSrc = typeof entry.manifest?.cutIn === 'string' ? entry.manifest.cutIn : entry.manifest?.cutIn?.src;
+        if (cutInSrc) this._inFlight.delete(cutInSrc);
+        entry.cutIn = null;
       }
       if (entry.fullLoaded) {
         entry.fullLoaded = false;
@@ -278,6 +305,16 @@ class AssetManager {
         });
       })
     ).then(() => {
+      const cutInSrc = typeof entry.manifest?.cutIn === 'string'
+        ? entry.manifest.cutIn
+        : entry.manifest?.cutIn?.src;
+      if (cutInSrc && !entry.cutIn && (entry._gen || 0) === gen) {
+        this.loadImage(cutInSrc)
+          .then((img) => {
+            if ((entry._gen || 0) === gen) entry.cutIn = img;
+          })
+          .catch(() => {});
+      }
       if ((entry._gen || 0) === gen) {
         entry.fullLoaded = true;
       }
@@ -287,11 +324,13 @@ class AssetManager {
     return p;
   }
 
-  // Tier 3b: load one stage (+ animated parallax layers if present)
+  // Tier 3b: load one stage (+ animated parallax layers and optional destructibles/reactionProps if present)
   loadStage(id, onStep) {
     const st = STAGES.find((s) => s.id === id);
     if (!st) return Promise.resolve();
-    if (this.stages[id] && (!st.layers || this.stageLayers[id]?.ready)) return Promise.resolve();
+    const hasOptProps = (st.destructibles?.length || 0) > 0 || (st.reactionProps?.length || 0) > 0;
+    const needsLayers = !!(st.layers || hasOptProps);
+    if (this.stages[id] && (!needsLayers || this.stageLayers[id]?.ready)) return Promise.resolve();
     if (this._stagePromises.has(id)) return this._stagePromises.get(id);
 
     const promises = [];
@@ -303,39 +342,77 @@ class AssetManager {
         })
       );
     }
-    if (st.layers) {
-      if (!this.stageLayers[id]) this.stageLayers[id] = { bg: [], far: [], mg: [], fg: [], props: {}, ready: false };
+    if (needsLayers) {
+      if (!this.stageLayers[id]) {
+        this.stageLayers[id] = { bg: [], far: [], mg: [], fg: [], props: {}, destructibles: {}, reactionProps: {}, ready: false };
+      }
       const entry = this.stageLayers[id];
       if (!entry.far) entry.far = [];
       if (!entry.props) entry.props = {};
-      for (const key of ['bg', 'far', 'mg', 'fg']) {
-        const srcs = st.layers[key] || [];
-        srcs.forEach((src, i) => {
-          if (entry[key][i]) return;
-          promises.push(
-            this.loadImage(src).then((img) => {
-              entry[key][i] = img;
-              onStep?.();
-            })
-          );
-        });
+      if (!entry.destructibles) entry.destructibles = {};
+      if (!entry.reactionProps) entry.reactionProps = {};
+      if (st.layers) {
+        for (const key of ['bg', 'far', 'mg', 'fg']) {
+          const srcs = st.layers[key] || [];
+          srcs.forEach((src, i) => {
+            if (entry[key][i]) return;
+            promises.push(
+              this.loadImage(src).then((img) => {
+                entry[key][i] = img;
+                onStep?.();
+              })
+            );
+          });
+        }
+        if (st.layers.props) {
+          Object.entries(st.layers.props).forEach(([pkey, src]) => {
+            if (entry.props[pkey]) return;
+            promises.push(
+              this.loadImage(src).then((img) => {
+                entry.props[pkey] = img;
+                onStep?.();
+              })
+            );
+          });
+        }
       }
-      if (st.layers.props) {
-        Object.entries(st.layers.props).forEach(([pkey, src]) => {
-          if (entry.props[pkey]) return;
+      if (Array.isArray(st.destructibles) && st.destructibles.length) {
+        for (const d of st.destructibles) {
+          if (!d?.id) continue;
+          if (!entry.destructibles[d.id]) entry.destructibles[d.id] = { intact: null, cracked: null, debris: null };
+          const bucket = entry.destructibles[d.id];
+          for (const [stateKey, srcKey] of [['intact', 'intactSrc'], ['cracked', 'crackedSrc'], ['debris', 'debrisSrc']]) {
+            const src = d[srcKey];
+            if (!src || bucket[stateKey]) continue;
+            promises.push(
+              this.loadImage(src)
+                .then((img) => {
+                  bucket[stateKey] = img;
+                  onStep?.();
+                })
+                .catch(() => { onStep?.(); })
+            );
+          }
+        }
+      }
+      if (Array.isArray(st.reactionProps) && st.reactionProps.length) {
+        for (const rp of st.reactionProps) {
+          if (!rp?.id || !rp.src || entry.reactionProps[rp.id]) continue;
           promises.push(
-            this.loadImage(src).then((img) => {
-              entry.props[pkey] = img;
-              onStep?.();
-            })
+            this.loadImage(rp.src)
+              .then((img) => {
+                entry.reactionProps[rp.id] = img;
+                onStep?.();
+              })
+              .catch(() => { onStep?.(); })
           );
-        });
+        }
       }
     }
 
     const p = Promise.all(promises)
       .then(() => {
-        if (st.layers && this.stageLayers[id]) this.stageLayers[id].ready = true;
+        if (needsLayers && this.stageLayers[id]) this.stageLayers[id].ready = true;
       })
       .finally(() => this._stagePromises.delete(id));
 
@@ -433,6 +510,28 @@ class AssetManager {
     });
   }
 
+  // Register an optional shared VFX asset path without fetching immediately.
+  registerOptionalVfx(key, src) {
+    if (!key || !src) return;
+    this.optionalVfxManifest.set(key, src);
+  }
+
+  // Lazy-load an optional shared VFX image ONLY if registered or explicitly given a src.
+  // Never guesses paths and never throws/spams 404s when absent.
+  loadOptionalVfx(key, src) {
+    if (!key) return Promise.resolve(null);
+    if (this.sfxImages[key]) return Promise.resolve(this.sfxImages[key]);
+    if (src) this.optionalVfxManifest.set(key, src);
+    const target = src || this.optionalVfxManifest.get(key);
+    if (!target) return Promise.resolve(null);
+    return this.loadImage(target)
+      .then((img) => {
+        this.sfxImages[key] = img;
+        return img;
+      })
+      .catch(() => null);
+  }
+
   loadPack(flag, list, onStep) {
     if (this[flag]) {
       list.forEach(() => onStep?.());
@@ -477,12 +576,23 @@ class AssetManager {
     }
     if (st) {
       if (!this.stages[st.id]) total += 1;
-      if (st.layers && !this.stageLayers[st.id]?.ready) {
-        total += (st.layers.bg?.length || 0)
-          + (st.layers.far?.length || 0)
-          + (st.layers.mg?.length || 0)
-          + (st.layers.fg?.length || 0)
-          + Object.keys(st.layers.props || {}).length;
+      const hasOptProps = (st.destructibles?.length || 0) > 0 || (st.reactionProps?.length || 0) > 0;
+      if ((st.layers || hasOptProps) && !this.stageLayers[st.id]?.ready) {
+        if (st.layers) {
+          total += (st.layers.bg?.length || 0)
+            + (st.layers.far?.length || 0)
+            + (st.layers.mg?.length || 0)
+            + (st.layers.fg?.length || 0)
+            + Object.keys(st.layers.props || {}).length;
+        }
+        for (const d of st.destructibles || []) {
+          if (d?.intactSrc) total++;
+          if (d?.crackedSrc) total++;
+          if (d?.debrisSrc) total++;
+        }
+        for (const rp of st.reactionProps || []) {
+          if (rp?.src) total++;
+        }
       }
     }
     if (needHW && !this._hwLoaded) total += HW_SFX_IMAGES.length;
@@ -547,6 +657,50 @@ class AssetManager {
     return this.fighters[id];
   }
 
+  // Optional lazy-loaded visual-novel portrait bust (`manifest.vnPortraits[expr]`).
+  // Strictly returns null and NEVER fetches if absent from manifest.json!
+  getFighterVnPortrait(id, expr = 'neutral') {
+    const entry = this.fighters[id];
+    if (!entry) return null;
+    const src = entry.manifest?.vnPortraits?.[expr];
+    if (!src) return null;
+    if (!entry.vnPortraits) entry.vnPortraits = {};
+    if (entry.vnPortraits[expr]) return entry.vnPortraits[expr];
+    if (!this._inFlight.has(src)) {
+      const gen = entry._gen || 0;
+      this.loadImage(src)
+        .then((img) => {
+          if ((entry._gen || 0) === gen) {
+            if (!entry.vnPortraits) entry.vnPortraits = {};
+            entry.vnPortraits[expr] = img;
+          }
+        })
+        .catch(() => {});
+    }
+    return null;
+  }
+
+  // Optional lazy-loaded heavy-hit / super cut-in portrait (`manifest.cutIn`).
+  // Strictly returns null and NEVER fetches if absent from manifest.json!
+  getFighterCutIn(id) {
+    const entry = this.fighters[id];
+    if (!entry) return null;
+    const src = typeof entry.manifest?.cutIn === 'string'
+      ? entry.manifest.cutIn
+      : entry.manifest?.cutIn?.src;
+    if (!src) return null;
+    if (entry.cutIn) return entry.cutIn;
+    if (!this._inFlight.has(src)) {
+      const gen = entry._gen || 0;
+      this.loadImage(src)
+        .then((img) => {
+          if ((entry._gen || 0) === gen) entry.cutIn = img;
+        })
+        .catch(() => {});
+    }
+    return null;
+  }
+
   getStageImage(id) {
     return this.stages[id] || this.stages[STAGES[0].id];
   }
@@ -556,7 +710,15 @@ class AssetManager {
   }
 
   getSfxImage(key) {
-    return this.sfxImages[key] || null;
+    if (this.sfxImages[key]) return this.sfxImages[key];
+    // Manifest-aware lazy fetch ONLY for explicitly registered optional VFX keys
+    if (OPTIONAL_VFX_KEYS.has(key) && this.optionalVfxManifest.has(key)) {
+      const src = this.optionalVfxManifest.get(key);
+      if (src && !this._inFlight.has(src)) {
+        this.loadOptionalVfx(key, src);
+      }
+    }
+    return null;
   }
 }
 

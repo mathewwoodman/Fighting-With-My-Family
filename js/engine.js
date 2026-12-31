@@ -142,9 +142,28 @@ class Fighter {
       spotDodge: 'crouch',
       rollDodge: 'dashForward',
       airDodge: 'dashForward',
+      // Optional Flow Studio v2 animations (plug in automatically once present in manifest.json)
+      parry: 'block',
+      parryLow: 'crouchBlock',
+      taunt: 'selectConfirm',
+      wakeupAttack: 'crouchKick',
+      airBlock: 'block',
+      pushblock: 'block',
+      burst: 'victory',
+      run: 'dashForward',
+      land: 'crouch',
+      turnAround: 'idle',
+      otgStomp: 'crouchKick',
+      special2_part2: 'special2',
     };
-    const next = fallbacks[key];
-    if (next && assets.getFighterAssets(this.def.id)?.images[next]) return next;
+    const imgs = assets.getFighterAssets(this.def.id)?.images;
+    const seen = new Set([key]);
+    let next = fallbacks[key];
+    while (next && !seen.has(next)) {
+      if (imgs?.[next]) return next;
+      seen.add(next);
+      next = fallbacks[next];
+    }
     return 'idle';
   }
 
@@ -395,10 +414,13 @@ export class FightingEngine {
     this.particles = [];
     this.callouts = [];
     this.ambient = [];
+    this.destructibles = [];
+    this.reactionProps = [];
 
     this.hitstop = 0;
     this.superFlashTimer = 0;
     this.superFlashOwner = null;
+    this.heavyCutIn = null;
     this.shakeTimer = 0;
     this.shakeIntensity = 0;
     this.cameraZoom = 1;
@@ -649,6 +671,19 @@ export class FightingEngine {
     this.callouts = [];
     this.hitstop = 0;
     this.superFlashTimer = 0;
+    this.heavyCutIn = null;
+    this.destructibles = (this.stage?.destructibles || []).map((d) => ({
+      ...d,
+      hp: d.hp ?? 2,
+      maxHp: d.hp ?? 2,
+      state: 0,
+      shakeTimer: 0,
+    }));
+    this.reactionProps = (this.stage?.reactionProps || []).map((rp) => ({
+      ...rp,
+      rattleTimer: 0,
+      rattleAmp: 0,
+    }));
     this.shakeTimer = 0;
     this.shakeMaxTimer = 1;
     this.shakeIntensity = 0;
@@ -700,6 +735,21 @@ export class FightingEngine {
       }
       if (a.x < -10) a.x = GAME_CONFIG.width + 10;
       if (a.x > GAME_CONFIG.width + 10) a.x = -10;
+    }
+
+    // Tick optional heavy-hit cut-in & stage prop visual timers (zero-cost when inactive/empty)
+    if (this.heavyCutIn) {
+      this.heavyCutIn.timer--;
+      if (this.heavyCutIn.timer <= 0) this.heavyCutIn = null;
+    }
+    for (const d of this.destructibles) {
+      if (d.shakeTimer > 0) d.shakeTimer--;
+    }
+    for (const rp of this.reactionProps) {
+      if (rp.rattleTimer > 0) {
+        rp.rattleTimer--;
+        if (rp.rattleTimer === 0) rp.rattleAmp = 0;
+      }
     }
 
     // Sample keyboard & gamepad every frame even during hitstop/superFlash so inputs are never dropped
@@ -1136,7 +1186,11 @@ export class FightingEngine {
       f.state = f.grounded ? 'idle' : 'jump';
       if (!f.grounded) f.vy = Math.min(f.vy, -320);
       f.vx = 0;
-      f.setAnim(f.grounded ? 'idle' : 'jump', true);
+      if (assets.getFighterAssets(f.def.id)?.images?.burst) {
+        f.setAnim('burst', true);
+      } else {
+        f.setAnim(f.grounded ? 'idle' : 'jump', true);
+      }
       if (opp && Math.abs(opp.x - f.x) <= 360 && opp.hp > 0) {
         const pushDir = opp.x >= f.x ? 1 : -1;
         opp.vx = pushDir * 780;
@@ -1152,6 +1206,7 @@ export class FightingEngine {
       }
       this.hitstop = 10;
       this.triggerShake(12, 14);
+      this.spawnOptionalVfx('burstRing', f.x, f.y - 150, { size: 320, life: 20, grow: true });
       this.particles.push({ kind: 'ring', x: f.x, y: f.y - 150, r: 44, vr: 26, life: 20, maxLife: 20, color: '#38bdf8' });
       this.particles.push({ kind: 'ring', x: f.x, y: f.y - 150, r: 28, vr: 18, life: 16, maxLife: 16, color: '#ffffff' });
       for (let i = 0; i < 14; i++) {
@@ -1236,6 +1291,9 @@ export class FightingEngine {
         f.isBlocking = true;
         f.shieldActive = true;
         f.blockLow = false;
+        if (assets.getFighterAssets(f.def.id)?.images?.airBlock) {
+          f.setAnim('airBlock');
+        }
       }
       // Fast-fall: tap Down while falling for a crisp heavier descent
       if (f.state === 'jump' && f.vy > 0 && ctrl.downTap && !f.fastFalling) {
@@ -1295,8 +1353,10 @@ export class FightingEngine {
           f.pushblockCooldown = 14;
           const away = opp.x >= f.x ? 1 : -1;
           opp.vx = away * 680;
+          f.setAnim('pushblock', true);
           this.particles.push({ kind: 'ring', x: f.x + away * 54, y: f.y - 155, r: 30, vr: 18, life: 14, maxLife: 14, color: '#67e8f9' });
           this.spawnSpark(f.x + away * 58, f.y - 155, 'block');
+          this.spawnOptionalVfx('pushblockWave', f.x + away * 54, f.y - 155, { facing: away, size: 200, life: 14, grow: true });
           this.spawnCallout(f.x, f.y - 275, 'PUSH!', '#67e8f9', 1.12);
           this.triggerShake(6, 7);
           sound.play('parry');
@@ -1324,7 +1384,9 @@ export class FightingEngine {
     // Taunt action (36F showoff, cancelable out of last 12F, awards +8 meter if completed cleanly!)
     if (ctrl.tauntTap && f.grounded) {
       const fAssetsT = assets.getFighterAssets(f.def.id);
-      const tAnim = ['selectConfirm', 'victory', 'intro'].find((k) => fAssetsT?.images?.[k]) || 'idle';
+      const tAnim = fAssetsT?.images?.taunt
+        ? 'taunt'
+        : (['selectConfirm', 'victory', 'intro'].find((k) => fAssetsT?.images?.[k]) || 'idle');
       f.state = 'taunt';
       f.tauntTimer = 36;
       f.vx = 0;
@@ -4651,6 +4713,7 @@ export class FightingEngine {
             vx: 0, vy: 0, life: 15, maxLife: 15, color: '#facc15',
           });
           this.triggerShake(13, 14);
+          this.triggerStagePropsImpact(f.x, 1.25, true);
           sound.play('knockdownSlam');
           f.otgHitUsed = false;
           f.knockdownTimer = f.hp <= 0 ? 90 : 38;
@@ -4658,6 +4721,7 @@ export class FightingEngine {
           this.spawnDust(f.x, this.stage.floorY, 10);
           this.spawnSpark(f.x, this.stage.floorY - 22, 'heavy');
           this.triggerShake(9, 10);
+          this.triggerStagePropsImpact(f.x, 1.0, true);
           sound.play('knockdownSlam');
           f.otgHitUsed = false;
           f.knockdownTimer = f.hp <= 0 ? 90 : 34;
@@ -4671,6 +4735,7 @@ export class FightingEngine {
             vx: 0, vy: 0, life: 16, maxLife: 16, color: '#38bdf8',
           });
           this.triggerShake(16, 16);
+          this.triggerStagePropsImpact(f.x, 1.35, true);
           sound.play('knockdownSlam');
           // Prevent infinite re-hook loop: grant fair wakeup and short cast cooldown after slam!
           f.otgHitUsed = true;
@@ -4760,6 +4825,7 @@ export class FightingEngine {
   startWakeupAttack(f) {
     const fAssets = assets.getFighterAssets(f.def.id);
     const key = fAssets?.images?.crouchKick ? 'crouchKick' : 'lightKick';
+    const animKey = fAssets?.images?.wakeupAttack ? 'wakeupAttack' : key;
     const base = getMoveData(f.def, key) || getMoveData(f.def, 'lightKick');
     if (!base) return false;
     f.otgHitUsed = false;
@@ -4769,7 +4835,7 @@ export class FightingEngine {
     f.currentMove = {
       ...base,
       name: 'GET-UP KICK!',
-      anim: key,
+      anim: animKey,
       startup: 6,
       active: 7,
       recovery: 14,
@@ -4786,7 +4852,7 @@ export class FightingEngine {
     f.hasHitCurrentMove = false;
     f.invulnTimer = 20;
     f.vx = f.facing * 120;
-    f.setAnim(key, true);
+    f.setAnim(animKey, true);
     this.spawnDust(f.x, this.stage.floorY, 7);
     this.particles.push({ kind: 'ring', x: f.x, y: this.stage.floorY - 60, r: 26, vr: 14, life: 12, maxLife: 12, color: '#fde047' });
     this.spawnCallout(f.x, f.y - 255, 'GET-UP!', '#fde047', 1.0);
@@ -4925,6 +4991,7 @@ export class FightingEngine {
             f.animFrame = kdMeta ? Math.min(kdMeta.frames - 1, Math.floor(kdMeta.frames * 0.31)) : 2;
             this.triggerShake(10, 12);
             this.spawnDust(f.x, f.y, 10);
+            this.triggerStagePropsImpact(f.x, 1.0, true);
             if (Math.min(f.x - this.stageLeft, this.stageRight - f.x) <= 140) {
               this.spawnStageBurst(f.x, f.y - 16, 14);
             }
@@ -4938,6 +5005,7 @@ export class FightingEngine {
             }
             this.triggerShake(12, 16);
             this.spawnDust(f.x, f.y, 14);
+            this.triggerStagePropsImpact(f.x, 1.4, true);
             if (Math.min(f.x - this.stageLeft, this.stageRight - f.x) <= 140) {
               this.spawnStageBurst(f.x, f.y - 16, 18);
             }
@@ -5169,8 +5237,11 @@ export class FightingEngine {
       for (let j = i - 1; j >= 0; j--) {
         const o = this.projectiles[j];
         if (o.owner !== pr.owner && o.life > 0 && pr.life > 0 && Math.hypot(o.x - pr.x, o.y - pr.y) < o.radius + pr.radius) {
-          this.spawnSpark((o.x + pr.x) / 2, (o.y + pr.y) / 2, 'heavy');
-          this.spawnCallout((o.x + pr.x) / 2, (o.y + pr.y) / 2 - 40, 'CLASH!', '#38bdf8', 0.9);
+          const cx = (o.x + pr.x) / 2;
+          const cy = (o.y + pr.y) / 2;
+          this.spawnSpark(cx, cy, 'heavy');
+          this.spawnOptionalVfx('clashBurst', cx, cy, { size: 180, life: 14, grow: true });
+          this.spawnCallout(cx, cy - 40, 'CLASH!', '#38bdf8', 0.9);
           sound.play('block');
           if (pr.kind === 'superStar' && o.kind !== 'superStar') {
             o.life = 0;
@@ -5970,6 +6041,7 @@ export class FightingEngine {
     this.hitstop = 10;
     this.triggerShake(9, 10);
     this.spawnSpark(ix, iy, 'flash');
+    this.spawnOptionalVfx('clashBurst', ix, iy, { size: 220, life: 16, grow: true });
     this.particles.push({ kind: 'ring', x: ix, y: iy, r: 30, vr: 18, life: 14, maxLife: 14, color: '#fde047' });
     this.particles.push({ kind: 'ring', x: ix, y: iy, r: 18, vr: 12, life: 12, maxLife: 12, color: '#ffffff' });
     this.spawnCallout(ix, iy - 65, 'CLASH!', '#fde047', 1.25);
@@ -6148,8 +6220,7 @@ export class FightingEngine {
         defender.isBlocking = false;
         defender.shieldActive = false;
         defender.stunTimer = 0;
-        const dAssets = assets.getFighterAssets(defender.def.id);
-        defender.setAnim(dAssets?.images?.parry ? 'parry' : 'block', true);
+        defender.setAnim(defender.blockLow ? 'parryLow' : 'parry', true);
         defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + Math.round(15 * defLastStand));
         defender.flashTimer = 12;
         defender.flashMax = 12;
@@ -6166,6 +6237,7 @@ export class FightingEngine {
         }
         this.hitstop = Math.max(12, (move.hitstop || 5) + 6);
         this.spawnSpark(impactX, impactY, 'flash');
+        this.spawnOptionalVfx('parryFlash', impactX, impactY, { size: 210, life: 16, grow: true });
         this.spawnCallout(defender.x, defender.y - 295, 'PARRY!', '#fde047', 1.35);
         this.particles.push({ kind: 'ring', x: impactX, y: impactY, r: 40, vr: 18, life: 16, maxLife: 16, color: '#ffffff' });
         this.particles.push({ kind: 'ring', x: impactX, y: impactY, r: 62, vr: 12, life: 20, maxLife: 20, color: '#fde047' });
@@ -6186,6 +6258,8 @@ export class FightingEngine {
       if (!isAirBlock) {
         defender.state = 'block';
         defender.setAnim(defender.blockLow ? 'crouchBlock' : 'block', true);
+      } else if (assets.getFighterAssets(defender.def.id)?.images?.airBlock) {
+        defender.setAnim('airBlock', true);
       }
 
       // Blocked normal: 0 meter on blocked projectiles/snipe beam, 25% on blocked melee!
@@ -6350,6 +6424,9 @@ export class FightingEngine {
     const isOTG = defender.state === 'knockdown';
     if (isOTG) {
       defender.otgHitUsed = true;
+      if (attacker.state === 'attack' && attacker.currentMove?.height === 'low' && assets.getFighterAssets(attacker.def.id)?.images?.otgStomp) {
+        attacker.setAnim('otgStomp', true);
+      }
       const otgOffY = attacker.currentMove?.superKind === 'boxBoxPitStop' ? 128 : 88;
       this.spawnCallout(impactX, impactY - otgOffY, 'OTG!', '#38bdf8', 0.98);
     }
@@ -6505,6 +6582,21 @@ export class FightingEngine {
     this.triggerShake(isSpiral ? 15 : (sparkType === 'heavy' || sparkType === 'saber' ? 9 : 4), isSpiral ? 16 : (sparkType === 'heavy' || sparkType === 'saber' ? 11 : 6));
     this.spawnSpark(impactX, impactY, isSpiral ? 'heavy' : sparkType);
     const isHeavyImpact = isSpiral || !!move.knockdown || sparkType === 'heavy' || sparkType === 'saber';
+    if (isHeavyImpact) {
+      this.triggerStagePropsImpact(impactX, isSpiral ? 1.3 : 1.0, !!move.knockdown);
+    }
+    if (charge >= 0.85 || (isCounter && isHeavyImpact)) {
+      const cutInImg = assets.getFighterCutIn(attacker.def.id);
+      if (cutInImg) {
+        this.heavyCutIn = {
+          fighter: attacker,
+          img: cutInImg,
+          timer: 14,
+          maxTimer: 14,
+          label: charge >= 0.85 ? 'MAX CHARGE!' : 'COUNTER!',
+        };
+      }
+    }
     const nearCorner = Math.min(defender.x - this.stageLeft, this.stageRight - defender.x) <= 140;
     if (isHeavyImpact && nearCorner) {
       this.spawnStageBurst(defender.x, impactY, 14);
@@ -6590,6 +6682,7 @@ export class FightingEngine {
     this.koAge = 0;
     this.koSeed = Math.floor(Math.random() * 10000);
     this.superFlashTimer = 0;
+    this.spawnOptionalVfx('koBurst', this.koImpactX, this.koImpactY, { size: 380, life: 32, grow: true });
     this.bannerText = 'K.O.!';
     this.bannerSub = '';
     this.bannerColor = '#ff4d4d';
@@ -6763,6 +6856,13 @@ export class FightingEngine {
       color: colors[0],
     });
 
+    // Optional shared hit spark VFX overlay (zero-cost no-op unless registered in assets.sfxImages)
+    if (type === 'heavy' || type === 'saber' || type === 'saberRed') {
+      this.spawnOptionalVfx('hitSparkHeavy', x, y, { size: 170, life: 12, grow: true });
+    } else if (type === 'light') {
+      this.spawnOptionalVfx('hitSparkLight', x, y, { size: 120, life: 10, grow: true });
+    }
+
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
       const spd = (type === 'heavy' || type === 'saber' || type === 'flash' ? 320 : 210) + Math.random() * 260;
@@ -6777,6 +6877,137 @@ export class FightingEngine {
         streak: true,
       });
     }
+  }
+
+  // Spawn an optional shared VFX sprite/strip if registered & loaded in assets.sfxImages.
+  // Returns false cleanly with zero overhead/404s when absent.
+  spawnOptionalVfx(key, x, y, opts = {}) {
+    const img = assets.getSfxImage(key);
+    if (!img) return false;
+    const life = opts.life || 16;
+    this.superEffects.push({
+      kind: 'optionalVfx',
+      key,
+      x,
+      y,
+      facing: opts.facing || 1,
+      size: opts.size || 220,
+      angle: opts.angle || 0,
+      alpha: opts.alpha ?? 0.92,
+      additive: opts.additive !== false,
+      grow: !!opts.grow,
+      frames: opts.frames || 0,
+      singleImage: !!opts.singleImage,
+      life,
+      maxLife: life,
+    });
+    return true;
+  }
+
+  // Notify optional stage destructibles & reaction props of nearby heavy hits/knockdowns/slams.
+  // Strictly visual juice — never blocks hits or movement.
+  triggerStagePropsImpact(x, power = 1, isSlam = false) {
+    if (!this.destructibles.length && !this.reactionProps.length) return;
+    const floor = this.stage?.floorY ?? GAME_CONFIG.floorY;
+    for (const d of this.destructibles) {
+      if (d.state >= 2) continue;
+      const radius = d.radius ?? 170;
+      if (Math.abs(d.x - x) > radius) continue;
+      d.hp = Math.max(0, (d.hp ?? 2) - 1);
+      const nextState = d.hp <= 0 ? 2 : (d.hp < (d.maxHp ?? 2) ? 1 : 0);
+      if (nextState !== d.state) {
+        d.state = nextState;
+        this.spawnDust(d.x, floor, 8);
+        this.spawnSpark(d.x, floor - (d.h || 80) * 0.5, nextState === 2 ? 'heavy' : 'light');
+        this.triggerShake(nextState === 2 ? 6 : 4, nextState === 2 ? 8 : 5);
+      }
+      d.shakeTimer = 10;
+    }
+    for (const rp of this.reactionProps) {
+      const radius = rp.radius ?? 260;
+      if (Math.abs(rp.x - x) > radius) continue;
+      rp.rattleTimer = Math.max(rp.rattleTimer || 0, isSlam ? 26 : 18);
+      rp.rattleAmp = Math.max(rp.rattleAmp || 0, (isSlam ? 9 : 5) * power);
+    }
+  }
+
+  drawStageProps() {
+    if (!this.destructibles.length && !this.reactionProps.length) return;
+    const layers = assets.getStageLayers(this.stage?.id);
+    if (!layers) return;
+    const ctx = this.ctx;
+    const floor = this.stage?.floorY ?? GAME_CONFIG.floorY;
+    for (const rp of this.reactionProps) {
+      const img = layers.reactionProps?.[rp.id];
+      if (!img || !img.naturalWidth) continue;
+      const w = rp.w || img.naturalWidth;
+      const h = rp.h || img.naturalHeight;
+      const y = rp.y ?? floor;
+      let ox = 0;
+      let oy = 0;
+      if (rp.rattleTimer > 0) {
+        const decay = rp.rattleTimer / 26;
+        ox = Math.sin(this.frameCount * 1.9 + rp.x) * (rp.rattleAmp || 5) * decay;
+        oy = -Math.abs(Math.cos(this.frameCount * 1.5 + rp.x)) * (rp.rattleAmp || 5) * 0.5 * decay;
+      }
+      ctx.drawImage(img, rp.x - w * 0.5 + ox, y - h + oy, w, h);
+    }
+    for (const d of this.destructibles) {
+      const bucket = layers.destructibles?.[d.id];
+      if (!bucket) continue;
+      const key = d.state === 2 ? 'debris' : d.state === 1 ? 'cracked' : 'intact';
+      const img = bucket[key] || bucket.intact;
+      if (!img || !img.naturalWidth) continue;
+      const w = d.w || img.naturalWidth;
+      const h = d.h || img.naturalHeight;
+      const ox = d.shakeTimer > 0 ? Math.sin(this.frameCount * 2.4 + d.x) * 4 * (d.shakeTimer / 10) : 0;
+      ctx.drawImage(img, d.x - w * 0.5 + ox, floor - h, w, h);
+    }
+  }
+
+  drawHeavyCutIn() {
+    const hc = this.heavyCutIn;
+    if (!hc || !hc.img || !hc.img.naturalWidth || hc.timer <= 0) return;
+    const ctx = this.ctx;
+    const W = GAME_CONFIG.width;
+    const f = hc.fighter;
+    const isP1 = f.slot === 1;
+    const side = isP1 ? 1 : -1;
+    const t = 1 - hc.timer / Math.max(1, hc.maxTimer || 14);
+    const slide = t < 0.2 ? 1 - Math.pow(1 - t / 0.2, 3) : t > 0.72 ? 1 - (t - 0.72) / 0.28 : 1;
+    const bandTop = 185;
+    const bandH = 128;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, slide * 0.90);
+    ctx.translate((1 - slide) * (-side * 340), 0);
+    ctx.beginPath();
+    ctx.moveTo(-40, bandTop);
+    ctx.lineTo(W + 40, bandTop - 16 * side);
+    ctx.lineTo(W + 40, bandTop + bandH - 16 * side);
+    ctx.lineTo(-40, bandTop + bandH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    const pSize = 185;
+    const px = isP1 ? 210 : W - 210;
+    const py = bandTop + bandH * 0.5 + 8;
+    ctx.save();
+    ctx.translate(px, py);
+    if (!isP1) ctx.scale(-1, 1);
+    ctx.drawImage(hc.img, -pSize * 0.5, -pSize * 0.52, pSize, pSize);
+    ctx.restore();
+    ctx.restore();
+    ctx.strokeStyle = f.def?.accent || '#fde047';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-40, bandTop);
+    ctx.lineTo(W + 40, bandTop - 16 * side);
+    ctx.moveTo(-40, bandTop + bandH);
+    ctx.lineTo(W + 40, bandTop + bandH - 16 * side);
+    ctx.stroke();
+    ctx.restore();
   }
 
   spawnDust(x, y, count = 5) {
@@ -8619,6 +8850,9 @@ export class FightingEngine {
       ctx.restore();
     }
 
+    // Optional stage destructibles & reaction props (purely visual, no-op when empty)
+    this.drawStageProps();
+
     // Ground shadows
     if (this.p1 && this.p2) {
       this.drawShadow(this.p1);
@@ -9079,6 +9313,11 @@ export class FightingEngine {
 
     ctx.restore();
 
+    // Optional heavy-hit / counter-heavy cut-in flash (zero-cost no-op unless cutIn asset is loaded)
+    if (this.heavyCutIn) {
+      this.drawHeavyCutIn();
+    }
+
     // Screen-space Arcade Super Freeze + Diagonal Portrait Cut-In Banner!
     if (this.superFlashTimer > 0 && this.superFlashOwner) {
       this.drawSuperCutIn(this.superFlashOwner);
@@ -9197,6 +9436,13 @@ export class FightingEngine {
     // Clip speed lines & fighter portrait cleanly inside the angled ribbon
     ctx.save();
     ctx.clip();
+    const bannerImg = assets.getSfxImage('superFlashBanner');
+    if (bannerImg && bannerImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.drawImage(bannerImg, -60, bandTop - 30, W + 120, bandH + 60);
+      ctx.restore();
+    }
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
     ctx.lineWidth = 3;
     for (let i = 0; i < 16; i++) {
@@ -9209,7 +9455,7 @@ export class FightingEngine {
     }
 
     const fAssets = assets.getFighterAssets(f.def.id);
-    const pImg = fAssets?.portrait;
+    const pImg = assets.getFighterCutIn(f.def.id) || fAssets?.portrait;
     if (pImg && pImg.complete && pImg.naturalWidth > 0) {
       const pSize = 290;
       const px = isP1 ? 235 : W - 235;
@@ -11501,6 +11747,27 @@ export class FightingEngine {
           ctx.fill();
         }
         ctx.drawImage(img, -sz * 0.45, -h * 0.5, sz, h);
+      }
+    } else if (fx.kind === 'optionalVfx') {
+      const img = assets.getSfxImage(fx.key);
+      if (img && img.naturalWidth > 0) {
+        const p = Math.max(0, Math.min(0.999, 1 - fx.life / Math.max(1, fx.maxLife)));
+        const sz = (fx.size || 220) * (fx.grow ? (0.72 + p * 0.55) : (0.85 + p * 0.30));
+        ctx.translate(fx.x, fx.y);
+        ctx.scale(fx.facing || 1, 1);
+        if (fx.angle) ctx.rotate(fx.angle);
+        if (fx.additive !== false) ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.max(0, (1 - p) * (fx.alpha ?? 0.92));
+        // Auto-detect horizontal strip (aspect >= 2.5) vs single radial/burst sprite
+        if (img.width >= img.height * 2.5 && !fx.singleImage) {
+          const frames = fx.frames || Math.max(1, Math.round(img.width / Math.max(1, img.height)));
+          const cw = img.width / frames;
+          const fi = Math.min(frames - 1, Math.floor(p * frames));
+          ctx.drawImage(img, fi * cw, 0, cw, img.height, -sz * 0.5, -sz * 0.5, sz, sz);
+        } else {
+          const h = sz * (img.height / Math.max(1, img.width));
+          ctx.drawImage(img, -sz * 0.5, -h * 0.5, sz, h);
+        }
       }
     } else if (fx.kind === 'fighterFxStrip') {
       const fAssets = assets.getFighterAssets(fx.fighterId);
