@@ -38,6 +38,7 @@ from .catalog import (
     PARALLAX_ROLES,
     PORTRAIT_SPEC,
     SHARED_VFX_PACK,
+    SMASH_V2_PACK_KEYS,
     VN_EXPRESSIONS,
     WIDE_STAGE_PRESETS,
     build_ambient_crowd_prompt,
@@ -229,14 +230,16 @@ def _maybe_build_dashboard(
 
 
 def _select_fighter_moves(args: argparse.Namespace) -> List[Dict[str, object]]:
+    by_key = {str(m["key"]): m for m in FIGHTER_MOVES}
     selected: List[Dict[str, object]] = list(FIGHTER_MOVES)
-    if getattr(args, "smash_v2", False):
+    if getattr(args, "smash_v2_pack", False):
+        selected = [by_key[k] for k in SMASH_V2_PACK_KEYS if k in by_key]
+    elif getattr(args, "smash_v2", False):
         selected = [m for m in selected if m.get("smashV2")]
     elif args.core_only:
         selected = [m for m in selected if m.get("core")]
     if args.moves:
         want = set(_parse_csv(args.moves))
-        by_key = {str(m["key"]): m for m in FIGHTER_MOVES}
         unknown = sorted(want - set(by_key.keys()))
         if unknown:
             raise ValueError(f"Unknown move key(s): {', '.join(unknown)}")
@@ -353,6 +356,7 @@ def cmd_fighter(args: argparse.Namespace) -> int:
             "routing": routing,
             "estimate": estimate,
             "sample_prompts": sample_prompts,
+            "note": "Fighter Ultimate finisher is generated separately via `studio.py ultimate`.",
         }
         result = format_job_result(
             kind="fighter",
@@ -1954,7 +1958,8 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--age", choices=sorted(FIGHTER_AGE_OPTIONS.keys()), default="adult")
     pf.add_argument("--target-height", type=int, default=0)
     pf.add_argument("--core-only", action="store_true")
-    pf.add_argument("--smash-v2", action="store_true", help="Generate just the 22 new Smash V2 moves (all 4 Air Specials, tilts, dash attack, 3-hit jab, full 5 airs, 4 directional throws, pummel, double jump, fastFall & bounces)")
+    pf.add_argument("--smash-v2", action="store_true", help="Generate just the Smash V2 expansion & renamed moves (incl. 4 Air Specials, tilts, dash attack, 3-hit jab, full airs, grab/throws, chargeHold & bounces)")
+    pf.add_argument("--smash-v2-pack", action="store_true", help="Generate the full lean zero-duplicate Smash V2 fighter pack (63 sheets; keeps both quick tilts and distinct straining/multi-hit Charged Smash attacks; Ultimate is separate)")
     pf.add_argument("--archetype", default="", help="Override playstyle archetype (auto-loaded for existing 10 family fighters)")
     pf.add_argument("--fighting-style", default="", help="Custom description of how this fighter moves/attacks (prevents generic karate clones)")
     pf.add_argument("--posture", default="", help="Custom idle posture & energy description")
