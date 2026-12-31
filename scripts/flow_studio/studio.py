@@ -56,6 +56,7 @@ from .catalog import (
     build_vn_portrait_prompt,
     build_wide_stage_prompt,
     get_grid_for_frame_count,
+    resolve_persona,
     sanitize_filename,
 )
 from .dashboard import build_review_dashboard
@@ -229,7 +230,9 @@ def _maybe_build_dashboard(
 
 def _select_fighter_moves(args: argparse.Namespace) -> List[Dict[str, object]]:
     selected: List[Dict[str, object]] = list(FIGHTER_MOVES)
-    if args.core_only:
+    if getattr(args, "smash_v2", False):
+        selected = [m for m in selected if m.get("smashV2")]
+    elif args.core_only:
         selected = [m for m in selected if m.get("core")]
     if args.moves:
         want = set(_parse_csv(args.moves))
@@ -314,12 +317,22 @@ def cmd_fighter(args: argparse.Namespace) -> int:
     )
     routing = _routing_preview(args, args.max_retries)
 
+    persona = resolve_persona(
+        args.id,
+        archetype=getattr(args, "archetype", ""),
+        fighting_style=getattr(args, "fighting_style", ""),
+        posture=getattr(args, "posture", ""),
+        signature_props=getattr(args, "props", ""),
+        strengths=getattr(args, "strengths", ""),
+        weaknesses=getattr(args, "weaknesses", ""),
+    )
+
     if is_plan_only:
         sample_prompts: Dict[str, str] = {
             "reference_sprite": build_reference_sprite_prompt(args.name, args.age, args.style, args.notes),
         }
         if selected_moves:
-            sample_prompts["first_move"] = build_move_sheet_prompt(args.name, selected_moves[0], args.age, args.style)
+            sample_prompts["first_move"] = build_move_sheet_prompt(args.name, selected_moves[0], args.age, args.style, persona=persona)
         if args.include_portraits:
             sample_prompts["portrait"] = build_portrait_prompt(args.name, args.age, args.style, args.notes)
         if args.include_vn and VN_EXPRESSIONS:
@@ -330,6 +343,7 @@ def cmd_fighter(args: argparse.Namespace) -> int:
             sample_prompts["fx_first"] = build_fx_prop_prompt(args.name, fx_props[0], f"{args.name} signature effect", style=args.style)
 
         outputs = {
+            "persona": persona,
             "out_dir": _repo_rel(out_dir),
             "target_height": target_h,
             "ref_sprite_exists": ref_path.exists(),
@@ -526,7 +540,7 @@ def cmd_fighter(args: argparse.Namespace) -> int:
             frames_n = int(move["frames"])
             grid = get_grid_for_frame_count(frames_n)
             _log(f"[{key}] Generating {frames_n}f ({grid['cols']}x{grid['rows']}) via volume tier...", args)
-            prompt = build_move_sheet_prompt(args.name, move, args.age, args.style)
+            prompt = build_move_sheet_prompt(args.name, move, args.age, args.style, persona=persona)
             raw_sheet = client.generate_image(
                 prompt,
                 reference_images=[ref_path],
@@ -557,6 +571,7 @@ def cmd_fighter(args: argparse.Namespace) -> int:
                     raw_sheet,
                     grid,
                     max_sheet_retries=args.max_retries,
+                    persona=persona,
                     max_cell_repairs=args.max_cell_repairs,
                     target_height=target_h,
                     fighter_name=args.name,
@@ -1939,6 +1954,13 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--age", choices=sorted(FIGHTER_AGE_OPTIONS.keys()), default="adult")
     pf.add_argument("--target-height", type=int, default=0)
     pf.add_argument("--core-only", action="store_true")
+    pf.add_argument("--smash-v2", action="store_true", help="Generate just the 22 new Smash V2 moves (all 4 Air Specials, tilts, dash attack, 3-hit jab, full 5 airs, 4 directional throws, pummel, double jump, fastFall & bounces)")
+    pf.add_argument("--archetype", default="", help="Override playstyle archetype (auto-loaded for existing 10 family fighters)")
+    pf.add_argument("--fighting-style", default="", help="Custom description of how this fighter moves/attacks (prevents generic karate clones)")
+    pf.add_argument("--posture", default="", help="Custom idle posture & energy description")
+    pf.add_argument("--props", default="", help="Custom signature props / visual flair")
+    pf.add_argument("--strengths", default="", help="Matchup strengths")
+    pf.add_argument("--weaknesses", default="", help="Exploitable matchup weaknesses")
     pf.add_argument("--moves", default="", help="Comma-separated manifest keys")
     pf.add_argument("--notes", default="")
     pf.add_argument("--accent-color", default="#f59e0b")

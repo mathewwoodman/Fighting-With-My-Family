@@ -147,6 +147,7 @@ def run_qa_with_repair(
     fighter_name: str = "Fighter",
     age: str = "adult",
     style: str = DEFAULT_ART_STYLE,
+    persona: Optional[Dict[str, str]] = None,
 ) -> Dict[str, object]:
     """Run QA review on raw_sheet with targeted single-frame repair and sheet retry fallback.
 
@@ -258,7 +259,7 @@ def run_qa_with_repair(
         sheet_attempt += 1
         if max_sheet_retries >= 1 and sheet_attempt >= max_sheet_retries:
             escalated = True
-        retry_prompt = build_move_sheet_prompt(fighter_name, move, age, style, fix_instructions=fix_text)
+        retry_prompt = build_move_sheet_prompt(fighter_name, move, age, style, fix_instructions=fix_text, persona=persona)
         current_sheet = _generate_sheet(client, retry_prompt, ref_path, sheet_aspect, sheet_attempt, max_sheet_retries)
         qa = _run_qa(client, move, ref_path, current_sheet, total_frames)
         qa_history.append({"kind": "sheet_retry", "attempt": sheet_attempt, "escalated": escalated, **qa})

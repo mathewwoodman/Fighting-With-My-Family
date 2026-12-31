@@ -168,7 +168,142 @@ FIGHTER_MOVES: List[Dict[str, object]] = [
     {"key": "turnAround", "title": "Turn Around", "frames": 4, "fps": 16, "loop": False, "combat": False, "core": False, "tier": "volume", "direction": "East (Right) -> West (Left)", "action": "2D fighting game snappy pivot turn-around animation: starts facing right (East) in combat guard, pivots swiftly across the hips and feet in a tight grounded spin, and finishes in an identical balanced combat guard facing left (West)"},
     {"key": "otgStomp", "title": "OTG Ground Stomp", "frames": 8, "fps": 16, "loop": False, "combat": True, "core": False, "tier": "volume", "direction": "East (Right)", "action": "2D martial-arts fighting game off-the-ground (OTG) stomp/low axe kick: raises lead knee high with taut torso coil, drives heel ruthlessly straight down onto the ground baseline directly in front of the fighter with crisp downward impact lines and pebble-shock energy, then snaps cleanly back to combat guard"},
     {"key": "special2_part2", "title": "Side Special Follow-Up (Part 2)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "tier": "volume", "direction": "East (Right)", "action": "2D martial-arts fighting game Side Special Part 2 follow-up finisher: picks up smoothly from the extended lunging finish of Side Special, pivots hips explosively into a devastating secondary hook/kick/lunge finisher with sharp speed smears, brief heroic hold at peak impact, and crisp recovery back to guard"},
+    # --- Smash V2 Expansion (all 4 Air Specials, tilts, dash attack, 3-hit jab, full 5-air kit, 4 directional throws, pummel, movement & bounces) ---
+    {"key": "dashAttack", "title": "Dash Attack (Running Lunge)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Explosive Smash-style running dash attack uniquely styled to THIS fighter's persona (e.g. lunging shoulder tackle, sliding strike, tripping lunge, or charging burst) exploding out of a sprint with strong forward momentum, crisp impact hold, and snappy skid recovery"},
+    {"key": "jabCombo", "title": "3-Hit Neutral Jab Combo", "frames": 12, "fps": 18, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Snappy 3-hit Smash-style neutral combo chain (1-2-3 finisher!) styled uniquely to THIS fighter's personality & signature hands/props: quick light starter (F1-4), brisk stepping follow-up (F5-8), and sharp launching finisher (F9-12) recovering to guard"},
+    {"key": "sideTilt", "title": "Forward Tilt (Quick Poke)", "frames": 10, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Fast, long-reach Smash-style Forward Tilt poke uniquely matching THIS fighter's body language & tools (horizontal reach straight ahead at chest height, clean snap out, swift retraction back to guard)"},
+    {"key": "upTilt", "title": "Up Tilt (Anti-Air Launcher)", "frames": 10, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Snappy Smash-style Up Tilt anti-air juggle starter uniquely styled to THIS fighter: coils low, sweeps/strikes boldly straight upward in a high overhead arc to pop opponents skyward, crisp landing recovery"},
+    {"key": "downTilt", "title": "Down Tilt (Low Trip Poke)", "frames": 10, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Quick crouched Smash-style Down Tilt low poke/sweep uniquely styled to THIS fighter: drops low along the turf baseline, shoots a slick ankle-level strike forward to trip opponents into combo follow-ups, snaps back crouched"},
+    {"key": "neutralAir", "title": "Neutral Air (NAir)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Mid-air Smash-style Neutral Air (NAir) suspended off the ground baseline — uniquely styled to THIS fighter (spinning kick, body check, wide prop twirl, or flying pose) hitting cleanly around the fighter in mid-air with zero ground contact"},
+    {"key": "upAir", "title": "Up Air (UAir Juggle)", "frames": 10, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Mid-air Smash-style Up Air (UAir) juggle strike suspended off the ground baseline — uniquely styled to THIS fighter: whips upward overhead (bicycle kick, rising swing, upward burst, or high swipe) to keep launched opponents airborne"},
+    {"key": "downAir", "title": "Down Air (DAir Turf Spike)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Dramatic mid-air Smash-style Down Air (DAir) meteor spike suspended off the ground baseline — uniquely styled to THIS fighter: coils overhead, then slams both feet, fist, or signature prop straight downward to spike enemies into a huge ground bounce"},
+    {"key": "airSpecialNeutral", "title": "Air Special (Neutral)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Mid-air version of THIS fighter's Neutral Special suspended cleanly off the ground baseline: distinctly airborne posture, slight aerial recoil/stall, unique signature persona prop/motion matching their Neutral Special"},
+    {"key": "airSpecialSide", "title": "Air Special (Side)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Mid-air horizontal version of THIS fighter's Side Special suspended off the ground baseline: flying forward lunge/burst/dash-attack version with dynamic air momentum and signature persona flair"},
+    {"key": "airSpecialUp", "title": "Air Special (Up Recovery)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Explosive mid-air rising Up Special recovery move suspended off the ground baseline: dramatic upward launch/propulsion uniquely matching THIS fighter's persona & signature props, apex pause, and safe descending fall pose"},
+    {"key": "airSpecialDown", "title": "Air Special (Down Drop / Stall)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Dramatic mid-air Down Special uniquely matching THIS fighter's persona: aerial stall, diving slam, counter stance, or dropping trap/gadget release straight downward while suspended off the ground baseline"},
+    {"key": "pummel", "title": "Grab Pummel", "frames": 8, "fps": 18, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Solo quick grab-pummel strike (NO second character drawn!): holding an unseen opponent right in front with one hand, delivers a snappy short knee, headbutt, elbow, or signature jab uniquely matching THIS fighter's persona, returning to grabbing hold"},
+    {"key": "forwardThrow", "title": "Forward Throw", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Solo Smash-style Forward Throw (NO second character drawn!): grips an unseen opponent at chest height, leans back to coil, then violently launches/shoves them forward (East) across the arena with persona-specific flair"},
+    {"key": "backThrow", "title": "Back Throw", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right) -> West (Left)", "action": "Solo Smash-style Back Throw (NO second character drawn!): grabs an unseen opponent in front, pivots/suplexes sharply backward to hurl them aggressively behind (West), finishing with expressive follow-through"},
+    {"key": "upThrow", "title": "Up Throw", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Solo Smash-style Up Throw (NO second character drawn!): crouches low gripping an unseen opponent, then rockets upright launching them straight up into the sky for an aerial juggle follow-up"},
+    {"key": "downThrow", "title": "Down Throw", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Solo Smash-style Down Throw (NO second character drawn!): hoists an unseen opponent slightly overhead, then slams them ruthlessly straight down onto the ground baseline directly in front to bounce them upward into a combo"},
+    {"key": "shieldGrab", "title": "Out-of-Shield Grab", "frames": 8, "fps": 18, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Snappy Smash-style Shield Grab (NO second character drawn!): snaps directly out of a tight defensive block stance into a rapid lunging two-handed grab reach straight forward (East), brief hold, and clean retract"},
+    {"key": "doubleJump", "title": "Mid-Air Double Jump", "frames": 8, "fps": 16, "loop": False, "combat": False, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Crisp Smash-style mid-air double jump suspended cleanly off the ground baseline uniquely styled to THIS fighter (snappy mid-air tuck flip, athletic knee-pump hop, buoyant twirl, or heavy power-hop) with subtle air-ring energy cue at the feet"},
+    {"key": "fastFall", "title": "Fast-Fall Drop", "frames": 6, "fps": 16, "loop": True, "combat": False, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Focused mid-air fast-fall drop pose suspended off the ground baseline: tucked athletic dive downward with upward-streaming hair/clothes showing crisp falling speed, ready to land instantly into ground combat"},
+    {"key": "groundBounce", "title": "Ground Bounce Reaction", "frames": 8, "fps": 16, "loop": False, "combat": False, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Dynamic Smash-style turf/ground-bounce hit reaction: slams flat back-first onto the baseline (F1-2), squashes on impact, then springs violently upward off the turf in a dazed tumbling arc (F3-8) setting up juggle combos"},
+    {"key": "wallBounce", "title": "Corner Wall Bounce Reaction", "frames": 8, "fps": 16, "loop": False, "combat": False, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Dramatic corner wall-bounce hit reaction: splats forcefully back-first against an invisible vertical wall on the right edge (F1-2), brief stunned squash, then rebounds forward into mid-air tumbling helplessly left (F3-8)"},
 ]
+
+# ---------------------------------------------------------------------------
+# Authentic Per-Fighter Persona, Fighting-Style & Matchup Profiles
+# (Prevents every character feeling like "the same fighter in a different skin"!)
+# ---------------------------------------------------------------------------
+FIGHTER_PERSONA_PROFILES: Dict[str, Dict[str, str]] = {
+    "mat": {
+        "archetype": "ALL-ROUNDER",
+        "posture": "Relaxed cool-dad ready stance, slightly angled shoulders, playful confident grin, balanced knees.",
+        "fightingStyle": "Crisp cinematic nerd-dad brawler blending flowing Jedi-like sword arcs, bouncy Pokémon trainer flicks, and snappy street punches/kicks — fluid, versatile, never stiff karate.",
+        "signatureProps": "glowing blue/green lightsaber flashes on heavy swings, quick red-white Pokéball toss motions",
+        "strengths": "Strong balanced toolkit, great mid-range pokes, reflects projectiles, fast comeback Gear 2 bursts.",
+        "weaknesses": "No extreme armor or top-tier sprint speed; slight recovery on missed heavy saber swings.",
+    },
+    "paul": {
+        "archetype": "ALL-ROUNDER",
+        "posture": "Broad-chested boastful heavyweight-dad swagger, fists up proudly, Aston Villa scarf flowing slightly.",
+        "fightingStyle": "Old-school theatrical wrestling & Sunday-dad showman — booming big boots, dramatic flexing hooks, passport-stamp slams, comic tantrum stomps, heavy hip-driven throws.",
+        "signatureProps": "classic claret-and-blue Aston Villa scarf movement, dramatic wrestling big-boot extension, oversized passport/cup gestures",
+        "strengths": "Heavy chunk damage, huge reach on kicks/big boot, strong upward anti-air lift, forgiving health.",
+        "weaknesses": "Slower startup and walk speed; bigger hurtbox makes him easier to juggle by fast rushdown.",
+    },
+    "andrew": {
+        "archetype": "ZONER",
+        "posture": "Practical steady dad/DIY stance, slightly leaning back eyeing spacing, focused calm expression.",
+        "fightingStyle": "Grounded cricket-and-DIY craftsman — cricket-bat straight drives, heavy toolbox slams, snappy wrench uppercuts, measured bowling windups, crisp tactical pokes.",
+        "signatureProps": "red/silver toolbox, sturdy wrench swing, cricket bouncer delivery arm, tiny colorful bricks",
+        "strengths": "Controls space with tricky floor traps/hazards, safe mid-long reach, tough durable defense.",
+        "weaknesses": "Slow windups up close and sluggish burst mobility when rushed down inside his blind spot.",
+    },
+    "britt": {
+        "archetype": "ZONER",
+        "posture": "Poised playful pop-concert bounce on the balls of her feet, bright expressive smile, dynamic hair toss.",
+        "fightingStyle": "Dramatic stage-performer & nautical flair — sweeping ribbon spins, flashy camera-flash pauses, spinning bear-hug throws, stylish high kicks with theatrical follow-through.",
+        "signatureProps": "streaming concert ribbons, glinting flash camera snap, heavy iron anchor toss momentum",
+        "strengths": "Huge stage control, returning anchor pressure, great anti-air ribbon spin, sneaky counter.",
+        "weaknesses": "Lighter health and vulnerable recovery if the anchor is dodged at close range.",
+    },
+    "robin": {
+        "archetype": "SPEEDSTER",
+        "posture": "Springy restless young striker bouncing constantly on toes, low center of gravity, cheeky grin.",
+        "fightingStyle": "Pure street-football dynamo — every single kick is a snappy volley, heel-flick, bicycle kick, or slide tackle! Quick darting feints, scrappy fast elbows/shoulder barges, acrobatic flips.",
+        "signatureProps": "red-and-white football touches, grass-skimming slide tackle lean, soaring overhead bicycle kick",
+        "strengths": "Blazing speed, tiny hard-to-hit hurtbox, double jump mobility, relentless rushdown combos.",
+        "weaknesses": "Lowest health on the roster, light weight (launches farther on big hits), short poking range.",
+    },
+    "janice": {
+        "archetype": "SPEEDSTER",
+        "posture": "Brisk upright no-nonsense glide on her toes, energetic tidy posture, raised chin & sparkling focus.",
+        "fightingStyle": "Whirlwind housekeeper-meets-ski-racer — agile slalom leans, crisp sweeping mop/broom wide arcs, snappy flicking jabs, dizzying turbo-spins, buoyant cork-pop energy.",
+        "signatureProps": "sweeping mop spin arc, turbo vacuum lunge posture, twin ski-slalom carving leans",
+        "strengths": "Slippery horizontal movement, huge low sweeps, relentless chip & shield pressure.",
+        "weaknesses": "Fragile health bar and vulnerable if caught mid-spin by heavy armor or uppercuts.",
+    },
+    "dale": {
+        "archetype": "POWER TANK",
+        "posture": "Heavy wide-legged pub-brawler anchor stance, chin tucked, massive forearms ready to swing.",
+        "fightingStyle": "Unstoppable docklands bruiser & angler — booming looping haymakers, thunderous chest-bump slams, cannonball belly dives, sweeping heavy fishing-rod hooks, earth-shaking stomps.",
+        "signatureProps": "heavy curved fishing rod hook swing, foaming pint uppercut flourish, massive cannonball tuck",
+        "strengths": "Highest health in the game, monster hit-for-hit damage, armored uppercut, scary corner kill power.",
+        "weaknesses": "Slowest movement, longest recovery windows, huge easy-to-combo hurtbox against agile zoners.",
+    },
+    "catherine": {
+        "archetype": "COMPANION / SUSTAIN",
+        "posture": "Light bouncy upright poise with warm protective energy, graceful quick footwork, cheerful determination.",
+        "fightingStyle": "Sprightly Irish-jig footwork & tidy whirlwind — crisp tapping jig kicks, fast soapy slap-flurry jabs, snappy rising jig uppercuts, deft protective parries and graceful dodges.",
+        "signatureProps": "yellow marigold glove flicks, bubbly soap sweep arcs, quick Irish-jig hopping steps",
+        "strengths": "Great sustain/guard recovery, projectile reflect, super clean anti-air & nimble corner escapes.",
+        "weaknesses": "Lower raw single-hit damage; needs multi-hit strings and outplays to close out tanks.",
+    },
+    "sebastian": {
+        "archetype": "PRECISION SNIPER",
+        "posture": "Composed poised golfer stance, feet measured square, eyes locked onto the target like lining up a birdie.",
+        "fightingStyle": "Pinpoint golf-swing precision — every swing, tilt, and aerial rotates smoothly through the hips like a clean iron shot, wedge flip, crisp chip poke, or dramatic pin-flag sweep!",
+        "signatureProps": "sleek steel golf club arc, sharp rangefinder aim, fluttering flagstick wave",
+        "strengths": "Surgical long-range pokes, lethal sweet-spot launches, pinpoint projectile timing.",
+        "weaknesses": "Weak when scrambled point-blank inside club range; tight timing needed for max damage.",
+    },
+    "amelia": {
+        "archetype": "GADGET / TRAP MIXUP",
+        "posture": "Perkily bouncing creative-baker stance, leaning playfully forward with mischievous bright smile.",
+        "fightingStyle": "Expressive chaotic kitchen-and-salon flair — whisking uppercuts, breezy hairdryer blasts, bouncy flour-toss flips, cheeky rolling-pin sweeps, twirling apron-friendly dodges.",
+        "signatureProps": "whirring hand mixer, sweeping salon hairdryer blast, drifting white flour puff motions",
+        "strengths": "Tricky mixups, projectile reflect, fun slippery aerial drift and combo traps.",
+        "weaknesses": "Lighter health and modest normal-attack damage if traps miss or get pushed through.",
+    },
+}
+
+
+def resolve_persona(
+    fighter_id: str,
+    *,
+    archetype: str = "",
+    fighting_style: str = "",
+    posture: str = "",
+    signature_props: str = "",
+    strengths: str = "",
+    weaknesses: str = "",
+) -> Optional[Dict[str, str]]:
+    """Return merged persona profile for built-in fighter IDs or custom CLI overrides."""
+    base = dict(FIGHTER_PERSONA_PROFILES.get(str(fighter_id or "").strip().lower(), {}))
+    for k, val in (
+        ("archetype", archetype),
+        ("fightingStyle", fighting_style),
+        ("posture", posture),
+        ("signatureProps", signature_props),
+        ("strengths", strengths),
+        ("weaknesses", weaknesses),
+    ):
+        if str(val or "").strip():
+            base[k] = str(val).strip()
+    return base or None
 
 
 # ---------------------------------------------------------------------------
@@ -352,6 +487,7 @@ def build_move_sheet_prompt(
     age: str,
     style: str = DEFAULT_ART_STYLE,
     fix_instructions: str = "",
+    persona: Optional[Dict[str, str]] = None,
 ) -> str:
     frames = int(move["frames"])
     grid = get_grid_for_frame_count(frames)
@@ -367,7 +503,24 @@ def build_move_sheet_prompt(
         FULL_BODY_LOCKED_CAMERA_DIRECTIVE,
         STRICT_CELL_BOUNDARY_DIRECTIVE.format(cols=cols, rows=rows),
     ]
-    if move.get("combat"):
+    if persona:
+        lines = ["UNIQUE CHARACTER FIGHTING STYLE & VARIANCE (CRITICAL — DO NOT DRAW GENERIC IDENTICAL KARATE POSES!):"]
+        if persona.get("archetype"):
+            lines.append(f"- Playstyle Archetype: {persona['archetype']}")
+        if persona.get("posture"):
+            lines.append(f"- Signature Posture & Energy: {persona['posture']}")
+        if persona.get("fightingStyle"):
+            lines.append(f"- How '{name}' moves & attacks: {persona['fightingStyle']}")
+        if persona.get("signatureProps"):
+            lines.append(f"- Signature Props/Motion Flavor (blend subtly when fitting this move): {persona['signatureProps']}")
+        if persona.get("strengths") or persona.get("weaknesses"):
+            lines.append(f"- Balance Feel: Strengths = {persona.get('strengths', 'n/a')} | Weaknesses = {persona.get('weaknesses', 'n/a')}")
+        lines.append(
+            f"Adapt THIS specific move ('{move['title']}') so it unmistakably looks like '{name}' — "
+            "NOT a generic copy of another fighter in a different outfit!"
+        )
+        parts.append("\n".join(lines))
+    elif move.get("combat"):
         parts.append(MARTIAL_ARTS_COMBAT_DIRECTIVE)
     if fix_instructions.strip():
         parts.append(f"REQUIRED FIX FROM QA REVIEW (CRITICAL): {fix_instructions.strip()}")
