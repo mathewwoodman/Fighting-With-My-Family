@@ -577,6 +577,35 @@ def _collect_cards(
                             rel_path=str(rl.relative_to(out_dir)) if out_dir in rl.parents else rl.name,
                         )
                     )
+        stage_anims = stage_meta.get("animations") or {}
+        if isinstance(stage_anims, dict):
+            for akey, ameta in stage_anims.items():
+                if not isinstance(ameta, dict):
+                    continue
+                rl = _resolve_asset_file(out_dir, str(ameta.get("src", "")))
+                if not rl or rl.resolve() in seen_files:
+                    continue
+                jmeta = _find_job_meta(job_items, akey, f"anim:{akey}", f"crowd:{akey}")
+                seen_files.add(rl.resolve())
+                seen_ids.add(akey)
+                frames_n = max(1, int(ameta.get("frames", 1)))
+                cards.append(
+                    _build_card_from_image(
+                        akey,
+                        "stage_animation",
+                        rl,
+                        is_strip=frames_n > 1,
+                        frames=frames_n,
+                        fps=int(ameta.get("fps", 8)),
+                        loop=bool(ameta.get("loop", True)),
+                        tier=str(jmeta.get("tier") or ameta.get("tier") or "likeness"),
+                        status=str(jmeta.get("status") or "done"),
+                        qa_score=jmeta.get("qa_score"),
+                        issues=jmeta.get("issues"),
+                        model_used=str(jmeta.get("model_used", "")),
+                        rel_path=str(rl.relative_to(out_dir)) if out_dir in rl.parents else rl.name,
+                    )
+                )
 
     # 3. Scan any remaining image files inside out_dir (and immediate subdirs like vn/, fx/, destructibles/)
     if out_dir.exists():
@@ -956,6 +985,83 @@ def _render_html(payload: dict) -> str:
     font-size: 0.74rem;
     color: #fcd34d;
   }}
+  .timeline-wrap {{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+  }}
+  .timeline-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--muted);
+    gap: 6px;
+  }}
+  .timeline-head strong {{ color: var(--text); }}
+  .timeline-strip {{
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    -webkit-overflow-scrolling: touch;
+  }}
+  .cell-card {{
+    flex: 0 0 92px;
+    background: #0b1120;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    transition: border-color 0.1s;
+  }}
+  .cell-card.current {{ border-color: #facc15; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25); }}
+  .cell-card.cell-flipped {{ border-color: #38bdf8; }}
+  .cell-top {{
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.64rem;
+    color: var(--muted);
+    padding: 0 2px;
+  }}
+  .cell-top .tag-flip {{ color: #38bdf8; font-weight: 700; }}
+  .cell-canvas {{
+    width: 80px;
+    height: 76px;
+    object-fit: contain;
+    background: repeating-conic-gradient(#1f2937 0% 25%, #111827 0% 50%) 50% / 12px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: block;
+  }}
+  .cell-btns {{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    width: 100%;
+  }}
+  .cell-btns.row2 {{ grid-template-columns: repeat(2, 1fr); }}
+  .cell-btn {{
+    background: #1e293b;
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 0;
+    font-size: 0.72rem;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+  }}
+  .cell-btn:active {{ background: #334155; }}
+  .cell-btn.active {{ background: #0284c7; border-color: #38bdf8; color: #fff; }}
+  .cell-btn.danger {{ color: #fca5a5; }}
+  .cell-btn:disabled {{ opacity: 0.3; cursor: not-allowed; }}
   .err-box {{
     padding: 18px 12px;
     font-size: 0.78rem;
@@ -1088,7 +1194,23 @@ function getOv(id) {{
 function hasChange(id) {{
   const o = overrides[id];
   if (!o) return false;
-  return !!(o.status || o.flipX || o.anchorDeltaX || o.baselineDeltaY || (o.note && o.note.trim()));
+  return !!(
+    o.status
+    || o.flipX
+    || o.anchorDeltaX
+    || o.baselineDeltaY
+    || (Array.isArray(o.frameEdits) && o.frameEdits.length > 0)
+    || (o.note && o.note.trim())
+  );
+}}
+
+function isFrameEditsDirty(item, edits) {{
+  if (!Array.isArray(edits) || !item.isStrip) return false;
+  if (edits.length !== item.frames) return true;
+  for (let i = 0; i < edits.length; i++) {{
+    if (edits[i].srcIndex !== i || !!edits[i].flipX) return true;
+  }}
+  return false;
 }}
 
 function buildExportPayload() {{
@@ -1102,6 +1224,9 @@ function buildExportPayload() {{
       entry.status = o.status;
     }}
     if (o.flipX) entry.flipX = true;
+    if (item.isStrip && Array.isArray(o.frameEdits) && isFrameEditsDirty(item, o.frameEdits)) {{
+      entry.frameEdits = o.frameEdits.map((c) => ({{ srcIndex: c.srcIndex, flipX: !!c.flipX }}));
+    }}
     const dx = Number(o.anchorDeltaX || 0);
     const dy = Number(o.baselineDeltaY || 0);
     if (item.isStrip && (dx !== 0 || dy !== 0)) {{
@@ -1123,17 +1248,17 @@ function buildExportPayload() {{
 }}
 
 function updateDock() {{
-  let approved = 0, rejected = 0, flipped = 0, nudged = 0;
+  let approved = 0, rejected = 0, flipped = 0, edited = 0;
   for (const item of DATA.items) {{
     const o = overrides[item.id];
     if (!o) continue;
     if (o.status === "approved") approved++;
     if (o.status === "rejected") rejected++;
     if (o.flipX) flipped++;
-    if (o.anchorDeltaX || o.baselineDeltaY) nudged++;
+    if (isFrameEditsDirty(item, o.frameEdits) || o.anchorDeltaX || o.baselineDeltaY) edited++;
   }}
   document.getElementById("dockInfo").innerHTML =
-    `<strong>${{approved}}</strong> ok · <strong>${{rejected}}</strong> retry · <strong>${{flipped}}</strong> flip · <strong>${{nudged}}</strong> nudge`;
+    `<strong>${{approved}}</strong> ok · <strong>${{rejected}}</strong> retry · <strong>${{flipped}}</strong> flip · <strong>${{edited}}</strong> edit`;
 }}
 
 function renderHeader() {{
@@ -1256,6 +1381,10 @@ function renderCards() {{
         pbox.appendChild(chWrap);
 
         const img = new Image();
+        const initialEdits = Array.isArray(o.frameEdits) && o.frameEdits.length
+          ? o.frameEdits.map((c) => ({{ srcIndex: Number(c.srcIndex) || 0, flipX: !!c.flipX }}))
+          : Array.from({{ length: item.frames }}, (_, idx) => ({{ srcIndex: idx, flipX: false }}));
+        o.frameEdits = initialEdits;
         playerState = {{
           item,
           img,
@@ -1264,12 +1393,20 @@ function renderCards() {{
           frame: 0,
           fps: item.fps || 10,
           playing: true,
+          pingPong: false,
+          dir: 1,
           acc: 0,
           loaded: false,
           cw,
           ch,
+          edits: initialEdits,
+          cellCards: [],
         }};
-        img.onload = () => {{ playerState.loaded = true; drawFrame(playerState); }};
+        img.onload = () => {{
+          playerState.loaded = true;
+          drawFrame(playerState);
+          if (typeof renderTimeline === "function") renderTimeline();
+        }};
         img.src = item.dataUrl;
         players.push(playerState);
       }} else {{
@@ -1305,6 +1442,7 @@ function renderCards() {{
     const pBar = document.createElement("div");
     pBar.className = "player-bar";
     if (item.isStrip && playerState) {{
+      const getLen = () => Math.max(1, playerState.edits.length);
       const btnPlay = mkBtn("Pause", "btn active", () => {{
         playerState.playing = !playerState.playing;
         btnPlay.textContent = playerState.playing ? "Pause" : "Play";
@@ -1314,22 +1452,27 @@ function renderCards() {{
         playerState.playing = false;
         btnPlay.textContent = "Play";
         btnPlay.classList.remove("active");
-        playerState.frame = (playerState.frame - 1 + item.frames) % item.frames;
+        playerState.frame = (playerState.frame - 1 + getLen()) % getLen();
         drawFrame(playerState);
-        lblFrame.textContent = `${{playerState.frame + 1}}/${{item.frames}}`;
       }});
       const btnNext = mkBtn("▶", "btn", () => {{
         playerState.playing = false;
         btnPlay.textContent = "Play";
         btnPlay.classList.remove("active");
-        playerState.frame = (playerState.frame + 1) % item.frames;
+        playerState.frame = (playerState.frame + 1) % getLen();
         drawFrame(playerState);
-        lblFrame.textContent = `${{playerState.frame + 1}}/${{item.frames}}`;
       }});
       const lblFrame = document.createElement("span");
-      lblFrame.style.cssText = "font-size:0.74rem;min-width:36px;text-align:center;color:var(--muted);";
-      lblFrame.textContent = `1/${{item.frames}}`;
+      lblFrame.style.cssText = "font-size:0.74rem;min-width:42px;text-align:center;color:var(--muted);";
+      lblFrame.textContent = `1/${{getLen()}}`;
       playerState.lblFrame = lblFrame;
+      playerState.btnPlay = btnPlay;
+
+      const btnPing = mkBtn("Loop", "btn", () => {{
+        playerState.pingPong = !playerState.pingPong;
+        btnPing.textContent = playerState.pingPong ? "Ping-Pong" : "Loop";
+        btnPing.classList.toggle("active", playerState.pingPong);
+      }});
 
       const fpsWrap = document.createElement("label");
       fpsWrap.className = "fps-wrap";
@@ -1347,7 +1490,7 @@ function renderCards() {{
       fpsWrap.appendChild(range);
       fpsWrap.appendChild(fpsVal);
 
-      pBar.append(btnPlay, btnPrev, lblFrame, btnNext, fpsWrap);
+      pBar.append(btnPlay, btnPrev, lblFrame, btnNext, btnPing, fpsWrap);
     }}
     const btnBg = mkBtn("BG: " + BG_LABELS[BG_MODES[bgIdx]], "btn", () => {{
       stageWrap.classList.remove(BG_MODES[bgIdx]);
@@ -1374,6 +1517,162 @@ function renderCards() {{
       ctrl.appendChild(ul);
     }}
 
+    // Per-cell timeline editor (flip, reorder, clone, delete individual cells!)
+    let renderTimeline = null;
+    if (item.isStrip && playerState) {{
+      const tlWrap = document.createElement("div");
+      tlWrap.className = "timeline-wrap";
+      const tlHead = document.createElement("div");
+      tlHead.className = "timeline-head";
+      const tlInfo = document.createElement("span");
+      const btnResetCells = mkBtn("Reset cells", "btn", () => {{
+        playerState.edits = Array.from({{ length: item.frames }}, (_, idx) => ({{ srcIndex: idx, flipX: false }}));
+        o.frameEdits = playerState.edits;
+        playerState.frame = 0;
+        drawFrame(playerState);
+        renderTimeline();
+        saveLocal();
+      }});
+      btnResetCells.style.cssText = "padding:4px 8px;font-size:0.68rem;";
+      tlHead.append(tlInfo, btnResetCells);
+
+      const tlStrip = document.createElement("div");
+      tlStrip.className = "timeline-strip";
+      tlWrap.append(tlHead, tlStrip);
+      ctrl.appendChild(tlWrap);
+
+      renderTimeline = function () {{
+        const edits = playerState.edits;
+        const dirty = isFrameEditsDirty(item, edits);
+        tlInfo.innerHTML = `<strong>${{edits.length}} cells</strong>${{dirty ? " (edited)" : ""}} · tap cell to inspect`;
+        btnResetCells.disabled = !dirty;
+        tlStrip.innerHTML = "";
+        playerState.cellCards = [];
+        edits.forEach((cell, idx) => {{
+          const cc = document.createElement("div");
+          cc.className = "cell-card"
+            + (idx === playerState.frame ? " current" : "")
+            + (cell.flipX ? " cell-flipped" : "");
+
+          const top = document.createElement("div");
+          top.className = "cell-top";
+          const origLbl = cell.srcIndex !== idx ? ` (F${{cell.srcIndex + 1}})` : "";
+          top.innerHTML = `<span>#${{idx + 1}}${{origLbl}}</span>${{cell.flipX ? '<span class="tag-flip">FLIP</span>' : ""}}`;
+          cc.appendChild(top);
+
+          const ccan = document.createElement("canvas");
+          ccan.className = "cell-canvas";
+          ccan.width = Math.max(1, Math.round(playerState.cw));
+          ccan.height = Math.max(1, Math.round(playerState.ch));
+          if (playerState.loaded) {{
+            const cctx = ccan.getContext("2d");
+            cctx.clearRect(0, 0, ccan.width, ccan.height);
+            cctx.save();
+            if (cell.flipX) {{
+              cctx.translate(ccan.width, 0);
+              cctx.scale(-1, 1);
+            }}
+            cctx.drawImage(playerState.img, cell.srcIndex * playerState.cw, 0, playerState.cw, playerState.ch, 0, 0, ccan.width, ccan.height);
+            cctx.restore();
+          }}
+          ccan.onclick = () => {{
+            playerState.playing = false;
+            if (playerState.btnPlay) {{
+              playerState.btnPlay.textContent = "Play";
+              playerState.btnPlay.classList.remove("active");
+            }}
+            playerState.frame = idx;
+            drawFrame(playerState);
+          }};
+          cc.appendChild(ccan);
+
+          const bRow1 = document.createElement("div");
+          bRow1.className = "cell-btns";
+          const bLeft = document.createElement("button");
+          bLeft.type = "button";
+          bLeft.className = "cell-btn";
+          bLeft.textContent = "←";
+          bLeft.title = "Move cell left";
+          bLeft.disabled = idx === 0;
+          bLeft.onclick = () => {{
+            const [m] = edits.splice(idx, 1);
+            edits.splice(idx - 1, 0, m);
+            playerState.frame = idx - 1;
+            o.frameEdits = edits;
+            drawFrame(playerState);
+            renderTimeline();
+            saveLocal();
+          }};
+          const bFlip = document.createElement("button");
+          bFlip.type = "button";
+          bFlip.className = "cell-btn" + (cell.flipX ? " active" : "");
+          bFlip.textContent = "↔";
+          bFlip.title = "Mirror flip THIS cell";
+          bFlip.onclick = () => {{
+            cell.flipX = !cell.flipX;
+            o.frameEdits = edits;
+            drawFrame(playerState);
+            renderTimeline();
+            saveLocal();
+          }};
+          const bRight = document.createElement("button");
+          bRight.type = "button";
+          bRight.className = "cell-btn";
+          bRight.textContent = "→";
+          bRight.title = "Move cell right";
+          bRight.disabled = idx === edits.length - 1;
+          bRight.onclick = () => {{
+            const [m] = edits.splice(idx, 1);
+            edits.splice(idx + 1, 0, m);
+            playerState.frame = idx + 1;
+            o.frameEdits = edits;
+            drawFrame(playerState);
+            renderTimeline();
+            saveLocal();
+          }};
+          bRow1.append(bLeft, bFlip, bRight);
+          cc.appendChild(bRow1);
+
+          const bRow2 = document.createElement("div");
+          bRow2.className = "cell-btns row2";
+          const bClone = document.createElement("button");
+          bClone.type = "button";
+          bClone.className = "cell-btn";
+          bClone.textContent = "⧉";
+          bClone.title = "Duplicate cell";
+          bClone.onclick = () => {{
+            edits.splice(idx + 1, 0, {{ srcIndex: cell.srcIndex, flipX: !!cell.flipX }});
+            playerState.frame = idx + 1;
+            o.frameEdits = edits;
+            drawFrame(playerState);
+            renderTimeline();
+            saveLocal();
+          }};
+          const bDel = document.createElement("button");
+          bDel.type = "button";
+          bDel.className = "cell-btn danger";
+          bDel.textContent = "✕";
+          bDel.title = "Delete cell";
+          bDel.disabled = edits.length <= 1;
+          bDel.onclick = () => {{
+            if (edits.length <= 1) return;
+            edits.splice(idx, 1);
+            playerState.frame = Math.min(playerState.frame, edits.length - 1);
+            o.frameEdits = edits;
+            drawFrame(playerState);
+            renderTimeline();
+            saveLocal();
+          }};
+          bRow2.append(bClone, bDel);
+          cc.appendChild(bRow2);
+
+          tlStrip.appendChild(cc);
+          playerState.cellCards.push(cc);
+        }});
+      }};
+      renderTimeline();
+    }}
+
     const row = document.createElement("div");
     row.className = "row-actions";
     const btnApp = mkBtn("Approve", "btn approve" + (o.status === "approved" ? " active" : ""), () => {{
@@ -1386,7 +1685,7 @@ function renderCards() {{
       syncCardStatus();
       saveLocal();
     }});
-    const btnFlip = mkBtn("Flip H", "btn" + (o.flipX ? " active" : ""), () => {{
+    const btnFlip = mkBtn("Flip All", "btn" + (o.flipX ? " active" : ""), () => {{
       o.flipX = !o.flipX;
       btnFlip.classList.toggle("active", !!o.flipX);
       if (canvas) canvas.classList.toggle("flipped", !!o.flipX);
@@ -1421,7 +1720,7 @@ function renderCards() {{
 
     const note = document.createElement("textarea");
     note.className = "note-input";
-    note.placeholder = "Optional review note (e.g. magenta halo on frame 6)...";
+    note.placeholder = "Optional review note (e.g. flipped cell 6, deleted cell 9)...";
     note.rows = 1;
     note.value = o.note || "";
     note.oninput = () => {{ o.note = note.value; saveLocal(); }};
@@ -1473,11 +1772,24 @@ function esc(s) {{
 
 function drawFrame(st) {{
   if (!st.loaded) return;
+  const edits = Array.isArray(st.edits) && st.edits.length ? st.edits : [{{ srcIndex: 0, flipX: false }}];
+  const idx = Math.max(0, Math.min(edits.length - 1, st.frame));
+  st.frame = idx;
+  const cell = edits[idx];
   const ctx = st.ctx;
   ctx.clearRect(0, 0, st.canvas.width, st.canvas.height);
-  const sx = st.frame * st.cw;
+  ctx.save();
+  if (cell.flipX) {{
+    ctx.translate(st.canvas.width, 0);
+    ctx.scale(-1, 1);
+  }}
+  const sx = cell.srcIndex * st.cw;
   ctx.drawImage(st.img, sx, 0, st.cw, st.ch, 0, 0, st.canvas.width, st.canvas.height);
-  if (st.lblFrame) st.lblFrame.textContent = `${{st.frame + 1}}/${{st.item.frames}}`;
+  ctx.restore();
+  if (st.lblFrame) st.lblFrame.textContent = `${{idx + 1}}/${{edits.length}}`;
+  if (st.cellCards) {{
+    st.cellCards.forEach((cc, i) => cc.classList.toggle("current", i === idx));
+  }}
 }}
 
 let lastTs = 0;
@@ -1487,11 +1799,19 @@ function loop(ts) {{
   lastTs = ts;
   for (const st of players) {{
     if (!st.playing || !st.loaded) continue;
+    const len = Math.max(1, (st.edits && st.edits.length) || st.item.frames);
     st.acc += dt;
     const step = 1 / Math.max(1, st.fps);
     if (st.acc >= step) {{
       st.acc %= step;
-      st.frame = (st.frame + 1) % st.item.frames;
+      if (st.pingPong && len > 1) {{
+        let next = st.frame + st.dir;
+        if (next >= len) {{ st.dir = -1; next = len - 2; }}
+        else if (next < 0) {{ st.dir = 1; next = 1; }}
+        st.frame = next;
+      }} else {{
+        st.frame = (st.frame + 1) % len;
+      }}
       drawFrame(st);
     }}
   }}

@@ -1,0 +1,33 @@
+{
+  "id": "sheringham_fc",
+  "name": "SHERINGHAM FC",
+  "worldWidth": 2240,
+  "floorY": 660,
+  "aspectRatio": "21:9",
+  "layers": {
+    "sky": "layers/sky.webp",
+    "far-silhouette": "layers/far.webp",
+    "midground-crowd": "layers/midground.webp",
+    "foreground-framing": "layers/foreground.webp"
+  },
+  "animations": {
+    "crowd_left_12": {
+      "src": "props/crowd_left_12.webp",
+      "frames": 12,
+      "cellWidth": 210,
+      "cellHeight": 210,
+      "fps": 10,
+      "loop": true,
+      "tier": "likeness"
+    },
+    "crowd_right_12": {
+      "src": "props/crowd_right_12.webp",
+      "frames": 12,
+      "cellWidth": 210,
+      "cellHeight": 210,
+      "fps": 10,
+      "loop": true,
+      "tier": "likeness"
+    }
+  }
+}

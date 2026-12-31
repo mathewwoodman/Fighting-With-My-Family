@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231d';
-import { assets } from './sprites.js?v=20261231d';
-import { sound } from './audio.js?v=20261231d';
-import { FighterAI } from './ai.js?v=20261231d';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231e';
+import { assets } from './sprites.js?v=20261231e';
+import { sound } from './audio.js?v=20261231e';
+import { FighterAI } from './ai.js?v=20261231e';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -7170,7 +7170,7 @@ export class FightingEngine {
 
     // Stage background: TRUE multi-layer animated parallax OR classic single-screen stage
     const layers = this.stage.parallax ? assets.getStageLayers(this.stage.id) : null;
-    if (layers && layers.mg?.length && !this.stage.sheringhamParallax) {
+    if (layers && layers.mg?.length && !this.stage.sheringhamParallax && !this.stage.pitchParallax) {
       const worldW = this.worldWidth;
       const tSec = this.frameCount / 60;
       const drawPingPong = (frames, fps, alphaBase = 1) => {
@@ -7685,74 +7685,141 @@ export class FightingEngine {
         ctx.drawImage(img, sx0, 0, cw, ch, -dw / 2, -dh, dw, dh);
         ctx.restore();
       }
-    } else if (this.stage.pitchParallax) {
-      const worldW = this.worldWidth;
+    } else if (this.stage.pitchParallax && layers) {
+      const worldW = this.worldWidth;          // 2240px wide
       const tSec = this.frameCount / 60;
       const camDelta = clampedCamX - this.stageCenterX;
-      const stImg = assets.getStageImage(this.stage.id);
-      if (stImg) {
-        const aspect = (stImg.naturalWidth && stImg.naturalHeight)
-          ? (stImg.naturalHeight / stImg.naturalWidth)
-          : (9 / 16);
-        const drawH = Math.round(worldW * aspect);
-        ctx.drawImage(stImg, 0, -140, worldW, drawH);
+      const drawW = 2480;                      // extra side bleed covers full camera pan smoothly
+      const drawH = Math.round(drawW * (824 / 1920)); // ~1064px -> crisp 21:9 aspect
+      const layerY = -205;                     // bottom sits cleanly at +859 (below +810 zoom-out)
+
+      // PLANE 1 (0.10x parallax + gentle continuous cloud drift): Sky backdrop
+      if (layers.bg?.[0]) {
+        const bgP = this.stage.layers?.bgParallax ?? 0.10;
+        const drift = (tSec * 9) % drawW;
+        const bgX = this.stageCenterX - drawW / 2 + camDelta * (1 - bgP);
+        // Wrap two seamless sky copies horizontally so clouds visibly drift forever!
+        const xOff = -drift;
+        ctx.drawImage(layers.bg[0], bgX + xOff, layerY - 12, drawW, drawH);
+        ctx.drawImage(layers.bg[0], bgX + xOff + drawW, layerY - 12, drawW, drawH);
+        ctx.drawImage(layers.bg[0], bgX + xOff - drawW, layerY - 12, drawW, drawH);
       } else {
-        ctx.fillStyle = '#2d5a27';
-        ctx.fillRect(0, -140, worldW, 945);
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillRect(clampedCamX - W, -120, W * 2, H + 260);
       }
 
-      // Soft warm afternoon sunlight glow over the pitch (0.14x parallax)
+      // Soft warm afternoon sunlight shafts sweeping over the pitch (0.16x parallax)
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let r = 0; r < 3; r++) {
-        const bx = this.stageCenterX - 520 + r * 520 + camDelta * (1 - 0.14) + Math.sin(tSec * 0.25 + r * 1.5) * 24;
-        const grad = ctx.createRadialGradient(bx, -70, 20, bx + 20, 40, 360);
-        grad.addColorStop(0, 'rgba(255, 249, 224, 0.13)');
+        const bx = this.stageCenterX - 620 + r * 620 + camDelta * (1 - 0.16) + Math.sin(tSec * 0.25 + r * 1.5) * 28;
+        const grad = ctx.createRadialGradient(bx, -90, 20, bx + 30, 50, 400);
+        grad.addColorStop(0, 'rgba(255, 249, 224, 0.14)');
         grad.addColorStop(0.55, 'rgba(254, 240, 138, 0.04)');
         grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(bx + 10, 10, 360, 0, Math.PI * 2);
+        ctx.arc(bx + 15, 20, 400, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
-      // Gentle drifting Norfolk clouds & distant coastal seagulls (0.20x–0.28x parallax)
+      // Gliding coastal seagulls (0.24x parallax)
       ctx.save();
-      for (let c = 0; c < 5; c++) {
-        const span = 2100;
-        const rawX = (c * 420 + tSec * (8 + (c % 3) * 3)) % span;
-        const cxC = this.stageCenterX - span / 2 + rawX + camDelta * (1 - 0.20);
-        const cyC = 8 + (c % 3) * 34;
-        const sc = 0.8 + (c % 3) * 0.18;
-        for (const [ox, oy, rx] of [[0, 0, 88 * sc], [-42 * sc, 5 * sc, 52 * sc], [46 * sc, 4 * sc, 58 * sc]]) {
-          const cg = ctx.createRadialGradient(cxC + ox, cyC + oy, 4, cxC + ox, cyC + oy, rx);
-          cg.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
-          cg.addColorStop(0.55, 'rgba(255, 255, 255, 0.09)');
-          cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          ctx.fillStyle = cg;
-          ctx.beginPath();
-          ctx.ellipse(cxC + ox, cyC + oy, rx, rx * 0.28, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.42)';
-      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.44)';
+      ctx.lineWidth = 2.1;
       ctx.lineCap = 'round';
-      for (let b = 0; b < 4; b++) {
-        const span = 2000;
-        const bx = this.stageCenterX - span / 2 + ((b * 500 + tSec * (26 + b * 5)) % span) + camDelta * (1 - 0.28);
-        const by = 18 + (b % 3) * 38 + Math.sin(tSec * 2.0 + b * 1.9) * 9;
-        const flap = Math.sin(tSec * 6.5 + b * 2.1) * 5;
+      for (let b = 0; b < 5; b++) {
+        const span = 2400;
+        const bx = this.stageCenterX - span / 2 + ((b * 480 + tSec * (28 + b * 5)) % span) + camDelta * (1 - 0.24);
+        const by = -22 + (b % 3) * 44 + Math.sin(tSec * 2.0 + b * 1.9) * 10;
+        const flap = Math.sin(tSec * 6.8 + b * 2.1) * 5.5;
         ctx.beginPath();
-        ctx.moveTo(bx - 11, by + flap);
+        ctx.moveTo(bx - 12, by + flap);
         ctx.quadraticCurveTo(bx - 5, by - 5, bx, by);
-        ctx.quadraticCurveTo(bx + 5, by - 5, bx + 11, by + flap);
+        ctx.quadraticCurveTo(bx + 5, by - 5, bx + 12, by + flap);
         ctx.stroke();
       }
       ctx.restore();
 
-      // Cheering Sheringham FC coaches & teammates along the far touchline (react live to big hits, supers & KOs!)
+      // PLANE 2 (0.38x parallax): Far red-brick Norfolk houses, conifer trees, dugout & grass bank!
+      if (layers.far?.[0]) {
+        const farP = this.stage.layers?.farParallax ?? 0.38;
+        const farX = this.stageCenterX - drawW / 2 + camDelta * (1 - farP);
+        ctx.drawImage(layers.far[0], farX, layerY, drawW, drawH);
+
+        // Environmental animation: warm cozy house lights turning ON & OFF gently!
+        const sx = drawW / 1920;
+        const sy = drawH / 824;
+        const windows = [
+          [964, 396, 12, 22, 0.20, 0.0],
+          [1142, 384, 24, 28, 0.14, 1.8],
+          [1222, 386, 26, 28, 0.17, 3.4],
+          [1591, 326, 24, 34, 0.12, 0.9],
+          [1589, 412, 22, 20, 0.16, 2.5],
+        ];
+        ctx.save();
+        for (const [wx, wy, ww, wh, freq, ph] of windows) {
+          const wave = Math.sin(tSec * freq * Math.PI * 2 + ph);
+          if (wave > -0.15) {
+            const onAmt = Math.min(1, (wave + 0.15) / 0.35);
+            const rx = farX + wx * sx;
+            const ry = layerY + wy * sy;
+            const rw = ww * sx;
+            const rh = wh * sy;
+            ctx.fillStyle = `rgba(254, 224, 110, ${(0.58 * onAmt).toFixed(3)})`;
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.globalCompositeOperation = 'lighter';
+            const glow = ctx.createRadialGradient(rx + rw / 2, ry + rh / 2, 2, rx + rw / 2, ry + rh / 2, Math.max(rw, rh) * 1.45);
+            glow.addColorStop(0, `rgba(254, 240, 138, ${(0.34 * onAmt).toFixed(3)})`);
+            glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(rx + rw / 2, ry + rh / 2, Math.max(rw, rh) * 1.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+          }
+        }
+        ctx.restore();
+      }
+
+      // PLANE 3 (1.00x parallax): Real 3G pitch, see-through dark-green fence, floodlights & wheeled goal!
+      const mgW = worldW;
+      const mgH = Math.round(mgW * (824 / 1920)); // ~961px
+      const mgY = -148;                            // floor lane matches floorY=660 cleanly!
+      if (layers.mg?.[0]) {
+        ctx.drawImage(layers.mg[0], 0, mgY, mgW, mgH);
+
+        // Environmental animation: twin floodlight lamp heads glowing & gently warming up!
+        const msx = mgW / 1920;
+        const msy = mgH / 824;
+        const lamps = [
+          [152, 124, 52, 0.0],
+          [676, 42, 74, 1.4],
+        ];
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const [lx, ly, rad, ph] of lamps) {
+          const pulse = 0.55 + 0.45 * Math.sin(tSec * 1.6 + ph);
+          const gx = lx * msx;
+          const gy = mgY + ly * msy;
+          const lg = ctx.createRadialGradient(gx, gy, 3, gx, gy, rad);
+          lg.addColorStop(0, `rgba(255, 251, 214, ${(0.52 * pulse).toFixed(3)})`);
+          lg.addColorStop(0.35, `rgba(254, 240, 138, ${(0.22 * pulse).toFixed(3)})`);
+          lg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(gx, gy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#2d5a27';
+        ctx.fillRect(0, mgY, mgW, mgH);
+      }
+
+      // 12-FRAME animated cheering Sheringham FC coaches & teammates along the far touchline!
+      // Idle: loops happy clapping/waving frames (0–3 & 10–11). Big hits/supers/KO: FULL 12-frame jump cheer!
       const pProps = layers?.props;
       if (pProps && (pProps.crowdLeft || pProps.crowdRight)) {
         const excited = (this.pitchCheerTimer || 0) > 0
@@ -7761,28 +7828,27 @@ export class FightingEngine {
           || this.phase === 'koSlow'
           || this.phase === 'roundOver'
           || this.phase === 'matchOver';
+        const idleSeq = [0, 1, 2, 1, 0, 10, 11, 10];
         const squads = [
-          { img: pProps.crowdLeft, cx: 520, footY: 562, h: 162, phase: 0 },
-          { img: pProps.crowdRight, cx: 915, footY: 566, h: 160, phase: 1.7 },
+          { img: pProps.crowdLeft, cx: 705, footY: 562, h: 174, phase: 0 },
+          { img: pProps.crowdRight, cx: 1210, footY: 564, h: 174, phase: 3 },
         ];
         for (const sq of squads) {
           if (!sq.img || !sq.img.naturalWidth) continue;
-          const cw = Math.floor(sq.img.naturalWidth / 2);
+          const totalFrames = 12;
+          const cw = Math.floor(sq.img.naturalWidth / totalFrames);
           const ch = sq.img.naturalHeight;
           const dw = Math.round(cw * (sq.h / ch));
           const dh = sq.h;
           const frameIdx = excited
-            ? (Math.floor(tSec * 5.8 + sq.phase) % 2)
-            : (Math.sin(tSec * 1.4 + sq.phase) > 0.72 ? 1 : 0);
-          const hop = excited
-            ? -Math.abs(Math.sin(tSec * 11 + sq.phase)) * 11
-            : -Math.abs(Math.sin(tSec * 3.1 + sq.phase)) * 2.5;
+            ? ((Math.floor(tSec * 11) + sq.phase) % totalFrames)
+            : idleSeq[(Math.floor(tSec * 4.5) + sq.phase) % idleSeq.length];
           ctx.save();
           ctx.fillStyle = this.stage?.shadowColor || 'rgba(18, 42, 24, 0.34)';
           ctx.beginPath();
-          ctx.ellipse(sq.cx, sq.footY - 3, dw * 0.44, 7, 0, 0, Math.PI * 2);
+          ctx.ellipse(sq.cx, sq.footY - 4, dw * 0.42, 7, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.drawImage(sq.img, frameIdx * cw, 0, cw, ch, sq.cx - dw / 2, sq.footY - dh + hop, dw, dh);
+          ctx.drawImage(sq.img, frameIdx * cw, 0, cw, ch, sq.cx - dw / 2, sq.footY - dh, dw, dh);
           ctx.restore();
         }
       }
@@ -9390,6 +9456,16 @@ export class FightingEngine {
           ctx.fillStyle = petalCols[p % petalCols.length];
           ctx.fillRect(-4, -2, 8, 4);
           ctx.restore();
+        }
+      } else if (this.stage.pitchParallax) {
+        // PLANE 5 (1.22x foreground parallax OVER bottom edge): corner turf tufts, white marker post & kit bag!
+        const pLayers = assets.getStageLayers(this.stage.id);
+        if (pLayers?.fg?.[0]) {
+          const fgP = this.stage.layers?.fgParallax ?? 1.22;
+          const fgX = camDelta * (1 - fgP);
+          const fgW = this.worldWidth + 320;
+          const fgH = Math.round(fgW * (824 / 1920));
+          ctx.drawImage(pLayers.fg[0], fgX - 160, -240, fgW, fgH);
         }
       } else {
         // Soft wispy road mist drifting faster across the very bottom curb

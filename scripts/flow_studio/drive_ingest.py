@@ -856,7 +856,59 @@ def apply_review_overrides(out_dir: str | Path, overrides_path: str | Path) -> d
         )
 
         try:
-            # 1. Horizontal flip
+            # 0. Per-cell frame timeline edits (flip individual cells, delete, clone, reorder!)
+            frame_edits = entry.get("frameEdits")
+            if isinstance(frame_edits, list) and frame_edits:
+                stage_meta_path = dest_dir / "stage_layers.json"
+                stage_meta = (
+                    json.loads(stage_meta_path.read_text(encoding="utf-8"))
+                    if stage_meta_path.exists()
+                    else None
+                )
+                stage_anim = (
+                    stage_meta.get("animations", {}).get(asset_key)
+                    if isinstance(stage_meta, dict) and isinstance(stage_meta.get("animations"), dict)
+                    else None
+                )
+                meta_ref = anim_meta if isinstance(anim_meta, dict) else (stage_anim if isinstance(stage_anim, dict) else None)
+                src_hint = str(meta_ref.get("src", "")) if isinstance(meta_ref, dict) else ""
+                strip_path = _resolve_strip_path(dest_dir, src_hint, asset_key)
+                if strip_path and strip_path.exists():
+                    with Image.open(strip_path) as sim:
+                        rgba = sim.convert("RGBA")
+                        orig_n = int(meta_ref.get("frames", 1)) if isinstance(meta_ref, dict) else 1
+                        cw = int(meta_ref.get("cellWidth", rgba.width // max(1, orig_n))) if isinstance(meta_ref, dict) else (rgba.width // max(1, orig_n))
+                        ch = int(meta_ref.get("cellHeight", rgba.height)) if isinstance(meta_ref, dict) else rgba.height
+                        src_cells = [rgba.crop((i * cw, 0, (i + 1) * cw, ch)) for i in range(max(1, orig_n))]
+                        out_cells: List[Image.Image] = []
+                        for ce in frame_edits:
+                            if not isinstance(ce, dict):
+                                continue
+                            si = int(ce.get("srcIndex", 0))
+                            if 0 <= si < len(src_cells):
+                                cell = src_cells[si].copy()
+                                if ce.get("flipX"):
+                                    cell = ImageOps.mirror(cell)
+                                out_cells.append(cell)
+                        if out_cells:
+                            repacked = Image.new("RGBA", (cw * len(out_cells), ch), (0, 0, 0, 0))
+                            for oi, cell in enumerate(out_cells):
+                                repacked.paste(cell, (oi * cw, 0))
+                            if strip_path.suffix.lower() == ".webp":
+                                save_webp(repacked, strip_path)
+                            else:
+                                repacked.save(strip_path)
+                            if isinstance(anim_meta, dict):
+                                anim_meta["frames"] = len(out_cells)
+                                manifest_dirty = True
+                            if isinstance(stage_anim, dict) and stage_meta is not None:
+                                stage_anim["frames"] = len(out_cells)
+                                _atomic_write_json(stage_meta_path, stage_meta)
+                            flipped.append(f"{asset_key}:cells({len(out_cells)})")
+                else:
+                    errors.append({"key": asset_key, "error": "Strip file not found for frameEdits"})
+
+            # 1. Horizontal flip (whole strip or still)
             if want_flip:
                 if isinstance(anim_meta, dict):
                     strip_path = _resolve_strip_path(dest_dir, str(anim_meta.get("src", "")), asset_key)
