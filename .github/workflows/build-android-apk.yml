@@ -168,10 +168,12 @@ jobs:
                               break;
                           }
                           int total = conn.getContentLength();
+                          File tmpFile = new File(getContext().getCacheDir(), "Fighting-With-My-Family.apk.tmp");
                           File outFile = new File(getContext().getCacheDir(), "Fighting-With-My-Family.apk");
-                          try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(outFile)) {
+                          if (tmpFile.exists()) tmpFile.delete();
+                          long downloaded = 0;
+                          try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmpFile)) {
                               byte[] buf = new byte[16384];
-                              long downloaded = 0;
                               int n;
                               int lastPct = -1;
                               while ((n = in.read(buf)) != -1) {
@@ -187,6 +189,15 @@ jobs:
                                       }
                                   }
                               }
+                              out.flush();
+                          }
+                          if (total > 0 && downloaded != total) {
+                              tmpFile.delete();
+                              throw new IllegalStateException("Incomplete download (" + downloaded + "/" + total + " bytes)");
+                          }
+                          if (outFile.exists()) outFile.delete();
+                          if (!tmpFile.renameTo(outFile)) {
+                              throw new IllegalStateException("Could not save downloaded APK");
                           }
                           Uri apkUri = FileProvider.getUriForFile(
                               getContext(),
@@ -255,22 +266,78 @@ jobs:
           PY
           npx cap sync android
 
-      - name: Restore persistent debug signing key
+      - name: Configure persistent signing key & version code
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
-            echo "Restored persistent debug.keystore"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing persistent Android signing secrets!"
+            exit 1
           fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/fwmf-persistent.jks
+          test -s android/app/fwmf-persistent.jks
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          python3 - <<PY
+          import pathlib, re
+
+          gp = pathlib.Path("android/app/build.gradle")
+          txt = gp.read_text()
+          run_num = int("${RUN_NUMBER}")
+          ver_name = f"1.0.{run_num}-${SHORT_SHA}"
+
+          # Bump versionCode & versionName on every build
+          txt, n_vc = re.subn(r'versionCode\s+\d+', f'versionCode {run_num}', txt, count=1)
+          txt, n_vn = re.subn(r'versionName\s+"[^"]*"', f'versionName "{ver_name}"', txt, count=1)
+          assert n_vc == 1 and n_vn == 1, f"Failed to patch version fields ({n_vc}, {n_vn})"
+
+          # Inject explicit persistent signingConfig right inside android { ... }
+          signing_block = '''
+              signingConfigs {
+                  persistent {
+                      storeFile file("fwmf-persistent.jks")
+                      storePassword System.getenv("FWMF_STORE_PASS")
+                      keyAlias System.getenv("FWMF_KEY_ALIAS")
+                      keyPassword System.getenv("FWMF_STORE_PASS")
+                  }
+              }
+          '''
+          if 'signingConfigs' not in txt:
+              txt = re.sub(r'(android\s*\{)', r'\1\n' + signing_block, txt, count=1)
+          if 'signingConfig signingConfigs.persistent' not in txt:
+              txt = re.sub(
+                  r'(buildTypes\s*\{)',
+                  r'\1\n        debug {\n            signingConfig signingConfigs.persistent\n        }\n',
+                  txt,
+                  count=1,
+              )
+          gp.write_text(txt)
+          print(f"Configured persistent signing + versionCode={run_num} versionName={ver_name}")
+          PY
 
       - name: Build installable offline APK
         working-directory: android
+        env:
+          FWMF_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          FWMF_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Fighting-With-My-Family.apk && ls -lh Fighting-With-My-Family.apk
+      - name: Rename & verify APK signing certificate
+        env:
+          EXPECTED_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Fighting-With-My-Family.apk
+          ls -lh Fighting-With-My-Family.apk
+          ACTUAL_SHA256="$(keytool -printcert -jarfile Fighting-With-My-Family.apk | awk '/SHA256:/{print $2; exit}')"
+          echo "APK SHA256:      $ACTUAL_SHA256"
+          echo "EXPECTED SHA256: $EXPECTED_SHA256"
+          if [ -z "$ACTUAL_SHA256" ] || [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "::error::APK signing certificate mismatch! In-place updates would fail."
+            exit 1
+          fi
+          rm -f android/app/fwmf-persistent.jks
 
       - name: Publish APK to GitHub Releases (latest)
         env:
