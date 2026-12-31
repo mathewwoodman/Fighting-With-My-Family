@@ -344,6 +344,38 @@ def resolve_persona(
     return base or None
 
 
+# Authentic full multi-sheet Ultimate move specs matching js/data.js (never streamlined into 1 sheet).
+# Each runs the full storyboard planner -> sequential 12-cell MAIN sheets -> standalone SUPP VFX sheets.
+FIGHTER_ULTIMATE_SPECS: Dict[str, Dict[str, object]] = {
+    "mat": {"name": "Duel of the Fates", "desc": "Double-bladed saber walk-down and juggle", "sheets": 3},
+    "paul": {"name": "Travelling Light", "desc": "Suspiciously full suitcase barrage and beer barrel", "sheets": 3},
+    "andrew": {"name": "Beam Me Up, Blocky", "desc": "LEGO Enterprise phaser sweep and warp finisher", "sheets": 3},
+    "britt": {"name": "The Eras Encore", "desc": "Full stadium setlist ending in a guitar smash", "sheets": 3},
+    "robin": {"name": "Hot Wheels Stampede", "desc": "Checkered flag calls Twin Mill, Bone Shaker and the Monster Firetruck", "sheets": 3},
+    "janice": {"name": "Avalanche Disaster", "desc": "Rolling snowball passes with a surprise Poochon finish", "sheets": 3},
+    "dale": {"name": "We're Gonna Need a Bigger Rod", "desc": "Hooks a Great White Shark for a breach, flurry and slam", "sheets": 3},
+    "catherine": {"name": "Box, Box! Pit Stop!", "desc": "Mercedes F1 pit stop, tyre volley and launch", "sheets": 3},
+    "sebastian": {"name": "FORE! Buggy Blitz", "desc": "Laser lock, golf ball shower and runaway buggy", "sheets": 3},
+    "amelia": {"name": "Batter Blitz Comet", "desc": "Pink batter swirl and a giant cake comet", "sheets": 3},
+}
+
+
+def resolve_ultimate_spec(
+    fighter_id: str,
+    fighter_name: str,
+    *,
+    name: str = "",
+    desc: str = "",
+    sheets: int = 0,
+) -> Dict[str, object]:
+    """Return full multi-sheet Ultimate spec for built-in fighter IDs or custom CLI overrides."""
+    base = dict(FIGHTER_ULTIMATE_SPECS.get(str(fighter_id or "").strip().lower(), {}))
+    ult_name = str(name or "").strip() or str(base.get("name", f"{fighter_name} Ultimate Finisher"))
+    ult_desc = str(desc or "").strip() or str(base.get("desc", f"Cinematic multi-stage signature finisher unique to {fighter_name}"))
+    ult_sheets = int(sheets) if int(sheets or 0) > 0 else int(base.get("sheets", 3))
+    return {"name": ult_name, "desc": ult_desc, "sheets": max(1, ult_sheets)}
+
+
 # ---------------------------------------------------------------------------
 # Identity, Portrait, VN Bust, Cut-In & Fighter FX Specs
 # ---------------------------------------------------------------------------

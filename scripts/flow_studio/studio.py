@@ -58,6 +58,7 @@ from .catalog import (
     build_wide_stage_prompt,
     get_grid_for_frame_count,
     resolve_persona,
+    resolve_ultimate_spec,
     sanitize_filename,
 )
 from .dashboard import build_review_dashboard
@@ -312,12 +313,35 @@ def cmd_fighter(args: argparse.Namespace) -> int:
             "metadata": {"output": f"{fx_key}.webp"},
         })
 
+    include_ultimate = bool(getattr(args, "include_ultimate", False) or getattr(args, "smash_v2_pack", False))
+    ult_spec = resolve_ultimate_spec(
+        args.id,
+        args.name,
+        name=getattr(args, "ultimate_name", ""),
+        desc=getattr(args, "ultimate_desc", ""),
+        sheets=int(getattr(args, "ultimate_sheets", 0) or 0),
+    ) if include_ultimate else None
+
+    if include_ultimate and ult_spec is not None:
+        ult_sheets = int(ult_spec["sheets"])
+        for i in range(1, ult_sheets + 1):
+            plan_items.append({"id": f"ultimate:main_{i:02d}", "kind": "ultimate_main", "tier": "volume", "metadata": {"frames": 12}})
+        for i in range(1, 3):
+            plan_items.append({"id": f"ultimate:supp_{i:02d}", "kind": "ultimate_supp", "tier": "volume", "metadata": {"frames": 12}})
+
     estimate = estimate_plan(
         plan_items,
         max_retries=args.max_retries,
         include_qa=not args.skip_qa,
         max_cell_repairs=args.max_cell_repairs,
     )
+    if include_ultimate and ult_spec is not None:
+        estimate["base_calls"]["qa"] += 1
+        estimate["base_calls"]["total"] += 1
+        estimate["worst_case_calls"]["qa"] += 1
+        estimate["worst_case_calls"]["total"] += 1
+        estimate["estimated_cost_usd"]["base"] = round(float(estimate["estimated_cost_usd"]["base"]) + float(estimate["unit_costs_usd"]["qa"]), 4)
+        estimate["estimated_cost_usd"]["worst_case"] = round(float(estimate["estimated_cost_usd"]["worst_case"]) + float(estimate["unit_costs_usd"]["qa"]), 4)
     routing = _routing_preview(args, args.max_retries)
 
     persona = resolve_persona(
@@ -344,9 +368,17 @@ def cmd_fighter(args: argparse.Namespace) -> int:
             sample_prompts["cutIn"] = build_cutin_prompt(args.name, "SUPER", args.age, args.style, args.accent_color, args.notes)
         if fx_props:
             sample_prompts["fx_first"] = build_fx_prop_prompt(args.name, fx_props[0], f"{args.name} signature effect", style=args.style)
+        if include_ultimate and ult_spec is not None:
+            sample_prompts["ultimate_planner"] = build_ultimate_planner_prompt(
+                str(ult_spec["name"]),
+                str(ult_spec["desc"]),
+                int(ult_spec["sheets"]),
+                persona.get("fightingStyle", "") if persona else "",
+            )
 
         outputs = {
             "persona": persona,
+            "ultimate": ult_spec,
             "out_dir": _repo_rel(out_dir),
             "target_height": target_h,
             "ref_sprite_exists": ref_path.exists(),
@@ -356,7 +388,12 @@ def cmd_fighter(args: argparse.Namespace) -> int:
             "routing": routing,
             "estimate": estimate,
             "sample_prompts": sample_prompts,
-            "note": "Fighter Ultimate finisher is generated separately via `studio.py ultimate`.",
+            "note": (
+                f"Includes full un-streamlined multi-sheet Ultimate '{ult_spec['name']}' "
+                f"({ult_spec['sheets']} sequential 12-cell MAIN sheets + est 2 standalone 12-cell SUPP VFX sheets)."
+                if include_ultimate and ult_spec is not None
+                else "Pass --include-ultimate (or --smash-v2-pack) to include the full multi-sheet Ultimate inside this pack."
+            ),
         }
         result = format_job_result(
             kind="fighter",
@@ -717,6 +754,30 @@ def cmd_fighter(args: argparse.Namespace) -> int:
                 fx_sheets=fx_manifest_map,
             )
 
+        # 7. Optional full un-streamlined multi-sheet Ultimate (planner -> sequential MAIN sheets -> standalone SUPP VFX)
+        if include_ultimate and ult_spec is not None:
+            ult_dir = out_dir / "_ultimate"
+            ult_context = persona.get("fightingStyle", "") if persona else ""
+            ult_out = _run_ultimate_sequence(
+                fighter_id=args.id,
+                ult_name=str(ult_spec["name"]),
+                ult_desc=str(ult_spec["desc"]),
+                sheets=int(ult_spec["sheets"]),
+                context=ult_context,
+                ref_sprite=ref_path,
+                out_dir=ult_dir,
+                age=args.age,
+                style=args.style,
+                max_retries=args.max_retries,
+                resume=bool(args.resume),
+                client=client,
+                budget=budget,
+                args=args,
+                warnings=warnings,
+                routing=routing,
+            )
+            generated_outputs["ultimate"] = ult_out
+
         if needs_review_items:
             status = "needs_review"
 
@@ -784,6 +845,163 @@ def cmd_fighter(args: argparse.Namespace) -> int:
         f"Calls: likeness={budget.likeness_calls}, volume={budget.volume_calls}, qa={budget.qa_calls} (est ${budget.estimated_cost_usd:.3f})",
     ])
     return 0 if status in ("ok", "needs_review", "partial") else 1
+
+
+def _run_ultimate_sequence(
+    *,
+    fighter_id: str,
+    ult_name: str,
+    ult_desc: str,
+    sheets: int,
+    context: str,
+    ref_sprite: Path,
+    out_dir: Path,
+    age: str,
+    style: str,
+    max_retries: int,
+    resume: bool,
+    client: GeminiClient,
+    budget: BudgetGuard,
+    args: argparse.Namespace,
+    warnings: List[str],
+    routing: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Full un-streamlined Ultimate workflow: storyboard planner -> sequential 12-cell MAIN sheets -> standalone 12-cell SUPP VFX."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    plan_file = out_dir / "ultimate_plan.json"
+    state = JobState.load_or_create(
+        out_dir,
+        job_id=f"ultimate-{fighter_id}-{_slugify(ult_name)}",
+        job_type="ultimate",
+        metadata={"ultimate_name": ult_name, "desc": ult_desc, "routing": routing},
+    )
+    outputs: Dict[str, Any] = {
+        "name": ult_name,
+        "desc": ult_desc,
+        "sheets_requested": sheets,
+        "out_dir": _repo_rel(out_dir),
+        "main": [],
+        "supplements": [],
+    }
+
+    if resume and plan_file.exists():
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
+        _log(f"[ultimate] Resume: loaded existing plan from {plan_file}", args)
+    else:
+        _log(f"[ultimate] Planning '{ult_name}' ({sheets} sequential 12-cell main sheets)...", args)
+        plan = client.generate_json(build_ultimate_planner_prompt(ult_name, ult_desc, sheets, context))
+        plan_file.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+        state.update_budget(budget.summary_dict())
+    outputs["plan_file"] = _repo_rel(plan_file)
+
+    main_sheets = plan.get("mainSheets") or []
+    supplements = plan.get("supplements") or []
+    total_main = len(main_sheets)
+    prev_sheet: Optional[Image.Image] = None
+    seq = 1
+
+    for item in main_sheets:
+        item_id = f"main_{seq:02d}"
+        fname = build_ultimate_filename(
+            ult_name, "main", seq, total_main,
+            str(item.get("phase", "Phase")),
+            str(item.get("title", f"Part{seq}")),
+            part_number=int(item.get("partNumber", seq)),
+        )
+        out_webp = out_dir / f"{fname}.webp"
+        state.ensure_item(item_id, kind="ultimate_main", tier="volume", metadata={"file": out_webp.name})
+
+        existing = state.get_item(item_id)
+        if resume and existing and existing.get("status") == "done" and out_webp.exists():
+            _log(f"[ultimate:{item_id}] Resume: skipping completed {out_webp.name}", args)
+            prev_sheet = Image.open(out_webp).convert("RGBA")
+            outputs["main"].append(_repo_rel(out_webp))
+            seq += 1
+            continue
+
+        refs: List[Any] = [ref_sprite]
+        if prev_sheet is not None:
+            refs.append(prev_sheet)
+        prompt = (
+            f"12-frame (4x3 landscape) fighting game ULTIMATE character sheet on solid flat {CHROMA_HEX} magenta background.\n"
+            f"Start pose (must match end of previous sheet): {item.get('startPose', '')}\n"
+            f"End pose: {item.get('endPose', '')}\n"
+            f"Action: {item.get('prompt', '')}\n\n"
+            + build_move_sheet_prompt(
+                fighter_id,
+                {"title": item.get("title", "Ultimate"), "action": item.get("prompt", ""), "direction": "East (Right)", "frames": 12, "combat": True},
+                age,
+                style,
+            )
+        )
+        _log(f"[ultimate:{item_id}] Generating {out_webp.name}...", args)
+        raw = client.generate_image(
+            prompt,
+            reference_images=refs,
+            aspect_ratio="16:9",
+            tier="volume",
+            attempt=0,
+            max_retries=max_retries,
+        )
+        cleaned = clean_magenta_halo(chroma_key_image(raw, CHROMA_HEX))
+        save_webp(cleaned, out_webp)
+        state.mark_done(item_id, output_path=_repo_rel(out_webp), model_used=client.last_model_used, tier=client.last_tier_used, attempts=1)
+        state.update_budget(budget.summary_dict())
+        outputs["main"].append(_repo_rel(out_webp))
+        prev_sheet = raw
+        seq += 1
+
+    for supp in supplements:
+        item_id = f"supp_{seq:02d}"
+        fname = build_ultimate_filename(
+            ult_name, "supplement", seq, total_main, "FX",
+            str(supp.get("name", f"FX_{seq}")),
+            supplements_part=str(supp.get("supplementsPart", "Main")),
+            trigger_timing=str(supp.get("triggerTiming", "S01F01")),
+            how_it_joins=str(supp.get("howItJoins", "Overlay")),
+        )
+        out_webp = out_dir / f"{fname}.webp"
+        state.ensure_item(item_id, kind="ultimate_supp", tier="volume", metadata={"file": out_webp.name})
+
+        existing = state.get_item(item_id)
+        if resume and existing and existing.get("status") == "done" and out_webp.exists():
+            _log(f"[ultimate:{item_id}] Resume: skipping completed {out_webp.name}", args)
+            outputs["supplements"].append(_repo_rel(out_webp))
+            seq += 1
+            continue
+
+        prompt = (
+            f"12-frame (4x3 landscape) standalone 2D fighting game VFX/prop sheet on solid flat {CHROMA_HEX} magenta background. "
+            f"Type: {supp.get('assetType', 'VFX_Overlay')}. Name: {supp.get('name', 'FX')}. "
+            f"Action: {supp.get('prompt', '')}. Zero characters, zero grid lines, zero text."
+        )
+        _log(f"[ultimate:{item_id}] Generating {out_webp.name}...", args)
+        raw = client.generate_image(
+            prompt,
+            reference_images=[],
+            aspect_ratio="16:9",
+            tier="volume",
+            attempt=0,
+            max_retries=max_retries,
+        )
+        cleaned = clean_magenta_halo(chroma_key_image(raw, CHROMA_HEX))
+        save_webp(cleaned, out_webp)
+        state.mark_done(item_id, output_path=_repo_rel(out_webp), model_used=client.last_model_used, tier=client.last_tier_used, attempts=1)
+        state.update_budget(budget.summary_dict())
+        outputs["supplements"].append(_repo_rel(out_webp))
+        seq += 1
+
+    dash_rel = _maybe_build_dashboard(
+        out_dir,
+        f"Ultimate Review — {ult_name}",
+        args,
+        warnings,
+        job_state_path=out_dir / DEFAULT_STATE_FILENAME,
+    )
+    if dash_rel:
+        outputs["dashboard"] = dash_rel
+    outputs["job_state"] = _repo_rel(out_dir / DEFAULT_STATE_FILENAME)
+    return outputs
 
 
 # ---------------------------------------------------------------------------
@@ -867,111 +1085,24 @@ def cmd_ultimate(args: argparse.Namespace) -> int:
     status = "ok"
 
     try:
-        if args.resume and plan_file.exists():
-            plan = json.loads(plan_file.read_text(encoding="utf-8"))
-            _log(f"Resume: loaded existing plan from {plan_file}", args)
-        else:
-            _log(f"Planning ultimate '{args.name}' ({args.sheets} main sheets)...", args)
-            plan = client.generate_json(build_ultimate_planner_prompt(args.name, args.desc, args.sheets, args.context))
-            plan_file.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
-            state.update_budget(budget.summary_dict())
-        outputs["plan_file"] = _repo_rel(plan_file)
-
-        main_sheets = plan.get("mainSheets") or []
-        supplements = plan.get("supplements") or []
-        total_main = len(main_sheets)
-        prev_sheet: Optional[Image.Image] = None
-        seq = 1
-
-        for item in main_sheets:
-            item_id = f"main_{seq:02d}"
-            fname = build_ultimate_filename(
-                args.name, "main", seq, total_main,
-                str(item.get("phase", "Phase")),
-                str(item.get("title", f"Part{seq}")),
-                part_number=int(item.get("partNumber", seq)),
-            )
-            out_webp = out_dir / f"{fname}.webp"
-            state.ensure_item(item_id, kind="ultimate_main", tier="volume", metadata={"file": out_webp.name})
-
-            if args.resume and state.get_item(item_id, ) and state.get_item(item_id).get("status") == "done" and out_webp.exists():  # type: ignore[union-attr]
-                _log(f"[{item_id}] Resume: skipping completed {out_webp.name}", args)
-                prev_sheet = Image.open(out_webp).convert("RGBA")
-                outputs["main"].append(_repo_rel(out_webp))
-                seq += 1
-                continue
-
-            refs: List[Any] = [args.ref_sprite]
-            if prev_sheet is not None:
-                refs.append(prev_sheet)
-            prompt = (
-                f"12-frame (4x3 landscape) fighting game ULTIMATE character sheet on solid flat {CHROMA_HEX} magenta background.\n"
-                f"Start pose (must match end of previous sheet): {item.get('startPose', '')}\n"
-                f"End pose: {item.get('endPose', '')}\n"
-                f"Action: {item.get('prompt', '')}\n\n"
-                + build_move_sheet_prompt(
-                    args.id,
-                    {"title": item.get("title", "Ultimate"), "action": item.get("prompt", ""), "direction": "East (Right)", "frames": 12, "combat": True},
-                    args.age,
-                    args.style,
-                )
-            )
-            _log(f"[{item_id}] Generating {out_webp.name}...", args)
-            raw = client.generate_image(
-                prompt,
-                reference_images=refs,
-                aspect_ratio="16:9",
-                tier="volume",
-                attempt=0,
-                max_retries=args.max_retries,
-            )
-            cleaned = clean_magenta_halo(chroma_key_image(raw, CHROMA_HEX))
-            save_webp(cleaned, out_webp)
-            state.mark_done(item_id, output_path=_repo_rel(out_webp), model_used=client.last_model_used, tier=client.last_tier_used, attempts=1)
-            state.update_budget(budget.summary_dict())
-            outputs["main"].append(_repo_rel(out_webp))
-            prev_sheet = raw
-            seq += 1
-
-        for supp in supplements:
-            item_id = f"supp_{seq:02d}"
-            fname = build_ultimate_filename(
-                args.name, "supplement", seq, total_main, "FX",
-                str(supp.get("name", f"FX_{seq}")),
-                supplements_part=str(supp.get("supplementsPart", "Main")),
-                trigger_timing=str(supp.get("triggerTiming", "S01F01")),
-                how_it_joins=str(supp.get("howItJoins", "Overlay")),
-            )
-            out_webp = out_dir / f"{fname}.webp"
-            state.ensure_item(item_id, kind="ultimate_supp", tier="volume", metadata={"file": out_webp.name})
-
-            if args.resume and state.get_item(item_id) and state.get_item(item_id).get("status") == "done" and out_webp.exists():  # type: ignore[union-attr]
-                _log(f"[{item_id}] Resume: skipping completed {out_webp.name}", args)
-                outputs["supplements"].append(_repo_rel(out_webp))
-                seq += 1
-                continue
-
-            prompt = (
-                f"12-frame (4x3 landscape) standalone 2D fighting game VFX/prop sheet on solid flat {CHROMA_HEX} magenta background. "
-                f"Type: {supp.get('assetType', 'VFX_Overlay')}. Name: {supp.get('name', 'FX')}. "
-                f"Action: {supp.get('prompt', '')}. Zero characters, zero grid lines, zero text."
-            )
-            _log(f"[{item_id}] Generating {out_webp.name}...", args)
-            raw = client.generate_image(
-                prompt,
-                reference_images=[],
-                aspect_ratio="16:9",
-                tier="volume",
-                attempt=0,
-                max_retries=args.max_retries,
-            )
-            cleaned = clean_magenta_halo(chroma_key_image(raw, CHROMA_HEX))
-            save_webp(cleaned, out_webp)
-            state.mark_done(item_id, output_path=_repo_rel(out_webp), model_used=client.last_model_used, tier=client.last_tier_used, attempts=1)
-            state.update_budget(budget.summary_dict())
-            outputs["supplements"].append(_repo_rel(out_webp))
-            seq += 1
-
+        outputs = _run_ultimate_sequence(
+            fighter_id=args.id,
+            ult_name=args.name,
+            ult_desc=args.desc,
+            sheets=args.sheets,
+            context=args.context,
+            ref_sprite=Path(args.ref_sprite),
+            out_dir=out_dir,
+            age=args.age,
+            style=args.style,
+            max_retries=args.max_retries,
+            resume=bool(args.resume),
+            client=client,
+            budget=budget,
+            args=args,
+            warnings=warnings,
+            routing=routing,
+        )
     except BudgetExceededError as exc:
         status = "budget_stopped"
         warnings.append(str(exc))
@@ -982,16 +1113,7 @@ def cmd_ultimate(args: argparse.Namespace) -> int:
         errors.append(str(exc))
         state.update_budget(budget.summary_dict())
 
-    dash_rel = _maybe_build_dashboard(
-        out_dir,
-        f"Ultimate Review — {args.name}",
-        args,
-        warnings,
-        job_state_path=out_dir / DEFAULT_STATE_FILENAME,
-    )
-    if dash_rel:
-        outputs["dashboard"] = dash_rel
-    outputs["job_state"] = _repo_rel(out_dir / DEFAULT_STATE_FILENAME)
+    outputs.setdefault("job_state", _repo_rel(out_dir / DEFAULT_STATE_FILENAME))
 
     result = format_job_result(
         kind="ultimate",
@@ -1959,7 +2081,11 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--target-height", type=int, default=0)
     pf.add_argument("--core-only", action="store_true")
     pf.add_argument("--smash-v2", action="store_true", help="Generate just the Smash V2 expansion & renamed moves (incl. 4 Air Specials, tilts, dash attack, 3-hit jab, full airs, grab/throws, chargeHold & bounces)")
-    pf.add_argument("--smash-v2-pack", action="store_true", help="Generate the full lean zero-duplicate Smash V2 fighter pack (63 sheets; keeps both quick tilts and distinct straining/multi-hit Charged Smash attacks; Ultimate is separate)")
+    pf.add_argument("--smash-v2-pack", action="store_true", help="Generate the full lean zero-duplicate Smash V2 fighter pack (63 move sheets + full un-streamlined multi-sheet Ultimate)")
+    pf.add_argument("--include-ultimate", action="store_true", help="Include the full un-streamlined multi-sheet Ultimate workflow inside the fighter pack (enabled automatically with --smash-v2-pack)")
+    pf.add_argument("--ultimate-name", default="", help="Override Ultimate name (auto-loaded from js/data.js specs for the 10 family fighters)")
+    pf.add_argument("--ultimate-desc", default="", help="Override Ultimate description")
+    pf.add_argument("--ultimate-sheets", type=int, default=0, help="Number of sequential 12-cell MAIN Ultimate sheets (default 3)")
     pf.add_argument("--archetype", default="", help="Override playstyle archetype (auto-loaded for existing 10 family fighters)")
     pf.add_argument("--fighting-style", default="", help="Custom description of how this fighter moves/attacks (prevents generic karate clones)")
     pf.add_argument("--posture", default="", help="Custom idle posture & energy description")

@@ -13,15 +13,17 @@ VALID_TIERS = ("likeness", "volume", "qa")
 IMAGE_TIERS = ("likeness", "volume")
 
 # Approximate configurable unit costs (USD per request) for planning only.
+# Dec 2026 Gemini API Standard rates (1K output; Batch API is 50% cheaper at $0.0168).
 DEFAULT_UNIT_COSTS_USD: Dict[str, float] = {
-    "likeness": 0.134,  # approx. Gemini 3 Pro Image Preview per generated image
-    "volume": 0.039,    # approx. Gemini 2.5 Flash Image per generated image
-    "qa": 0.002,        # approx. Gemini 2.5 Flash vision/JSON review request
+    "likeness": 0.0336,  # Gemini Nano Banana 3 (1K image output; 2K is $0.0504, 4K is $0.113)
+    "volume": 0.0336,    # Gemini Nano Banana 2.1 (1K image output; Batch is $0.0168)
+    "qa": 0.002,         # approx. Gemini 3.5 Flash-Lite vision/JSON review request
 }
 
 COST_ESTIMATE_NOTE = (
-    "Approximate planning estimate only using configurable unit costs per tier "
-    "(actual charges depend on current Google AI Studio pricing, resolution, and token usage)."
+    "Approximate planning estimate using Dec 2026 Standard 1K rates ($0.0336/image on both Nano Banana 2.1 and 3; "
+    "input/thinking tokens add a small fraction; Batch API is half price). "
+    "Actual charges depend on Google AI Studio pricing, resolution, and token usage."
 )
 
 
