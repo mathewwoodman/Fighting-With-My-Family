@@ -21,7 +21,7 @@ from .catalog import (
     build_qa_review_prompt,
     build_single_frame_repair_prompt,
 )
-from .image_ops import slice_grid, splice_repaired_frame
+from .image_ops import detect_sheet_defects, slice_grid, splice_repaired_frame
 
 
 def _normalize_bad_frames(raw_bad: object, total_frames: int) -> List[int]:
@@ -58,7 +58,20 @@ def _run_qa(
     ref_path: Optional[object],
     sheet_img: Image.Image,
     total_frames: int,
+    cols: int = 4,
+    rows: int = 3,
 ) -> Dict[str, object]:
+    # Hard pure-Pillow defect gate: catches fake grey checkerboards, visible grid lines, & seam-sliced bodies!
+    hard_defects = detect_sheet_defects(sheet_img, cols, rows)
+    if hard_defects:
+        return {
+            "score": 25,
+            "approved": False,
+            "issues": hard_defects,
+            "fixInstructions": "Regenerate on ONE completely flat solid #FF00FF magenta background with ZERO visible grid lines, ZERO borders, ZERO checkerboard pattern, and wide empty gaps between every cell.",
+            "badFrames": [],
+        }
+
     has_ref = ref_path is not None
     images: List[object] = [ref_path, sheet_img] if has_ref else [sheet_img]
     prompt = build_qa_review_prompt(move, has_ref=has_ref)
@@ -189,7 +202,7 @@ def run_qa_with_repair(
     needs_review = False
     qa_history: List[Dict[str, object]] = []
 
-    qa = _run_qa(client, move, ref_path, current_sheet, total_frames)
+    qa = _run_qa(client, move, ref_path, current_sheet, total_frames, cols=cols, rows=rows)
     qa_history.append({"kind": "sheet", "attempt": sheet_attempt, **qa})
 
     best_sheet = current_sheet
@@ -239,7 +252,7 @@ def run_qa_with_repair(
                 repairs_used += 1
                 repaired_frames.append(idx_1based)
 
-            qa = _run_qa(client, move, ref_path, current_sheet, total_frames)
+            qa = _run_qa(client, move, ref_path, current_sheet, total_frames, cols=cols, rows=rows)
             qa_history.append({"kind": "repair", "repaired": list(to_repair), **qa})
             if qa["approved"] or int(qa["score"]) >= int(best_qa["score"]):
                 best_sheet = current_sheet
@@ -261,7 +274,7 @@ def run_qa_with_repair(
             escalated = True
         retry_prompt = build_move_sheet_prompt(fighter_name, move, age, style, fix_instructions=fix_text, persona=persona)
         current_sheet = _generate_sheet(client, retry_prompt, ref_path, sheet_aspect, sheet_attempt, max_sheet_retries)
-        qa = _run_qa(client, move, ref_path, current_sheet, total_frames)
+        qa = _run_qa(client, move, ref_path, current_sheet, total_frames, cols=cols, rows=rows)
         qa_history.append({"kind": "sheet_retry", "attempt": sheet_attempt, "escalated": escalated, **qa})
         if qa["approved"] or int(qa["score"]) >= int(best_qa["score"]):
             best_sheet = current_sheet

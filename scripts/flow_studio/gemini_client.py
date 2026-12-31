@@ -35,7 +35,7 @@ API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_LIKENESS_MODEL = os.environ.get("FLOW_LIKENESS_MODEL", "gemini-nano-banana-3")
 DEFAULT_VOLUME_MODEL = os.environ.get(
     "FLOW_VOLUME_MODEL",
-    os.environ.get("FLOW_IMAGE_MODEL", "gemini-nano-banana-2.1"),
+    os.environ.get("FLOW_IMAGE_MODEL", "gemini-nano-banana-3"),
 )
 DEFAULT_IMAGE_MODEL = DEFAULT_VOLUME_MODEL
 DEFAULT_QA_MODEL = os.environ.get("FLOW_QA_MODEL", "gemini-3.5-flash-lite")

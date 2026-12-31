@@ -41,9 +41,11 @@ MARTIAL_ARTS_COMBAT_DIRECTIVE = (
 )
 
 STRICT_CELL_BOUNDARY_DIRECTIVE = (
-    "STRICT CELL BOUNDARIES & SAFE MARGINS (ZERO OVERLAP): Divide the canvas into an exact, uniform, invisible "
-    "{cols}x{rows} grid of equal-sized rectangular cells. Every single frame MUST stay completely inside its own cell "
-    "with at least 12-15% empty solid chroma-key margin/gutter on ALL four sides (top, bottom, left, right). "
+    "STRICT INVISIBLE CELL BOUNDARIES, SOLID FLAT MAGENTA ONLY (ZERO GRID LINES / ZERO CHECKERBOARD / ZERO OVERLAP): "
+    "Divide the canvas into an exact, uniform, COMPLETELY INVISIBLE {cols}x{rows} grid of equal-sized rectangular cells. "
+    "Background MUST be ONE single uniform flat solid #FF00FF magenta across the entire canvas — "
+    "ABSOLUTELY NEVER draw visible black/purple/white grid lines, divider bars, panel boxes, frame borders, or a grey/white transparency checkerboard pattern! "
+    "Every single frame MUST stay completely inside its own cell with at least 12-15% empty solid #FF00FF magenta margin/gutter on ALL four sides (top, bottom, left, right). "
     "NEVER let outstretched fists, kicks, hair, capes, weapons, or impact effects cross the invisible cell boundary, "
     "touch the cell edge, or overlap an adjacent frame. Keep the character centered horizontally inside each cell on a "
     "consistent ground baseline so every cell can be sliced cleanly on a uniform grid."

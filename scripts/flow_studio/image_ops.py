@@ -48,29 +48,152 @@ def chroma_key_image(
 
 
 def _is_magenta_spill(r: int, g: int, b: int) -> bool:
-    return r > 140 and b > 140 and g < 110 and (r - g) > 55 and (b - g) > 55
+    return r > 125 and b > 120 and g < 135 and (r - g) > 38 and (b - g) > 36
+
+
+def remove_tiny_specks(img: Image.Image, max_pixels: int = 24) -> Image.Image:
+    """Remove tiny disconnected stray dust/dot islands (<= max_pixels) left by chroma-keying."""
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    px = rgba.load()
+    visited = bytearray(w * h)
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            idx = row + x
+            if visited[idx] or px[x, y][3] < 24:
+                continue
+            stack = [(x, y)]
+            visited[idx] = 1
+            comp = [(x, y)]
+            too_big = False
+            while stack:
+                cx, cy = stack.pop()
+                for ny in (cy - 1, cy, cy + 1):
+                    if ny < 0 or ny >= h:
+                        continue
+                    nrow = ny * w
+                    for nx in (cx - 1, cx, cx + 1):
+                        if nx < 0 or nx >= w:
+                            continue
+                        nidx = nrow + nx
+                        if visited[nidx] or px[nx, ny][3] < 24:
+                            continue
+                        visited[nidx] = 1
+                        if len(comp) <= max_pixels:
+                            comp.append((nx, ny))
+                        else:
+                            too_big = True
+                        stack.append((nx, ny))
+            if not too_big and len(comp) <= max_pixels:
+                for sx, sy in comp:
+                    r, g, b, _ = px[sx, sy]
+                    px[sx, sy] = (r, g, b, 0)
+    return rgba
+
+
+def detect_sheet_defects(
+    raw_sheet: Image.Image,
+    cols: int,
+    rows: int,
+    chroma_hex: str = "#FF00FF",
+) -> List[str]:
+    """Zero-API pure-Pillow detector for catastrophic sprite-sheet generation defects:
+    1. Fake grey/white transparency checkerboard or non-magenta background
+    2. Visible dark/solid grid divider lines drawn along cell boundaries
+    3. Character body/props crossing right through interior cell seams
+    """
+    issues: List[str] = []
+    rgb = raw_sheet.convert("RGBA")
+    w, h = rgb.size
+    px = rgb.load()
+    kr, kg, kb = hex_to_rgb(chroma_hex)
+
+    def _is_bg(x: int, y: int) -> bool:
+        r, g, b, a = px[x, y]
+        if a < 24:
+            return True
+        return math.sqrt((r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2) < 115.0
+
+    # 1. Sample 4 corners + outer border points to confirm flat magenta or true alpha
+    border_pts = []
+    for fx in (0.01, 0.04, 0.25, 0.50, 0.75, 0.96, 0.99):
+        border_pts.append((min(w - 1, int(w * fx)), 2))
+        border_pts.append((min(w - 1, int(w * fx)), h - 3))
+    for fy in (0.01, 0.04, 0.33, 0.66, 0.96, 0.99):
+        border_pts.append((2, min(h - 1, int(h * fy))))
+        border_pts.append((w - 3, min(h - 1, int(h * fy))))
+    non_bg_border = sum(1 for x, y in border_pts if not _is_bg(x, y))
+    if non_bg_border >= max(4, int(len(border_pts) * 0.25)):
+        # Distinguish grey checkerboard / solid non-magenta background
+        neutral_pts = 0
+        for x, y in border_pts:
+            r, g, b, a = px[x, y]
+            if a >= 24 and max(r, g, b) - min(r, g, b) < 28:
+                neutral_pts += 1
+        if neutral_pts >= max(4, int(len(border_pts) * 0.20)):
+            issues.append("background is fake grey/white checkerboard or neutral color instead of solid flat #FF00FF magenta")
+        else:
+            issues.append("background along outer borders is NOT solid flat #FF00FF magenta")
+
+    # 2. Scan vertical & horizontal cell seams for visible divider lines OR bodies cut across seams
+    step_y = max(1, h // 180)
+    step_x = max(1, w // 220)
+    bad_v_seams = 0
+    for c in range(1, cols):
+        sx = int(round(c * w / cols))
+        best_frac = 0.0
+        for dx in range(-4, 5):
+            xx = max(0, min(w - 1, sx + dx))
+            hits = sum(1 for y in range(0, h, step_y) if not _is_bg(xx, y))
+            total = len(range(0, h, step_y))
+            frac = hits / max(1, total)
+            if frac > best_frac:
+                best_frac = frac
+        if best_frac > 0.38:
+            bad_v_seams += 1
+    bad_h_seams = 0
+    for r_idx in range(1, rows):
+        sy = int(round(r_idx * h / rows))
+        best_frac = 0.0
+        for dy in range(-4, 5):
+            yy = max(0, min(h - 1, sy + dy))
+            hits = sum(1 for x in range(0, w, step_x) if not _is_bg(x, yy))
+            total = len(range(0, w, step_x))
+            frac = hits / max(1, total)
+            if frac > best_frac:
+                best_frac = frac
+        if best_frac > 0.38:
+            bad_h_seams += 1
+
+    if bad_v_seams or bad_h_seams:
+        issues.append(
+            f"visible grid divider lines or characters crossing cell seams detected "
+            f"({bad_v_seams} vertical, {bad_h_seams} horizontal bad seams)"
+        )
+    return issues
 
 
 def clean_magenta_halo(img: Image.Image) -> Image.Image:
-    """Conservative edge-only magenta fringe cleanup (within 2px of transparent bg).
+    """Edge-only magenta fringe cleanup (within 3px of transparent bg) + tiny stray speck removal.
     Never touches legitimate magenta/pink interiors."""
     rgba = img.convert("RGBA")
     w, h = rgba.size
     src = rgba.load()
 
-    # Distance <= 2 mask to transparent background (alpha < 16)
+    # Distance <= 3 mask to transparent background (alpha < 16)
     bg_near = bytearray(w * h)
     for y in range(h):
         for x in range(w):
             if src[x, y][3] < 16:
                 continue
             near = False
-            for dy in (-2, -1, 0, 1, 2):
+            for dy in (-3, -2, -1, 0, 1, 2, 3):
                 ny = y + dy
                 if ny < 0 or ny >= h:
                     near = True
                     break
-                for dx in (-2, -1, 0, 1, 2):
+                for dx in (-3, -2, -1, 0, 1, 2, 3):
                     nx = x + dx
                     if nx < 0 or nx >= w:
                         near = True
@@ -92,16 +215,15 @@ def clean_magenta_halo(img: Image.Image) -> Image.Image:
             r, g, b, a = src[x, y]
             if not _is_magenta_spill(r, g, b):
                 continue
-            if a < 180:
+            if a < 190:
                 dst[x, y] = (r, g, b, 0)
                 continue
-            # Neighbor-fill opaque edge spill from nearest clean interior pixels
             sr = sg = sb = cnt = 0
-            for dy in (-2, -1, 0, 1, 2):
+            for dy in (-3, -2, -1, 0, 1, 2, 3):
                 ny = y + dy
                 if ny < 0 or ny >= h:
                     continue
-                for dx in (-2, -1, 0, 1, 2):
+                for dx in (-3, -2, -1, 0, 1, 2, 3):
                     nx = x + dx
                     if nx < 0 or nx >= w:
                         continue
@@ -115,7 +237,7 @@ def clean_magenta_halo(img: Image.Image) -> Image.Image:
                 dst[x, y] = (sr // cnt, sg // cnt, sb // cnt, a)
             else:
                 dst[x, y] = (r, g, b, 0)
-    return out
+    return remove_tiny_specks(out, max_pixels=24)
 
 
 def slice_grid(img: Image.Image, cols: int, rows: int, total_frames: Optional[int] = None) -> List[Image.Image]:

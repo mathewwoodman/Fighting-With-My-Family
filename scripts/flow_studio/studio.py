@@ -187,7 +187,7 @@ def _make_budget_and_client(
     require_client: bool = True,
 ) -> Tuple[BudgetGuard, Optional[GeminiClient]]:
     dry = bool(getattr(args, "dry_run", False) or getattr(args, "estimate", False))
-    prior_budget = (state.data.get("budget") if state is not None else None) or {}
+    prior_budget = (state.budget if state is not None else None) or {}
     if getattr(args, "resume", False) and isinstance(prior_budget, dict) and prior_budget:
         budget = BudgetGuard.from_summary_dict(
             prior_budget,
@@ -1185,7 +1185,7 @@ def cmd_ultimate(args: argparse.Namespace) -> int:
         kind="ultimate",
         status=status,
         target_id=args.id,
-        job_id=state.data.get("job_id"),
+        job_id=state.job_id,
         outputs=outputs,
         budget=budget.summary_dict(),
         warnings=warnings,
