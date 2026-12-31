@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231c';
-import { assets } from './sprites.js?v=20261231c';
-import { sound } from './audio.js?v=20261231c';
-import { FighterAI } from './ai.js?v=20261231c';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231d';
+import { assets } from './sprites.js?v=20261231d';
+import { sound } from './audio.js?v=20261231d';
+import { FighterAI } from './ai.js?v=20261231d';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -745,6 +745,7 @@ export class FightingEngine {
     for (const d of this.destructibles) {
       if (d.shakeTimer > 0) d.shakeTimer--;
     }
+    if (this.pitchCheerTimer > 0) this.pitchCheerTimer--;
     for (const rp of this.reactionProps) {
       if (rp.rattleTimer > 0) {
         rp.rattleTimer--;
@@ -6929,6 +6930,7 @@ export class FightingEngine {
       rp.rattleTimer = Math.max(rp.rattleTimer || 0, isSlam ? 26 : 18);
       rp.rattleAmp = Math.max(rp.rattleAmp || 0, (isSlam ? 9 : 5) * power);
     }
+    this.pitchCheerTimer = Math.max(this.pitchCheerTimer || 0, isSlam ? 95 : 58);
   }
 
   drawStageProps() {
@@ -7749,6 +7751,41 @@ export class FightingEngine {
         ctx.stroke();
       }
       ctx.restore();
+
+      // Cheering Sheringham FC coaches & teammates along the far touchline (react live to big hits, supers & KOs!)
+      const pProps = layers?.props;
+      if (pProps && (pProps.crowdLeft || pProps.crowdRight)) {
+        const excited = (this.pitchCheerTimer || 0) > 0
+          || (this.shakeTimer || 0) > 0
+          || (this.superFlashTimer || 0) > 0
+          || this.phase === 'koSlow'
+          || this.phase === 'roundOver'
+          || this.phase === 'matchOver';
+        const squads = [
+          { img: pProps.crowdLeft, cx: 520, footY: 562, h: 162, phase: 0 },
+          { img: pProps.crowdRight, cx: 915, footY: 566, h: 160, phase: 1.7 },
+        ];
+        for (const sq of squads) {
+          if (!sq.img || !sq.img.naturalWidth) continue;
+          const cw = Math.floor(sq.img.naturalWidth / 2);
+          const ch = sq.img.naturalHeight;
+          const dw = Math.round(cw * (sq.h / ch));
+          const dh = sq.h;
+          const frameIdx = excited
+            ? (Math.floor(tSec * 5.8 + sq.phase) % 2)
+            : (Math.sin(tSec * 1.4 + sq.phase) > 0.72 ? 1 : 0);
+          const hop = excited
+            ? -Math.abs(Math.sin(tSec * 11 + sq.phase)) * 11
+            : -Math.abs(Math.sin(tSec * 3.1 + sq.phase)) * 2.5;
+          ctx.save();
+          ctx.fillStyle = this.stage?.shadowColor || 'rgba(18, 42, 24, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(sq.cx, sq.footY - 3, dw * 0.44, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.drawImage(sq.img, frameIdx * cw, 0, cw, ch, sq.cx - dw / 2, sq.footY - dh + hop, dw, dh);
+          ctx.restore();
+        }
+      }
     } else {
       const stImg = assets.getStageImage(this.stage.id);
       if (stImg) {

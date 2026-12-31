@@ -137,6 +137,12 @@ export const STAGES = [
     ambient: 'dust',
     parallax: true,
     pitchParallax: true,
+    layers: {
+      props: {
+        crowdLeft: 'assets/stages/sheringham_fc/props/crowd_left.webp',
+        crowdRight: 'assets/stages/sheringham_fc/props/crowd_right.webp',
+      },
+    },
     destructibles: [
       {
         id: 'cone_stack',
