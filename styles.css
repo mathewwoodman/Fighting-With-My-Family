@@ -658,9 +658,9 @@ html, body {
 }
 .stage-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.9cqw;
-  max-width: 78%;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75cqw;
+  max-width: 92%;
   margin: 0 auto;
 }
 .stage-card {

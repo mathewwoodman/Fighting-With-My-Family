@@ -26,6 +26,7 @@ class SoundEngine {
       dunham_croft: 'assets/music/dunham_croft.mp3',
       princess_cays: 'assets/music/princess_cays.mp3',
       sheringham: 'assets/music/sheringham.mp3',
+      sheringham_fc: 'assets/music/sheringham.mp3',
     };
     this.noiseCache = {};
     this.sampleUrls = {
@@ -103,7 +104,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261231a`;
+          const busted = url.includes('?') ? url : `${url}?v=20261231b`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -1576,7 +1577,7 @@ class SoundEngine {
       return;
     }
 
-    const busted = `${url}?v=20261231a`;
+    const busted = `${url}?v=20261231b`;
     if (!this._musicEl) {
       const el = new Audio();
       el.loop = true;

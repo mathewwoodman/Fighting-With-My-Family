@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231a';
-import { assets } from './sprites.js?v=20261231a';
-import { sound } from './audio.js?v=20261231a';
-import { FighterAI } from './ai.js?v=20261231a';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231b';
+import { assets } from './sprites.js?v=20261231b';
+import { sound } from './audio.js?v=20261231b';
+import { FighterAI } from './ai.js?v=20261231b';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -7671,6 +7671,72 @@ export class FightingEngine {
         ctx.drawImage(img, sx0, 0, cw, ch, -dw / 2, -dh, dw, dh);
         ctx.restore();
       }
+    } else if (this.stage.pitchParallax) {
+      const worldW = this.worldWidth;
+      const tSec = this.frameCount / 60;
+      const camDelta = clampedCamX - this.stageCenterX;
+      const stImg = assets.getStageImage(this.stage.id);
+      if (stImg) {
+        const aspect = (stImg.naturalWidth && stImg.naturalHeight)
+          ? (stImg.naturalHeight / stImg.naturalWidth)
+          : (9 / 16);
+        const drawH = Math.round(worldW * aspect);
+        ctx.drawImage(stImg, 0, -140, worldW, drawH);
+      } else {
+        ctx.fillStyle = '#2d5a27';
+        ctx.fillRect(0, -140, worldW, 945);
+      }
+
+      // Soft warm afternoon sunlight glow over the pitch (0.14x parallax)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let r = 0; r < 3; r++) {
+        const bx = this.stageCenterX - 520 + r * 520 + camDelta * (1 - 0.14) + Math.sin(tSec * 0.25 + r * 1.5) * 24;
+        const grad = ctx.createRadialGradient(bx, -70, 20, bx + 20, 40, 360);
+        grad.addColorStop(0, 'rgba(255, 249, 224, 0.13)');
+        grad.addColorStop(0.55, 'rgba(254, 240, 138, 0.04)');
+        grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(bx + 10, 10, 360, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Gentle drifting Norfolk clouds & distant coastal seagulls (0.20x–0.28x parallax)
+      ctx.save();
+      for (let c = 0; c < 5; c++) {
+        const span = 2100;
+        const rawX = (c * 420 + tSec * (8 + (c % 3) * 3)) % span;
+        const cxC = this.stageCenterX - span / 2 + rawX + camDelta * (1 - 0.20);
+        const cyC = 8 + (c % 3) * 34;
+        const sc = 0.8 + (c % 3) * 0.18;
+        for (const [ox, oy, rx] of [[0, 0, 88 * sc], [-42 * sc, 5 * sc, 52 * sc], [46 * sc, 4 * sc, 58 * sc]]) {
+          const cg = ctx.createRadialGradient(cxC + ox, cyC + oy, 4, cxC + ox, cyC + oy, rx);
+          cg.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+          cg.addColorStop(0.55, 'rgba(255, 255, 255, 0.09)');
+          cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.ellipse(cxC + ox, cyC + oy, rx, rx * 0.28, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.42)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      for (let b = 0; b < 4; b++) {
+        const span = 2000;
+        const bx = this.stageCenterX - span / 2 + ((b * 500 + tSec * (26 + b * 5)) % span) + camDelta * (1 - 0.28);
+        const by = 18 + (b % 3) * 38 + Math.sin(tSec * 2.0 + b * 1.9) * 9;
+        const flap = Math.sin(tSec * 6.5 + b * 2.1) * 5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 11, by + flap);
+        ctx.quadraticCurveTo(bx - 5, by - 5, bx, by);
+        ctx.quadraticCurveTo(bx + 5, by - 5, bx + 11, by + flap);
+        ctx.stroke();
+      }
+      ctx.restore();
     } else {
       const stImg = assets.getStageImage(this.stage.id);
       if (stImg) {

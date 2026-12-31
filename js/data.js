@@ -119,6 +119,27 @@ export const STAGES = [
     destructibles: [],
     reactionProps: [],
   },
+  {
+    id: 'sheringham_fc',
+    name: 'SHERINGHAM FC',
+    subtitle: "Robin's Football Club Pitch",
+    src: 'assets/stages/sheringham_fc/stage_full.webp',
+    thumb: 'assets/stages/sheringham_fc/thumb.jpg',
+    music: 'assets/music/sheringham.mp3',
+    worldWidth: 1680,
+    centerX: 840,
+    stageLeft: 170,
+    stageRight: 1510,
+    floorY: 654,
+    baseZoom: 0.90,
+    accent: '#22c55e',
+    shadowColor: 'rgba(18, 42, 24, 0.36)',
+    ambient: 'dust',
+    parallax: true,
+    pitchParallax: true,
+    destructibles: [],
+    reactionProps: [],
+  },
 ];
 
 // Frame data timings are in 60Hz frames: startup, active, recovery
@@ -684,7 +705,7 @@ export const FIGHTERS = [
     stats: { power: 7, speed: 10, range: 7, defense: 5 },
     portraitSrc: 'assets/fighters/robin/portrait.png',
     manifestSrc: 'assets/fighters/robin/manifest.json',
-    homeStage: 'sheringham',
+    homeStage: 'sheringham_fc',
     victoryQuotes: [
       '"Top bins. Knee slide straight across the rug."',
       '"Caught you with the slide tackle again."',
