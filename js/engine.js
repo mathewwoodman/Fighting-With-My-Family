@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231f';
-import { assets } from './sprites.js?v=20261231f';
-import { sound } from './audio.js?v=20261231f';
-import { FighterAI } from './ai.js?v=20261231f';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231g';
+import { assets } from './sprites.js?v=20261231g';
+import { sound } from './audio.js?v=20261231g';
+import { FighterAI } from './ai.js?v=20261231g';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -9920,59 +9920,59 @@ export class FightingEngine {
 
     // Spiral launch rendering (horizontal bullet OR vertical sky-rocket straight up & spiraling down!)
     const isHorizontalSpiral = f.spiralTimer > 0 && !f.grounded;
+    const usingBespokeSpiral = isHorizontalSpiral && f.anim === 'flyingSpiral' && !!fAssets.images.flyingSpiral;
     if (isHorizontalSpiral) {
       const isVert = f.spiralMode === 'vertical';
       const dir = f.vx !== 0 ? (f.vx > 0 ? 1 : -1) : (f.facing || 1);
       const tilt = isVert
         ? Math.atan2(f.vy, 140)
         : Math.max(-0.20, Math.min(0.20, f.vy / 2100)) * dir;
-      // Trailing damage-aura cone & helical wind vortex bands behind the airborne projectile body!
-      ctx.save();
-      ctx.translate(0, -168);
-      ctx.rotate(tilt);
-      const axisDir = isVert ? 1 : dir;
-      const coneLen = 280;
-      const cg = ctx.createLinearGradient(axisDir * 75, 0, -axisDir * coneLen, 0);
-      if (isVert) {
-        cg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-        cg.addColorStop(0.28, 'rgba(56, 189, 248, 0.72)');
-        cg.addColorStop(0.65, 'rgba(254, 240, 138, 0.42)');
-        cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      } else {
-        cg.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
-        cg.addColorStop(0.28, 'rgba(250, 204, 21, 0.72)');
-        cg.addColorStop(0.65, 'rgba(249, 115, 22, 0.44)');
-        cg.addColorStop(1, 'rgba(249, 115, 22, 0)');
-      }
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.moveTo(axisDir * 102, -16);
-      ctx.lineTo(-axisDir * coneLen, -78);
-      ctx.lineTo(-axisDir * coneLen, 78);
-      ctx.lineTo(axisDir * 102, 16);
-      ctx.closePath();
-      ctx.fill();
-      for (let r = 0; r < 3; r++) {
-        const off = -axisDir * (38 + r * 58 + ((this.frameCount * 9) % 24));
-        const ry = 36 + r * 15;
-        ctx.strokeStyle = r === 0 ? 'rgba(255, 255, 255, 0.9)' : (isVert ? 'rgba(56, 189, 248, 0.72)' : 'rgba(253, 224, 71, 0.65)');
-        ctx.lineWidth = 4.5 - r * 0.8;
+      // Only draw the procedural cone & wind rings as a fallback when no bespoke flyingSpiral sprite exists
+      if (!usingBespokeSpiral) {
+        ctx.save();
+        ctx.translate(0, -168);
+        ctx.rotate(tilt);
+        const axisDir = isVert ? 1 : dir;
+        const coneLen = 280;
+        const cg = ctx.createLinearGradient(axisDir * 75, 0, -axisDir * coneLen, 0);
+        if (isVert) {
+          cg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+          cg.addColorStop(0.28, 'rgba(56, 189, 248, 0.72)');
+          cg.addColorStop(0.65, 'rgba(254, 240, 138, 0.42)');
+          cg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        } else {
+          cg.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+          cg.addColorStop(0.28, 'rgba(250, 204, 21, 0.72)');
+          cg.addColorStop(0.65, 'rgba(249, 115, 22, 0.44)');
+          cg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        }
+        ctx.fillStyle = cg;
         ctx.beginPath();
-        ctx.ellipse(off, 0, 12 + r * 2, ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.moveTo(axisDir * 102, -16);
+        ctx.lineTo(-axisDir * coneLen, -78);
+        ctx.lineTo(-axisDir * coneLen, 78);
+        ctx.lineTo(axisDir * 102, 16);
+        ctx.closePath();
+        ctx.fill();
+        for (let r = 0; r < 3; r++) {
+          const off = -axisDir * (38 + r * 58 + ((this.frameCount * 9) % 24));
+          const ry = 36 + r * 15;
+          ctx.strokeStyle = r === 0 ? 'rgba(255, 255, 255, 0.9)' : (isVert ? 'rgba(56, 189, 248, 0.72)' : 'rgba(253, 224, 71, 0.65)');
+          ctx.lineWidth = 4.5 - r * 0.8;
+          ctx.beginPath();
+          ctx.ellipse(off, 0, 12 + r * 2, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
-      ctx.restore();
 
-      const usingBespokeSpiral = f.anim === 'flyingSpiral' && !!fAssets.images.flyingSpiral;
       if (usingBespokeSpiral) {
         const spS = scale * 1.0;
         const liftY = Math.max(0, 62 - Math.max(0, this.stage.floorY - f.y)) * 0.55;
         if (isVert) {
-          const rc = Math.cos(f.spiralAngle * 2.4);
-          const rollY = (rc >= 0 ? 1 : -1) * Math.max(0.42, Math.abs(rc));
           ctx.translate(0, -172 - liftY);
           ctx.rotate(tilt);
-          ctx.scale(spS, spS * rollY);
+          ctx.scale(spS, spS);
           ctx.translate(0, 112);
         } else {
           ctx.translate(0, -172 - liftY);
@@ -10033,7 +10033,7 @@ export class FightingEngine {
     if (inBeamDissolve) {
       ctx.globalAlpha = Math.max(0.06, f.beamAlpha);
     }
-    if (isHorizontalSpiral || inAndrewEngage || inBeamDissolve) {
+    if ((isHorizontalSpiral && !usingBespokeSpiral) || inAndrewEngage || inBeamDissolve) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const gr = inAndrewEngage ? 130 : 105;
