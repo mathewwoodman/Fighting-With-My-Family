@@ -56,7 +56,10 @@ from .catalog import (
     build_vfx_prompt,
     build_vn_portrait_prompt,
     build_wide_stage_prompt,
+    get_cell_spec_for_move,
     get_grid_for_frame_count,
+    is_airborne_move,
+    is_low_pose_move,
     resolve_persona,
     resolve_ultimate_spec,
     sanitize_filename,
@@ -73,8 +76,10 @@ from .gemini_client import (
 )
 from .image_ops import (
     align_and_pack_strip,
+    check_body_scale_drift,
     chroma_key_image,
     clean_magenta_halo,
+    compute_locked_scale_from_frames,
     compute_seam_score,
     estimate_contact_and_hitbox,
     make_portrait,
@@ -245,6 +250,8 @@ def _select_fighter_moves(args: argparse.Namespace) -> List[Dict[str, object]]:
         if unknown:
             raise ValueError(f"Unknown move key(s): {', '.join(unknown)}")
         selected = [m for m in FIGHTER_MOVES if str(m["key"]) in want]
+    # Always process `idle` first when present so its standing height locks scale for every other move.
+    selected.sort(key=lambda m: 0 if str(m.get("key")) == "idle" else 1)
     return selected
 
 
@@ -570,6 +577,21 @@ def cmd_fighter(args: argparse.Namespace) -> int:
 
         # 5. Moves (volume tier referencing _ref_sprite, escalating to likeness on final QA retry)
         portrait_rel = f"assets/fighters/{args.id}/{PORTRAIT_SPEC['filename']}" if args.include_portraits else None
+        locked_scale: Optional[float] = None
+        idle_cell_h: Optional[int] = None
+        expected_body_h: int = target_h
+        existing_manifest_path = out_dir / "manifest.json"
+        if existing_manifest_path.exists():
+            try:
+                _em = json.loads(existing_manifest_path.read_text(encoding="utf-8"))
+                if _em.get("lockedScale"):
+                    locked_scale = float(_em["lockedScale"])
+                if _em.get("idleCellHeight"):
+                    idle_cell_h = int(_em["idleCellHeight"])
+                if _em.get("expectedBodyHeight"):
+                    expected_body_h = int(_em["expectedBodyHeight"])
+            except Exception:
+                pass
         for move in selected_moves:
             key = str(move["key"])
             out_webp = out_dir / f"{key}.webp"
@@ -625,9 +647,45 @@ def cmd_fighter(args: argparse.Namespace) -> int:
 
             cleaned = clean_magenta_halo(chroma_key_image(qa_res["sheet"], CHROMA_HEX))
             sliced = slice_grid(cleaned, int(grid["cols"]), int(grid["rows"]), frames_n)
-            strip, scale = align_and_pack_strip(sliced, target_height=target_h)
+            # Lock standing scale once from `idle` so crouches never grow giant and overhead weapons never shrink the fighter.
+            if key == "idle" or locked_scale is None:
+                _ls, _iw, _ih = compute_locked_scale_from_frames(sliced, target_height=target_h)
+                if key == "idle":
+                    locked_scale, idle_cell_h, expected_body_h = _ls, _ih, target_h
+            cell = get_cell_spec_for_move(key)
+            airborne = is_airborne_move(key)
+            strip, scale = align_and_pack_strip(
+                sliced,
+                cell_w=cell["cell_w"],
+                cell_h=cell["cell_h"],
+                anchor_x=cell["anchor_x"],
+                baseline_y=cell["baseline_y"],
+                target_height=target_h,
+                fixed_scale=locked_scale,
+                src_cell_height=idle_cell_h,
+                preserve_vertical=airborne,
+            )
             aligned_frames = slice_grid(strip, frames_n, 1, frames_n)
-            hint = estimate_contact_and_hitbox(aligned_frames, target_height=target_h)
+            scale_warn = (
+                check_body_scale_drift(
+                    aligned_frames,
+                    expected_body_h,
+                    is_low_pose=is_low_pose_move(key),
+                )
+                if key != "idle" and locked_scale is not None
+                else None
+            )
+            if scale_warn:
+                warnings.append(f"{key}: {scale_warn}")
+                _log(f"  [SCALE WARNING] {key}: {scale_warn}", args)
+            hint = estimate_contact_and_hitbox(
+                aligned_frames,
+                cell_w=cell["cell_w"],
+                cell_h=cell["cell_h"],
+                anchor_x=cell["anchor_x"],
+                baseline_y=cell["baseline_y"],
+                target_height=target_h,
+            )
             save_webp(strip, out_webp)
 
             rel_src = f"assets/fighters/{args.id}/{key}.webp"
@@ -643,6 +701,10 @@ def cmd_fighter(args: argparse.Namespace) -> int:
                 int(move["fps"]),
                 bool(move["loop"]),
                 scale,
+                cell_w=cell["cell_w"],
+                cell_h=cell["cell_h"],
+                anchor_x=cell["anchor_x"],
+                baseline_y=cell["baseline_y"],
                 contact_frame=int(hint.get("contactFrame", 0)) or None,
                 hitbox_hint=hint.get("hitbox"),
                 tier=tier_used,
@@ -650,6 +712,10 @@ def cmd_fighter(args: argparse.Namespace) -> int:
                 portrait=portrait_rel,
                 vn_portraits=vn_rel_map or None,
                 cut_in=cutin_rel,
+                locked_scale=locked_scale if key == "idle" else None,
+                idle_cell_height=idle_cell_h if key == "idle" else None,
+                expected_body_height=expected_body_h if key == "idle" else None,
+                scale_warning=scale_warn,
             )
 
             move_meta = {
@@ -2081,7 +2147,7 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--target-height", type=int, default=0)
     pf.add_argument("--core-only", action="store_true")
     pf.add_argument("--smash-v2", action="store_true", help="Generate just the Smash V2 expansion & renamed moves (incl. 4 Air Specials, tilts, dash attack, 3-hit jab, full airs, grab/throws, chargeHold & bounces)")
-    pf.add_argument("--smash-v2-pack", action="store_true", help="Generate the full lean zero-duplicate Smash V2 fighter pack (63 move sheets + full un-streamlined multi-sheet Ultimate)")
+    pf.add_argument("--smash-v2-pack", action="store_true", help="Generate the full lean zero-duplicate Smash V2 fighter pack (66 move sheets incl. 3 universal reactions + full un-streamlined multi-sheet Ultimate)")
     pf.add_argument("--include-ultimate", action="store_true", help="Include the full un-streamlined multi-sheet Ultimate workflow inside the fighter pack (enabled automatically with --smash-v2-pack)")
     pf.add_argument("--ultimate-name", default="", help="Override Ultimate name (auto-loaded from js/data.js specs for the 10 family fighters)")
     pf.add_argument("--ultimate-desc", default="", help="Override Ultimate description")

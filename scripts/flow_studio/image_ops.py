@@ -150,6 +150,86 @@ def _compute_sequence_scale(
     return min(scale, max_allowed_scale) if max_allowed_scale > 0 else scale
 
 
+def compute_locked_scale_from_frames(
+    frames: List[Image.Image],
+    target_height: int = 188,
+) -> Tuple[float, int, int]:
+    """Compute a fighter's single locked standing scale from their plain idle/ref frames.
+
+    Returns (locked_scale, src_cell_w, src_cell_h). Store this in manifest.json and reuse
+    it across ALL moves so crouches/falls never blow up into giants and overhead swords/clubs
+    never shrink the fighter.
+    """
+    if not frames:
+        return 1.0, 280, 240
+    rgba = [f.convert("RGBA") for f in frames]
+    src_w, src_h = rgba[0].size
+    bboxes = [f.getbbox() for f in rgba]
+    heights = sorted((b[3] - b[1]) for b in bboxes if b)
+    if not heights:
+        return 1.0, src_w, src_h
+    median_h = heights[len(heights) // 2]
+    scale = target_height / max(1, median_h)
+    return round(scale, 5), src_w, src_h
+
+
+def _estimate_core_body_span(frame: Image.Image) -> Optional[Tuple[int, int]]:
+    """Estimate vertical span of the dense body core (ignoring thin overhead weapons/props).
+
+    Uses rows containing >= 28% of the frame's peak horizontal opaque pixel count, which
+    naturally isolates head/torso/legs from thin swords, clubs, rods, or flying sparks.
+    """
+    rgba = frame.convert("RGBA")
+    bbox = rgba.getbbox()
+    if not bbox:
+        return None
+    bx0, by0, bx1, by1 = bbox
+    crop = rgba.crop(bbox)
+    alpha = crop.getchannel("A")
+    cw, ch = crop.size
+    raw = alpha.tobytes()
+    row_counts = []
+    for y in range(ch):
+        row = raw[y * cw : (y + 1) * cw]
+        row_counts.append(sum(1 for a in row if a > 96))
+    peak = max(row_counts, default=0)
+    if peak < 4:
+        return (by0, by1)
+    thresh = max(3, int(peak * 0.28))
+    core_rows = [y for y, c in enumerate(row_counts) if c >= thresh]
+    if not core_rows:
+        return (by0, by1)
+    return (by0 + core_rows[0], by0 + core_rows[-1] + 1)
+
+
+def check_body_scale_drift(
+    packed_frames: List[Image.Image],
+    expected_body_height: int,
+    *,
+    is_low_pose: bool = False,
+    tolerance: float = 0.20,
+) -> Optional[str]:
+    """Return a plain-English warning if the fighter's core body grew or shrank noticeably."""
+    if expected_body_height <= 0 or not packed_frames:
+        return None
+    spans = [_estimate_core_body_span(f) for f in packed_frames]
+    heights = sorted((s[1] - s[0]) for s in spans if s)
+    if not heights:
+        return None
+    med_h = heights[len(heights) // 2]
+    ratio = med_h / max(1, expected_body_height)
+    # Crouches, slides, knockdowns & tumbles are legitimately shorter, only flag if blown up giant
+    if is_low_pose:
+        if ratio > 1.0 + tolerance:
+            return f"body looks too large ({ratio:.2f}x expected standing size — check scale)"
+        return None
+    if ratio > 1.0 + tolerance:
+        return f"body looks too large ({ratio:.2f}x expected standing size)"
+    if ratio < 1.0 - tolerance - 0.08:
+        return f"body looks too small ({ratio:.2f}x expected standing size — possible weapon shrink)"
+    return None
+
+
 def align_and_pack_strip(
     frames: List[Image.Image],
     cell_w: int = 280,
@@ -158,35 +238,73 @@ def align_and_pack_strip(
     baseline_y: int = 224,
     target_height: int = 188,
     flip_x: bool = False,
+    fixed_scale: Optional[float] = None,
+    src_cell_height: Optional[int] = None,
+    preserve_vertical: bool = False,
 ) -> Tuple[Image.Image, float]:
-    """Compute one consistent scale across the whole sequence (zero zoom jitter),
-    align each frame's feet to baseline_y and center to anchor_x, and pack a horizontal strip."""
+    """Pack frames into a horizontal strip with locked consistent scale.
+
+    When `fixed_scale` is supplied (from the fighter's plain standing `idle` sheet), every
+    move uses that EXACT standing scale instead of re-scaling per strip — so crouches/falls
+    never blow up into giants and overhead swords/clubs/rods never shrink the fighter.
+    When `preserve_vertical` is True (airborne moves), each frame keeps its natural vertical
+    offset inside the source cell instead of gluing its lowest pixel to `baseline_y`.
+    """
     if not frames:
         raise ValueError("No frames to pack")
     processed = [ImageOps.mirror(f.convert("RGBA")) if flip_x else f.convert("RGBA") for f in frames]
 
-    # Measure median non-empty height so one wild swing frame doesn't shrink the whole strip
     bboxes = [f.getbbox() for f in processed]
     heights = [b[3] - b[1] for b in bboxes if b]
     if not heights:
         strip = Image.new("RGBA", (cell_w * len(processed), cell_h), (0, 0, 0, 0))
         return strip, 1.0
-    scale = _compute_sequence_scale(bboxes, cell_w, baseline_y, target_height)
+
+    if fixed_scale is not None and fixed_scale > 0:
+        scale = float(fixed_scale)
+        # Normalize if this sheet's source cell height differs from the locked idle cell height
+        cur_src_h = processed[0].size[1]
+        if src_cell_height and src_cell_height > 0 and cur_src_h > 0:
+            scale *= (src_cell_height / cur_src_h)
+    else:
+        scale = _compute_sequence_scale(bboxes, cell_w, baseline_y, target_height)
+
+    # For airborne strips, measure the lowest pixel across the whole sequence as a shared ground ref
+    seq_max_by = max((b[3] for b in bboxes if b), default=processed[0].size[1])
+    src_h_ref = processed[0].size[1]
 
     strip = Image.new("RGBA", (cell_w * len(processed), cell_h), (0, 0, 0, 0))
     for i, (frame, bbox) in enumerate(zip(processed, bboxes)):
         if not bbox:
             continue
+        bx0, by0, bx1, by1 = bbox
         crop = frame.crop(bbox)
         nw = max(1, int(round(crop.width * scale)))
         nh = max(1, int(round(crop.height * scale)))
         resized = crop.resize((nw, nh), Image.Resampling.LANCZOS)
+
+        # Center horizontally by character anchor (preserving horizontal drift slightly would jitter; keep centered)
         dx = i * cell_w + anchor_x - nw // 2
-        dy = baseline_y - nh
-        dx = max(i * cell_w, min((i + 1) * cell_w - nw, dx))
-        dy = max(0, min(cell_h - nh, dy))
+        if preserve_vertical:
+            # Keep natural airborne height relative to the sequence's shared lowest baseline
+            lift_px = int(round((seq_max_by - by1) * scale))
+            if src_h_ref > 0 and lift_px < 0:
+                lift_px = 0
+            dy = baseline_y - nh - lift_px
+        else:
+            dy = baseline_y - nh
+
+        # Clamp strictly inside this cell without ever shrinking the fighter
+        if nw <= cell_w:
+            dx = max(i * cell_w, min((i + 1) * cell_w - nw, dx))
+        else:
+            dx = i * cell_w + (cell_w - nw) // 2
+        if nh <= cell_h:
+            dy = max(0, min(cell_h - nh, dy))
+        else:
+            dy = max(0, cell_h - nh)
         strip.paste(resized, (dx, dy), resized)
-    return strip, round(scale, 3)
+    return strip, round(scale, 4)
 
 
 def estimate_contact_and_hitbox(
@@ -516,6 +634,10 @@ def update_manifest(
     vn_portraits: Optional[Dict[str, str]] = None,
     cut_in: Optional[str] = None,
     fx_sheets: Optional[Dict[str, object]] = None,
+    locked_scale: Optional[float] = None,
+    idle_cell_height: Optional[int] = None,
+    expected_body_height: Optional[int] = None,
+    scale_warning: Optional[str] = None,
 ) -> Path:
     dest_dir = Path(fighter_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -536,6 +658,12 @@ def update_manifest(
 
     if portrait is not None:
         manifest["portrait"] = portrait
+    if locked_scale is not None and locked_scale > 0:
+        manifest["lockedScale"] = round(float(locked_scale), 5)
+    if idle_cell_height is not None and idle_cell_height > 0:
+        manifest["idleCellHeight"] = int(idle_cell_height)
+    if expected_body_height is not None and expected_body_height > 0:
+        manifest["expectedBodyHeight"] = int(expected_body_height)
     if vn_portraits is not None:
         existing_vn = manifest.get("vnPortraits")
         if isinstance(existing_vn, dict):
@@ -574,6 +702,8 @@ def update_manifest(
         entry["tier"] = str(tier)
     if qa_score is not None:
         entry["qaScore"] = int(qa_score)
+    if scale_warning:
+        entry["scaleWarning"] = str(scale_warning)
     anims[anim_key] = entry
 
     tmp_path = manifest_path.with_suffix(".json.tmp")

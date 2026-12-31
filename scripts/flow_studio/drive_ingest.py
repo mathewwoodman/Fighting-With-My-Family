@@ -19,13 +19,21 @@ from typing import Dict, List, Optional, Tuple
 
 from PIL import Image, ImageOps
 
-from .catalog import CHROMA_HEX, FIGHTER_AGE_OPTIONS, FIGHTER_MOVES, get_grid_for_frame_count
+from .catalog import (
+    CHROMA_HEX,
+    FIGHTER_AGE_OPTIONS,
+    FIGHTER_MOVES,
+    get_cell_spec_for_move,
+    get_grid_for_frame_count,
+    is_airborne_move,
+)
 from .dashboard import build_review_dashboard
 from .image_ops import (
     align_and_pack_strip,
     apply_flip_to_strip,
     chroma_key_image,
     clean_magenta_halo,
+    compute_locked_scale_from_frames,
     estimate_contact_and_hitbox,
     make_portrait,
     save_webp,
@@ -670,22 +678,48 @@ def ingest_raw_sheets(
                 cleaned = clean_magenta_halo(chroma_key_image(sheet_img, CHROMA_HEX))
 
             sliced = slice_grid(cleaned, cols, rows, frames_n)
+            locked_scale: Optional[float] = None
+            idle_cell_h: Optional[int] = None
+            existing_mp = dest_dir / "manifest.json"
+            if existing_mp.exists():
+                try:
+                    _em = json.loads(existing_mp.read_text(encoding="utf-8"))
+                    if _em.get("lockedScale"):
+                        locked_scale = float(_em["lockedScale"])
+                    if _em.get("idleCellHeight"):
+                        idle_cell_h = int(_em["idleCellHeight"])
+                except Exception:
+                    pass
+            if key == "idle":
+                locked_scale, _iw, idle_cell_h = compute_locked_scale_from_frames(sliced, target_height=target_h)
+                _update_manifest_field(
+                    dest_dir,
+                    fighter_id,
+                    target_h,
+                    lockedScale=locked_scale,
+                    idleCellHeight=idle_cell_h,
+                    expectedBodyHeight=target_h,
+                )
+            cell = get_cell_spec_for_move(key)
             strip, scale = align_and_pack_strip(
                 sliced,
-                cell_w=280,
-                cell_h=240,
-                anchor_x=140,
-                baseline_y=224,
+                cell_w=cell["cell_w"],
+                cell_h=cell["cell_h"],
+                anchor_x=cell["anchor_x"],
+                baseline_y=cell["baseline_y"],
                 target_height=target_h,
                 flip_x=flip_x,
+                fixed_scale=locked_scale,
+                src_cell_height=idle_cell_h,
+                preserve_vertical=is_airborne_move(key),
             )
             aligned_frames = slice_grid(strip, frames_n, 1, frames_n)
             hint = estimate_contact_and_hitbox(
                 aligned_frames,
-                cell_w=280,
-                cell_h=240,
-                anchor_x=140,
-                baseline_y=224,
+                cell_w=cell["cell_w"],
+                cell_h=cell["cell_h"],
+                anchor_x=cell["anchor_x"],
+                baseline_y=cell["baseline_y"],
                 target_height=target_h,
             )
             contact_frame = hint.get("contactFrame") if isinstance(hint, dict) else None
@@ -709,13 +743,19 @@ def ingest_raw_sheets(
                 tier=str(move.get("tier", "volume")),
                 qa_score=qa_score,
             )
-            if needs_review or qa_issues:
-                mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
-                if key in mdata.get("animations", {}):
+            mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if key in mdata.get("animations", {}):
+                mdata["animations"][key].update({
+                    "cellWidth": cell["cell_w"],
+                    "cellHeight": cell["cell_h"],
+                    "anchorX": cell["anchor_x"],
+                    "baselineY": cell["baseline_y"],
+                })
+                if needs_review or qa_issues:
                     mdata["animations"][key]["needsReview"] = needs_review
                     if qa_issues:
                         mdata["animations"][key]["issues"] = qa_issues
-                    _atomic_write_json(manifest_path, mdata)
+                _atomic_write_json(manifest_path, mdata)
 
             processed.append(
                 {

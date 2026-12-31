@@ -198,13 +198,18 @@ FIGHTER_MOVES: List[Dict[str, object]] = [
     {"key": "specialSide", "title": "Special Move (Side)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Signature Smash-style Side Special uniquely matching THIS fighter's persona & props (unambiguous replacement for legacy special1/special2): deep forward wind-up exploding into a blazing horizontal lunge, charge, throw, or sweeping dash move to the right with dramatic speed smears and crisp recovery"},
     {"key": "forwardAir", "title": "Forward Air (FAir)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Mid-air Smash-style Forward Air (FAir) suspended cleanly off the ground baseline — uniquely styled to THIS fighter: snappy forward-directed strike/kick/swing (East) with crisp motion arc and athletic aerial recovery (unambiguous replacement for legacy airKickForward)"},
     {"key": "backAir", "title": "Back Air (BAir)", "frames": 12, "fps": 16, "loop": False, "combat": True, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Mid-air Smash-style Back Air (BAir) suspended cleanly off the ground baseline — uniquely styled to THIS fighter: explosive backwards-facing kick/mule-kick/reverse swing (West) looking over the shoulder while staying airborne, crisp motion arc, and smooth recovery (unambiguous replacement for legacy airKickBack)"},
+    # --- 3 Universal Opponent-Reaction Sheets (reusable for ALL opponent specials via engine VFX overlays) ---
+    {"key": "grabbed", "title": "Grabbed / Held (Struggling)", "frames": 6, "fps": 14, "loop": True, "combat": False, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Universal solo grabbed/held reaction loop (NO second character drawn!): suspended slightly off the ground clutching at collar/sides with startled wide eyes, kicking feet, and squirming shoulders — cleanly loops while held in Force Hold, Bear Hug, Landing Net, Beam Me Up transporter shimmer, or any Smash grab + pummel"},
+    {"key": "dizzy", "title": "Dizzy / Blinded / Stunned", "frames": 8, "fps": 10, "loop": True, "combat": False, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Universal dizzy/blinded/stunned reaction loop: swaying woozily on rubbery knees with squinting/blinking hands briefly near eyes, slightly slumped shoulders, and goofy dazed balance recovery — works for Camera Flash, guard breaks, heavy head shots, and stunned states"},
+    {"key": "tripped", "title": "Tripped / Slipped", "frames": 8, "fps": 16, "loop": False, "combat": False, "core": False, "smashV2": True, "tier": "volume", "direction": "East (Right)", "action": "Universal tripped/slipped tumble reaction: sudden comical feet-kick-out-from-underneath slip, flailing arms catching air, landing awkwardly on seat/back on the turf baseline with brief startled bounce — works for LEGO bricks, Pantry Slip traps, oil/soap slides, and low trip sweeps"},
 ]
 
-# Lean, zero-duplicate Smash V2 full-fighter preset (63 sheets; Ultimate is generated separately via `studio.py ultimate`).
+# Lean, zero-duplicate Smash V2 full-fighter preset (66 sheets + full un-streamlined multi-sheet Ultimate).
 # Cuts legacy Street Fighter duplicates (lightPunch, heavyPunch, lightKick, heavyKick, crouchPunch, crouchKick,
 # airPunch, throw, hitAirFront, hitAirBack, dashForward, otgStomp, selectIdle, crouchBlock, parryLow, airBlock,
 # pushblock, hitCrouch, special2_part2) and replaces ambiguous keys (special1/2, airKickForward/Back) with clean names.
-# Intentionally keeps BOTH quick directional tilts AND distinct heavy straining/multi-hit Charged Smash attacks.
+# Intentionally keeps BOTH quick directional tilts AND distinct heavy straining/multi-hit Charged Smash attacks,
+# plus 3 universal opponent-reaction sheets (grabbed, dizzy, tripped).
 SMASH_V2_PACK_KEYS: List[str] = [
     # Identity & Match Flow (5)
     "idle", "selectConfirm", "intro", "taunt", "victory",
@@ -225,10 +230,51 @@ SMASH_V2_PACK_KEYS: List[str] = [
     "grab", "shieldGrab", "pummel", "forwardThrow", "backThrow", "upThrow", "downThrow",
     # Defense & Dodges (6)
     "block", "parry", "spotDodge", "rollDodge", "airDodge", "burst",
-    # Hit Reactions, Bounces & Recovery (10)
-    "hitStand", "hitAir", "groundBounce", "wallBounce", "knockdown",
+    # Hit Reactions, Bounces, Universal Reactions & Recovery (13)
+    "hitStand", "hitAir", "grabbed", "dizzy", "tripped", "groundBounce", "wallBounce", "knockdown",
     "flyingSpiral", "guardBreak", "wakeup", "wakeupAttack", "ko",
 ]
+
+AIRBORNE_MOVE_KEYS = frozenset({
+    "jump", "doubleJump", "flipForward", "flipBack", "fastFall",
+    "neutralAir", "forwardAir", "backAir", "upAir", "downAir",
+    "airPunch", "airKickForward", "airKickBack",
+    "airSpecialNeutral", "airSpecialSide", "airSpecialUp", "airSpecialDown",
+    "airDodge", "airBlock", "hitAir", "hitAirFront", "hitAirBack",
+    "grabbed", "groundBounce", "wallBounce", "flyingSpiral",
+})
+
+LOW_POSE_MOVE_KEYS = frozenset({
+    "crouch", "crouchBlock", "crouchPunch", "crouchKick", "downTilt",
+    "rollDodge", "knockdown", "ko", "tripped", "wakeup", "wakeupAttack",
+    "flyingSpiral", "hitCrouch", "parryLow", "fastFall",
+})
+
+WIDE_OR_TALL_MOVE_KEYS = frozenset({
+    "sideTilt", "upTilt", "downTilt", "dashAttack",
+    "chargeNeutral", "chargeFwd", "chargeUp", "chargeDown",
+    "special1", "special2", "specialNeutral", "specialSide", "specialUp", "specialDown", "special2_part2",
+    "airSpecialNeutral", "airSpecialSide", "airSpecialUp", "airSpecialDown",
+    "neutralAir", "forwardAir", "backAir", "upAir", "downAir",
+    "forwardThrow", "backThrow", "upThrow", "downThrow", "throw",
+    "flyingSpiral", "groundBounce", "wallBounce", "burst", "ko", "knockdown", "wakeupAttack", "victory",
+})
+
+
+def is_airborne_move(move_key: str) -> bool:
+    return str(move_key or "").strip() in AIRBORNE_MOVE_KEYS
+
+
+def is_low_pose_move(move_key: str) -> bool:
+    return str(move_key or "").strip() in LOW_POSE_MOVE_KEYS
+
+
+def get_cell_spec_for_move(move_key: str) -> Dict[str, int]:
+    """Return padded cell geometry so tall/wide weapon swings never shrink the fighter."""
+    if str(move_key or "").strip() in WIDE_OR_TALL_MOVE_KEYS:
+        return {"cell_w": 384, "cell_h": 320, "anchor_x": 192, "baseline_y": 288}
+    return {"cell_w": 280, "cell_h": 240, "anchor_x": 140, "baseline_y": 224}
+
 
 
 # ---------------------------------------------------------------------------
@@ -620,7 +666,7 @@ Frames are indexed 1 to {frames} reading STRICTLY left-to-right, top-to-bottom a
 
 Evaluate:
 1. Exact identity, style, clothing & realistic non-chibi proportions: Does every frame identically match the reference character's face/identity, clothing, colors, art style, and realistic body dimensions (NEVER chibi, super-deformed, or oversized head)? Does the animation clearly depict "{action_text}" facing "{direction_text}"?
-2. Full-length framing & locked static camera: Is the character rendered FULL-LENGTH (shoes/feet to top of head) in EVERY cell with ZERO zooming in/out and ZERO camera panning/drift between cells?
+2. Full-length framing, locked static camera & true BODY scale (IGNORE weapons/props!): Is the character rendered FULL-LENGTH (shoes/feet to top of head) in EVERY cell with ZERO zooming in/out and ZERO camera panning/drift? Compare the fighter's HEAD and TORSO size directly to IMAGE 1 — IGNORING overhead swords, golf clubs, fishing rods, wings, ribbons, or energy bursts. Flag if a weapon/prop caused the person to shrink tiny, OR if a crouch/slide/fall/knockdown pose caused the person to grow giant compared to standing height.
 3. Frame order & motion quality: Are all {frames} frames in logical left-to-right, top-to-bottom sequential order without janky jumps, teleporting limbs, or out-of-order poses?{combat_note}
 4. Strict cell boundaries & zero overlap: Does every frame stay completely inside its own uniform {cols}x{rows} cell with a clean empty chroma-key gutter around all 4 sides? Reject if any limb, weapon, hair, or effect crosses a cell boundary or overlaps an adjacent frame, or if there are grid lines, numbers, or background clutter.
 5. Targeted bad-frame detection: If only specific cells are defective (e.g. clipped limb, mutated face, wrong pose, cropped feet, overlap), list up to 4 worst 1-based frame indices in "badFrames" so single-frame auto-repair can fix just those cells instead of regenerating the entire sheet. Return [] if approved or if the entire sheet is fundamentally broken.
