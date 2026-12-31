@@ -1241,10 +1241,14 @@ def cmd_stage(args: argparse.Namespace) -> int:
                     _log(f"[{item_id}] Resume: skipping completed crowd strip.", args)
                 else:
                     _log(f"[{item_id}] Generating {frames_n}-frame distinct crowd '{g['label']}' (likeness tier)...", args)
+                    act_txt = str(g.get("activity") or ambient_prompt).strip()
+                    react_txt = str(g.get("reaction") or "reacts with surprise, laughter, or cheers").strip()
                     c_prompt = (
-                        f"Create a crisp {frames_n}-frame horizontal/grid animation sprite sheet ({ambient_prompt}) "
+                        f"Create a crisp {frames_n}-frame horizontal/grid animation sprite sheet "
                         f"matching the exact realistic non-chibi comic-ink proportions and lighting of the target concept.\n"
                         f"GROUP: {g['description']}\n"
+                        f"EVERYDAY ACTIVITY (do NOT just stand staring at the camera clapping!): {act_txt}.\n"
+                        f"BIG-HIT / KO REACTION (peak frames of loop): {react_txt}.\n"
                         f"STRICT UNIQUENESS: NEVER duplicate faces, poses, or outfits from any other group ({g.get('distinctFrom', [])}).\n"
                         f"Solid flat {CHROMA_HEX} magenta background, zero grass, zero ground shadows, zero text, zero grid lines."
                     )

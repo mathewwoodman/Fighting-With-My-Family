@@ -319,13 +319,40 @@ def plan_stage_crowds(
         out.append({
             "id": gid,
             "label": str(g.get("label") or gid),
+            "activity": str(g.get("activity") or "").strip(),
+            "reaction": str(g.get("reaction") or "").strip(),
             "description": str(g.get("description") or "").strip(),
             "xPct": float(g.get("xPct", (i + 1) / (len(groups) + 1))),
             "footYPct": float(g.get("footYPct", 0.72)),
             "adultHeightPx": int(g.get("adultHeightPx", 250)),
             "frames": max(1, int(g.get("frames", 12))),
-            "role": str(g.get("role") or "idle_and_react_cheer"),
+            "role": str(g.get("role") or "living_world_activity"),
             "distinctFrom": list(g.get("distinctFrom") or []),
+        })
+    return out
+
+
+def propose_stage_activities(
+    client: object,
+    scene_prompt: str,
+    count: int = 6,
+) -> List[Dict[str, str]]:
+    """Propose Street Fighter-style background activities and comedy reactions before generating images."""
+    from .catalog import build_stage_ideas_prompt
+
+    raw = client.generate_json(build_stage_ideas_prompt(scene_prompt, count=count))  # type: ignore[attr-defined]
+    ideas = raw.get("ideas") if isinstance(raw, dict) else None
+    if not isinstance(ideas, list):
+        return []
+    out: List[Dict[str, str]] = []
+    for i, item in enumerate(ideas):
+        if not isinstance(item, dict):
+            continue
+        out.append({
+            "id": str(item.get("id") or f"idea_{i + 1}").strip().lower().replace(" ", "_"),
+            "title": str(item.get("title") or f"Idea {i + 1}").strip(),
+            "activity": str(item.get("activity") or "").strip(),
+            "reaction": str(item.get("reaction") or "").strip(),
         })
     return out
 
