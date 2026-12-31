@@ -4,8 +4,8 @@ Features:
 - Reads GEMINI_API_KEY from the environment and sends it via `x-goog-api-key`
   (never logs, prints, or exposes the key in exceptions or repr).
 - Two-tier smart image model routing:
-  * `likeness` tier (default `gemini-3-pro-image-preview`, env `FLOW_LIKENESS_MODEL`)
-  * `volume` tier (default `gemini-2.5-flash-image`, env `FLOW_VOLUME_MODEL`)
+  * `likeness` tier (default `gemini-nano-banana-3`, env `FLOW_LIKENESS_MODEL`)
+  * `volume` tier (default `gemini-nano-banana-2.1`, env `FLOW_VOLUME_MODEL`)
   * `qa` / planner tier (default `gemini-2.5-flash`, env `FLOW_QA_MODEL`)
 - Automatic retry escalation from `volume` -> `likeness` on the final retry attempt.
 - Optional `BudgetGuard` enforcement BEFORE every paid API call.
@@ -32,10 +32,10 @@ from PIL import Image
 from .budget import BudgetGuard
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-DEFAULT_LIKENESS_MODEL = os.environ.get("FLOW_LIKENESS_MODEL", "gemini-3-pro-image-preview")
+DEFAULT_LIKENESS_MODEL = os.environ.get("FLOW_LIKENESS_MODEL", "gemini-nano-banana-3")
 DEFAULT_VOLUME_MODEL = os.environ.get(
     "FLOW_VOLUME_MODEL",
-    os.environ.get("FLOW_IMAGE_MODEL", "gemini-2.5-flash-image"),
+    os.environ.get("FLOW_IMAGE_MODEL", "gemini-nano-banana-2.1"),
 )
 DEFAULT_IMAGE_MODEL = DEFAULT_VOLUME_MODEL
 DEFAULT_QA_MODEL = os.environ.get("FLOW_QA_MODEL", "gemini-2.5-flash")
