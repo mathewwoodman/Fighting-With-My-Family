@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231b';
-import { assets } from './sprites.js?v=20261231b';
-import { sound } from './audio.js?v=20261231b';
-import { FighterAI } from './ai.js?v=20261231b';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231c';
+import { assets } from './sprites.js?v=20261231c';
+import { sound } from './audio.js?v=20261231c';
+import { FighterAI } from './ai.js?v=20261231c';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -6950,6 +6950,12 @@ export class FightingEngine {
         ox = Math.sin(this.frameCount * 1.9 + rp.x) * (rp.rattleAmp || 5) * decay;
         oy = -Math.abs(Math.cos(this.frameCount * 1.5 + rp.x)) * (rp.rattleAmp || 5) * 0.5 * decay;
       }
+      ctx.save();
+      ctx.fillStyle = this.stage?.shadowColor || 'rgba(18, 42, 24, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(rp.x + ox, y - 4, w * 0.38, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
       ctx.drawImage(img, rp.x - w * 0.5 + ox, y - h + oy, w, h);
     }
     for (const d of this.destructibles) {
@@ -6961,6 +6967,12 @@ export class FightingEngine {
       const w = d.w || img.naturalWidth;
       const h = d.h || img.naturalHeight;
       const ox = d.shakeTimer > 0 ? Math.sin(this.frameCount * 2.4 + d.x) * 4 * (d.shakeTimer / 10) : 0;
+      ctx.save();
+      ctx.fillStyle = this.stage?.shadowColor || 'rgba(18, 42, 24, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(d.x + ox, floor - 4, w * (d.state === 2 ? 0.42 : 0.30), 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
       ctx.drawImage(img, d.x - w * 0.5 + ox, floor - h, w, h);
     }
   }
