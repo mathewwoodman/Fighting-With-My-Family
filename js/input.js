@@ -58,7 +58,7 @@ export const SOLO_P1_KEYS = {
 const ACTIONS = ['atk', 's1', 'super', 'throw', 'jump'];
 const STICK_DZ = 0.35;
 const TRIGGER_THRESH = 0.35;
-const CHORD_WAIT_FRAMES = 4; // Wait up to 4 frames on single LB/RB press to catch LB+RB Ultimate chord cleanly
+const CHORD_WAIT_FRAMES = 3; // Wait up to 3 frames on single LB/RB press to catch LB+RB Ultimate chord cleanly
 
 function readGamepadState(gp) {
   if (!gp || !gp.connected) return null;

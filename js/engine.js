@@ -83,6 +83,10 @@ class Fighter {
     this.projLastKind = null;
     this.projSpamCount = 0;
     this.projSpamDecayTimer = 0;
+    this.guardRegenDelay = 0;
+    this.dodgeSpamCount = 0;
+    this.dodgeDecayTimer = 0;
+    this.recentMoves = [];
     this.avalancheCamX = null;
     this.avalancheCapturedOpp = false;
     this.avalancheTickCount = 0;
@@ -572,6 +576,11 @@ export class FightingEngine {
       f.projLastKind = null;
       f.projSpamCount = 0;
       f.projSpamDecayTimer = 0;
+      f.guardRegenDelay = 0;
+      f.dodgeSpamCount = 0;
+      f.dodgeDecayTimer = 0;
+      f.wakeupDelayUsed = 0;
+      f.recentMoves = [];
       f.avalancheCamX = null;
       f.avalancheCapturedOpp = false;
       f.avalancheTickCount = 0;
@@ -644,6 +653,12 @@ export class FightingEngine {
       }
       if (a.x < -10) a.x = GAME_CONFIG.width + 10;
       if (a.x > GAME_CONFIG.width + 10) a.x = -10;
+    }
+
+    // Sample keyboard & gamepad every frame even during hitstop/superFlash so inputs are never dropped
+    if (this.phase === 'fight') {
+      const twoP = this.mode === 'versus';
+      this.input.update(twoP, this.p1.facing, this.p2.facing);
     }
 
     // Super flash cinematic freeze
@@ -809,10 +824,7 @@ export class FightingEngine {
       return;
     }
 
-    // Active fighting!
-    // Sample inputs
-    const twoP = this.mode === 'versus';
-    this.input.update(twoP, this.p1.facing, this.p2.facing);
+    // Active fighting! (Inputs already sampled before hitstop/superFlash early returns)
 
     // Training auto-heal & infinite super
     if (this.mode === 'training') {
@@ -910,8 +922,14 @@ export class FightingEngine {
           f.comboDamage = 0;
         }
       }
+      if (f.dodgeDecayTimer > 0) {
+        f.dodgeDecayTimer--;
+        if (f.dodgeDecayTimer === 0) f.dodgeSpamCount = 0;
+      }
+      if (f.guardRegenDelay > 0) f.guardRegenDelay--;
       if (f.shieldActive && f.state === 'block' && f.grounded) {
-        f.guard = Math.max(0, f.guard - 0.18);
+        f.guard = Math.max(0, f.guard - 0.36);
+        f.guardRegenDelay = Math.max(f.guardRegenDelay, 75);
         if (f.guard <= 0) {
           f.shieldActive = false;
           f.isBlocking = false;
@@ -922,8 +940,8 @@ export class FightingEngine {
           sound.play('guardBreak');
           this.cb.onRumble?.(f.slot, 0.9, 1.0, 260);
         }
-      } else if (f.state !== 'block' && f.guard < GAME_CONFIG.maxGuard) {
-        f.guard = Math.min(GAME_CONFIG.maxGuard, f.guard + 0.34);
+      } else if (f.state !== 'block' && f.guardRegenDelay === 0 && f.guard < GAME_CONFIG.maxGuard) {
+        f.guard = Math.min(GAME_CONFIG.maxGuard, f.guard + 0.15);
       }
     }
 
@@ -1058,11 +1076,12 @@ export class FightingEngine {
       }
     }
 
-    // Perfect Shield / Just-Parry window: 7F crisp window on fresh X (Shield) tap for humans, Back tap for CPU!
+    // Tap-only height-matched Parry window (physical strikes only): 8F on fresh Shield tap for humans, 6F Back tap for CPU!
     if (f.parryCooldown > 0) f.parryCooldown--;
     const parryTap = ctrl.fromHuman ? !!ctrl.shieldTap : (dirs.back && !f.prevBackHeld);
     if (parryTap && !f.parryCooldown) {
-      f.justBlockTimer = ctrl.fromHuman ? 7 : 6;
+      f.justBlockTimer = ctrl.fromHuman ? 8 : 6;
+      f.blockLow = !!dirs.down;
       f.parryCooldown = 14;
     } else if (f.justBlockTimer > 0) {
       f.justBlockTimer--;
@@ -1092,15 +1111,18 @@ export class FightingEngine {
     if (!f.grounded && f.state !== 'hit' && f.state !== 'thrown' && f.state !== 'knockdown' && f.state !== 'attack' && f.state !== 'airDodge') {
       if (ctrl.shield && (f.airDodgeLeft ?? 1) > 0 && (dirs.forward || dirs.back)) {
         const dodgeWorldDir = dirs.forward ? f.facing : -f.facing;
+        const airStale = Math.min(3, f.dodgeSpamCount || 0);
+        f.dodgeSpamCount = Math.min(4, (f.dodgeSpamCount || 0) + 1);
+        f.dodgeDecayTimer = 120;
         f.airDodgeLeft = 0;
         f.state = 'airDodge';
         f.dodgeKind = 'airDodge';
-        f.dodgeTimer = 22;
-        f.dodgeMax = 22;
+        f.dodgeTimer = 22 + airStale * 4;
+        f.dodgeMax = 22 + airStale * 4;
         f.dodgeDir = dodgeWorldDir;
         f.vx = dodgeWorldDir * 1020;
         f.vy = Math.min(f.vy * 0.25, 0);
-        f.invulnTimer = 15;
+        f.invulnTimer = Math.max(5, 15 - airStale * 3);
         f.setAnim('airDodge', true);
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 110, r: 34, vr: 11, life: 12, maxLife: 12, color: '#67e8f9' });
         sound.play('dash');
@@ -1175,14 +1197,17 @@ export class FightingEngine {
       const wantSpot = dirs.down && (freshDown || ctrl.shieldTap);
       const wantRoll = (dirs.forward || dirs.back) && (freshSide || ctrl.shieldTap);
       if (wantSpot) {
+        const spotStale = Math.min(3, f.dodgeSpamCount || 0);
+        f.dodgeSpamCount = Math.min(4, (f.dodgeSpamCount || 0) + 1);
+        f.dodgeDecayTimer = 120;
         f.state = 'spotDodge';
         f.dodgeKind = 'spotDodge';
-        f.dodgeTimer = 18;
-        f.dodgeMax = 18;
+        f.dodgeTimer = 18 + spotStale * 4;
+        f.dodgeMax = 18 + spotStale * 4;
         f.dodgeDir = 0;
         f.vx = 0;
         f.crouching = false;
-        f.invulnTimer = 13;
+        f.invulnTimer = Math.max(5, 13 - spotStale * 3);
         f.setAnim('spotDodge', true);
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 110, r: 28, vr: 9, life: 10, maxLife: 10, color: '#67e8f9' });
         sound.play('dash');
@@ -1190,30 +1215,33 @@ export class FightingEngine {
         return;
       }
       if (wantRoll) {
+        const rollStale = Math.min(3, f.dodgeSpamCount || 0);
+        f.dodgeSpamCount = Math.min(4, (f.dodgeSpamCount || 0) + 1);
+        f.dodgeDecayTimer = 120;
         const dodgeWorldDir = dirs.forward ? f.facing : -f.facing;
         f.state = 'rollDodge';
         f.dodgeKind = 'rollDodge';
-        f.dodgeTimer = 24;
-        f.dodgeMax = 24;
+        f.dodgeTimer = 24 + rollStale * 4;
+        f.dodgeMax = 24 + rollStale * 4;
         f.dodgeDir = dodgeWorldDir;
         f.vx = dodgeWorldDir * 1080;
         f.crouching = false;
-        f.invulnTimer = 17;
+        f.invulnTimer = Math.max(6, 17 - rollStale * 3);
         f.setAnim('rollDodge', true);
         this.spawnDust(f.x, f.y, 4);
         sound.play('dash');
         if (ctrl.fromHuman) this.cb.onRumble?.(f.slot, 0.25, 0.15, 75);
         return;
       }
-      // Hold X on ground -> active Smash Shield Bubble!
+      // Hold Shield on ground -> height-matched block (Down + Shield = low, standing Shield = high/mid)
       f.vx = 0;
-      f.crouching = false;
+      f.crouching = !!dirs.down;
       f.isBlocking = true;
       f.shieldActive = true;
-      f.blockLow = true; // Smash shield covers both high & low attacks!
+      f.blockLow = !!dirs.down;
       if (f.state !== 'block') {
         f.state = 'block';
-        f.setAnim('block', true);
+        f.setAnim(f.blockLow ? 'crouchBlock' : 'block', true);
       }
       return;
     }
@@ -2422,7 +2450,7 @@ export class FightingEngine {
               opp.snowRollOffsetX = (isTallOpp ? 34 : 52) + p.idx * 8;
               opp.snowRollOffsetY = -8;
               f.comboTimer = Math.max(f.comboTimer || 0, 90);
-              // Periodic crunch tick every 28F while visible on-screen (capped at 8 ticks, total <= 247, hitstop = 0!)
+              // Periodic crunch tick every 28F while visible on-screen (capped at 8 ticks, total <= 320, hitstop = 0!)
               const onScreen = f.x > leftEdge + 20 && f.x < rightEdge - 20;
               if (onScreen && (f.avalancheTickCount || 0) < 8 && (f.moveFrame - (f.avalancheLastTickFrame ?? -999)) >= 28 && opp.hp > 0) {
                 f.avalancheTickCount = (f.avalancheTickCount || 0) + 1;
@@ -2430,8 +2458,8 @@ export class FightingEngine {
                 f.comboCount++;
                 f.comboTimer = 90;
                 const scale = Math.max(0.45, 1 - (f.comboCount - 1) * 0.1);
-                const remCap = Math.max(0, 247 - (f.avalancheOppDmg || 0));
-                const tickDmg = Math.min(Math.round(28 * scale), remCap);
+                const remCap = Math.max(0, 320 - (f.avalancheOppDmg || 0));
+                const tickDmg = Math.min(Math.round(36 * scale), remCap);
                 if (tickDmg > 0) {
                   f.avalancheOppDmg = (f.avalancheOppDmg || 0) + tickDmg;
                   f.comboDamage += tickDmg;
@@ -2544,12 +2572,12 @@ export class FightingEngine {
           f.snowScale = 1;
           f.x = Math.max(this.stageLeft + 110, Math.min(this.stageRight - 110, f.avalancheStartX || f.avalancheCamX || this.cameraX));
           if (opp && opp.snowCaptured) {
-            // Finale Ejection Slam (82 * 0.85 = 70 scaled w/ isSuperFinisher, meterGain: 0, capped at 247 total!)
+            // Finale Ejection Slam (105 * 0.85 = 89 scaled w/ isSuperFinisher, meterGain: 0, capped at 320 total!)
             f.comboCount++;
             f.comboTimer = 90;
             const slamScale = Math.max(0.85, 1 - (f.comboCount - 1) * 0.1);
-            const remCap = Math.max(0, 247 - (f.avalancheOppDmg || 0));
-            const slamDmg = Math.min(Math.round(82 * slamScale), remCap);
+            const remCap = Math.max(0, 320 - (f.avalancheOppDmg || 0));
+            const slamDmg = Math.min(Math.round(105 * slamScale), remCap);
             if (slamDmg > 0) {
               f.avalancheOppDmg = (f.avalancheOppDmg || 0) + slamDmg;
               f.comboDamage += slamDmg;
@@ -4436,10 +4464,34 @@ export class FightingEngine {
       f.knockdownTimer--;
       f.vx *= 0.84;
       if (f.knockdownTimer <= 0 && this.phase === 'fight') {
+        const inp = !f.isCpu ? (f.slot === 1 ? this.input.p1 : this.input.p2) : null;
+        // Hold Down for delayed wake-up (up to 26 extra frames) to throw off opponent timing
+        if (inp?.held?.down && (f.wakeupDelayUsed || 0) < 26) {
+          f.knockdownTimer = 1;
+          f.wakeupDelayUsed = (f.wakeupDelayUsed || 0) + 1;
+          return;
+        }
+        f.wakeupDelayUsed = 0;
+        f.otgHitUsed = false;
+        // Hold Left/Right to roll left or right on wake-up (uses existing rollDodge animation)
+        const rollDir = inp?.held?.right ? 1 : (inp?.held?.left ? -1 : 0);
+        if (rollDir !== 0) {
+          f.state = 'rollDodge';
+          f.dodgeKind = 'rollDodge';
+          f.dodgeTimer = 24;
+          f.dodgeMax = 24;
+          f.dodgeDir = rollDir;
+          f.vx = rollDir * 980;
+          f.invulnTimer = 18;
+          f.crouching = false;
+          f.setAnim('rollDodge', true);
+          this.spawnDust(f.x, this.stage.floorY, 5);
+          sound.play('dash');
+          return;
+        }
         f.state = 'wakeup';
         f.stunTimer = 24;
         f.invulnTimer = 30;
-        f.otgHitUsed = false;
         f.setAnim('wakeup', true);
       }
       return;
@@ -5729,38 +5781,57 @@ export class FightingEngine {
     // Check high/low blocking! (Supports dynamic bouncing football high/low mixups!)
     const height = move._dynamicHeight || move.height || 'mid';
     const charge = attacker.chargeLevel >= 0.30 ? attacker.chargeLevel : 0;
+    const isPhysicalParryable = !isProjectileHit && !isRangefinderBeam && !move.isSuperProp && !move.propKind;
+    const parryWindowActive = defender.justBlockTimer > 0 && isPhysicalParryable;
     const canBlock =
       defender.grounded &&
-      (defender.isBlocking || defender.state === 'walkBack') &&
+      (defender.isBlocking || defender.state === 'walkBack' || parryWindowActive) &&
       defender.state !== 'attack' &&
       defender.state !== 'hit' &&
       defender.state !== 'guardBreak' &&
       defender.state !== 'knockdown';
 
-    const blocksProperly =
-      canBlock &&
-      ((height === 'mid') ||
-       (height === 'low' && defender.blockLow) ||
-       (height === 'high' && !defender.blockLow));
+    const matchesHeight =
+      (height === 'mid') ||
+      (height === 'low' && defender.blockLow) ||
+      (height === 'high' && !defender.blockLow);
+
+    const blocksProperly = canBlock && matchesHeight;
 
     if (blocksProperly) {
-      const isParry = defender.justBlockTimer > 0;
-      defender.state = 'block';
-      defender.setAnim(defender.blockLow ? 'crouchBlock' : 'block', true);
+      const isParry = parryWindowActive && matchesHeight;
       if (isParry) {
-        // Perfect Block / Just-Parry: 0 attacker meter, 0 chip, 0 guard loss, +15 defender meter!
+        // Height-matched physical Parry: 0 chip, +15 shield & meter, instant recovery, chain-parry ready, visible attacker stagger!
         defender.justBlockTimer = 0;
-        defender.stunTimer = 4;
+        defender.parryCooldown = 0;
+        defender.guardRegenDelay = 0;
+        defender.guard = Math.min(GAME_CONFIG.maxGuard, defender.guard + 15);
+        defender.state = 'idle';
+        defender.isBlocking = false;
+        defender.shieldActive = false;
+        defender.stunTimer = 0;
+        const dAssets = assets.getFighterAssets(defender.def.id);
+        defender.setAnim(dAssets?.images?.parry ? 'parry' : 'block', true);
         defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + 15);
-        defender.flashTimer = 8;
-        defender.flashMax = 8;
-        defender.flashColor = '#fde047';
-        defender.vx = attacker.facing * ((move.pushback || 22) * 4);
-        this.hitstop = Math.max(8, (move.hitstop || 5) + 4);
+        defender.flashTimer = 12;
+        defender.flashMax = 12;
+        defender.flashColor = '#fef08a';
+        defender.vx = attacker.facing * ((move.pushback || 22) * 2.5);
+        // Visually stagger non-super attackers wide open using their existing hitStand recoil animation!
+        if (!isSuperMove && !isProjectileHit && attacker.state === 'attack' && !attacker.currentMove?.uninterruptible) {
+          attacker.state = 'hit';
+          attacker.currentMove = null;
+          attacker.currentMoveKey = null;
+          attacker.stunTimer = 18;
+          attacker.vx = -attacker.facing * 180;
+          attacker.setAnim('hitStand', true);
+        }
+        this.hitstop = Math.max(12, (move.hitstop || 5) + 6);
         this.spawnSpark(impactX, impactY, 'flash');
-        this.spawnCallout(defender.x, defender.y - 295, 'PARRY!', '#fde047', 1.25);
-        this.particles.push({ kind: 'ring', x: impactX, y: impactY, r: 44, vr: 14, life: 16, maxLife: 16, color: '#fde047' });
-        this.triggerShake(7, 8);
+        this.spawnCallout(defender.x, defender.y - 295, 'PARRY!', '#fde047', 1.35);
+        this.particles.push({ kind: 'ring', x: impactX, y: impactY, r: 40, vr: 18, life: 16, maxLife: 16, color: '#ffffff' });
+        this.particles.push({ kind: 'ring', x: impactX, y: impactY, r: 62, vr: 12, life: 20, maxLife: 20, color: '#fde047' });
+        this.triggerShake(10, 10);
         sound.play('parry');
         if (this.mode === 'training') {
           this.training.lastMoveData = {
@@ -5768,12 +5839,14 @@ export class FightingEngine {
             startup: move.startup || 0,
             active: move.active || 0,
             recovery: move.recovery || 0,
-            advantage: Math.max(8, (move.recovery || 12) - 4),
+            advantage: Math.max(14, (move.recovery || 12)),
             blocked: true,
           };
         }
         return 'parry';
       }
+      defender.state = 'block';
+      defender.setAnim(defender.blockLow ? 'crouchBlock' : 'block', true);
 
       // Blocked normal: 0 meter on blocked projectiles/snipe beam, 25% on blocked melee!
       if (!isProjectileHit && !isRangefinderBeam && fullAtkMeterGain > 0) {
@@ -5784,8 +5857,10 @@ export class FightingEngine {
       defender.stunTimer = (move.blockstun || 12) + Math.round(charge * 10);
       defender.hp = Math.max(1, defender.hp - (move.chip || 0) - Math.round(charge * 18));
       defender.meter = Math.min(GAME_CONFIG.maxSuper, defender.meter + (isSuperMove ? 2 : 3));
-      defender.guard = Math.max(0, defender.guard - (move.guardDmg || 10) - Math.round(charge * 28));
-      defender.vx = attacker.facing * ((move.pushback || 22) * 9 + charge * 260);
+      const chargeGuardDmg = Math.round(charge * 72);
+      defender.guard = Math.max(0, defender.guard - (move.guardDmg || 10) - chargeGuardDmg);
+      defender.guardRegenDelay = charge >= 0.85 ? 120 : 90;
+      defender.vx = attacker.facing * ((move.pushback || 22) * 9 + charge * 95);
       this.hitstop = Math.max(3, (move.hitstop || 5) - 2 + Math.round(charge * 5));
       this.spawnSpark(impactX, impactY, 'block');
       sound.play('block');
@@ -5933,6 +6008,21 @@ export class FightingEngine {
     }
     const isCounter = defender.state === 'attack';
     let dmg = (move.damage || 50) * (1 + charge * 0.75);
+    if (isSuperMove) {
+      dmg *= 1.25;
+    }
+    if (!isSuperMove && !isExOrSuper) {
+      const moveSig = move.id || move.kind || attacker.currentMoveKey || move.name;
+      if (moveSig) {
+        if (!Array.isArray(attacker.recentMoves)) attacker.recentMoves = [];
+        const repeats = attacker.recentMoves.filter((k) => k === moveSig).length;
+        if (repeats > 0) {
+          dmg *= Math.max(0.72, 1 - repeats * 0.07);
+        }
+        attacker.recentMoves.push(moveSig);
+        if (attacker.recentMoves.length > 6) attacker.recentMoves.shift();
+      }
+    }
     if (isRangefinderBeam && !isExOrSuper && attacker.projSpamCount > 2) {
       dmg *= Math.max(0.50, 1 - (attacker.projSpamCount - 2) * 0.15);
     }
