@@ -443,7 +443,7 @@
       "scaleApplied": 0.745
     },
     "super_1": {
-      "src": "assets/fighters/britt/super_1.png",
+      "src": "assets/fighters/britt/super_1.webp",
       "frames": 16,
       "cols": 4,
       "rows": 4,
@@ -455,7 +455,7 @@
       "loop": false
     },
     "super_2": {
-      "src": "assets/fighters/britt/super_2.png",
+      "src": "assets/fighters/britt/super_2.webp",
       "frames": 16,
       "cols": 4,
       "rows": 4,
@@ -467,7 +467,7 @@
       "loop": false
     },
     "super_3": {
-      "src": "assets/fighters/britt/super_3.png",
+      "src": "assets/fighters/britt/super_3.webp",
       "frames": 16,
       "cols": 4,
       "rows": 4,
@@ -479,7 +479,7 @@
       "loop": false
     },
     "super_4": {
-      "src": "assets/fighters/britt/super_4.png",
+      "src": "assets/fighters/britt/super_4.webp",
       "frames": 16,
       "cols": 4,
       "rows": 4,

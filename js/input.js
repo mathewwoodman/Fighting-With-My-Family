@@ -11,6 +11,7 @@
 //   LB + RB (chord)    : Ultimate (Super) — 5-frame chord tolerance!
 //   LT (6) or RT (7)   : EX modifier (hold + Y)
 //   Start / Menu (9)   : Start / Pause / Rematch
+//   View / Back (8)    : Taunt
 
 export const P1_KEYS = {
   up: ['KeyW'],
@@ -24,6 +25,7 @@ export const P1_KEYS = {
   throw: ['Digit3', 'KeyE'],
   super: ['KeyV', 'KeyQ'],
   ex: ['KeyX', 'KeyZ'],
+  taunt: ['KeyT'],
 };
 
 export const P2_KEYS = {
@@ -38,6 +40,7 @@ export const P2_KEYS = {
   throw: ['Numpad3', 'KeyN'],
   super: ['KeyP', 'Slash'],
   ex: ['NumpadAdd', 'KeyO'],
+  taunt: ['Backslash'],
 };
 
 // In 1P modes (Arcade / Training), P1 can use either WASD or Arrow keys seamlessly!
@@ -53,6 +56,7 @@ export const SOLO_P1_KEYS = {
   throw: [...P1_KEYS.throw, ...P2_KEYS.throw],
   super: [...P1_KEYS.super, ...P2_KEYS.super],
   ex: [...P1_KEYS.ex, ...P2_KEYS.ex],
+  taunt: [...P1_KEYS.taunt, ...P2_KEYS.taunt],
 };
 
 const ACTIONS = ['atk', 's1', 'super', 'throw', 'jump'];
@@ -97,6 +101,9 @@ export class PlayerInput {
     this.shieldHeld = false;
     this.prevShieldHeld = false;
     this.shieldJustPressed = false;
+    this.tauntHeld = false;
+    this.prevTauntHeld = false;
+    this.tauntJustPressed = false;
     this.downJustPressed = false;
     this.leftJustPressed = false;
     this.rightJustPressed = false;
@@ -118,6 +125,7 @@ export class PlayerInput {
     this.frame++;
     this.prevHeld = { ...this.held };
     this.prevShieldHeld = this.shieldHeld;
+    this.prevTauntHeld = this.tauntHeld;
 
     const next = {
       up: mapping.up.some((c) => downSet.has(c)) || !!gpState?.up,
@@ -134,6 +142,10 @@ export class PlayerInput {
     this.exHeld = !!(mapping.ex && mapping.ex.some((c) => downSet.has(c))) || !!gpState?.ex;
     this.shieldHeld = !!(mapping.shield && mapping.shield.some((c) => downSet.has(c))) || !!gpState?.shield;
     this.shieldJustPressed = this.shieldHeld && !this.prevShieldHeld;
+    const kbTauntDown = !!(mapping.taunt && mapping.taunt.some((c) => downSet.has(c)));
+    const kbTauntTap = !!(justPressedSet && mapping.taunt && mapping.taunt.some((c) => justPressedSet.has(c)));
+    this.tauntHeld = kbTauntDown || !!gpState?.back;
+    this.tauntJustPressed = (this.tauntHeld && !this.prevTauntHeld) || kbTauntTap;
 
     // Double-tap dash detection (only when NOT holding shield so Shield+L/R strictly rolls!)
     if (!this.shieldHeld) {
@@ -287,6 +299,9 @@ export class PlayerInput {
     this.shieldHeld = false;
     this.prevShieldHeld = false;
     this.shieldJustPressed = false;
+    this.tauntHeld = false;
+    this.prevTauntHeld = false;
+    this.tauntJustPressed = false;
     this.downJustPressed = false;
     this.leftJustPressed = false;
     this.rightJustPressed = false;

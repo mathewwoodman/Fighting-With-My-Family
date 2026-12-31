@@ -1,10 +1,11 @@
 // Main application controller: wires loading, title, menu, character select, VS splash, fixed-timestep loop, HUD, and victory flow
 
-import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261226g';
-import { assets } from './sprites.js?v=20261226g';
-import { sound } from './audio.js?v=20261226g';
-import { InputManager } from './input.js?v=20261226g';
-import { FightingEngine } from './engine.js?v=20261226g';
+import { GAME_CONFIG, FIGHTERS, STAGES } from './data.js?v=20261231a';
+import { assets } from './sprites.js?v=20261231a';
+import { sound } from './audio.js?v=20261231a';
+import { InputManager } from './input.js?v=20261231a';
+import { FightingEngine } from './engine.js?v=20261231a';
+import { BUILD_SHA, RELEASE_REPO, APK_URL } from './build-info.js?v=20261231a';
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,6 +16,17 @@ const screens = {
   select: $('screen-select'),
   vs: $('screen-vs'),
   victory: $('screen-victory'),
+};
+
+const detectCoarsePointer = () => {
+  try {
+    const saved = localStorage.getItem('fwmf_touch_pad');
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+  } catch {
+    // Ignore storage errors in restricted WebViews
+  }
+  return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 };
 
 const state = {
@@ -30,9 +42,14 @@ const state = {
   arcadeQueue: [],
   difficulty: 'normal',
   roundTime: 99,
+  maxWins: 2,
+  superMode: 'normal',
+  vicIdx: 0,
+  pauseIdx: 0,
   lastWinner: null,
   attractTimer: null,
   previewTick: 0,
+  touchEnabled: detectCoarsePointer(),
 };
 
 const input = new InputManager();
@@ -45,6 +62,9 @@ input.onPadChange = (count, id) => {
   if (count > 0) console.log(`[Gamepad] ${count} connected (${id})`);
 };
 
+let clearVirtualInputs = () => {};
+let syncTouchVisibility = () => {};
+
 function showScreen(name) {
   state.screen = name;
   Object.entries(screens).forEach(([k, el]) => {
@@ -54,6 +74,8 @@ function showScreen(name) {
   $('viewport').classList.toggle('in-fight', inFight);
   $('fight-hud').classList.toggle('hidden', !inFight);
   $('training-panel').classList.toggle('hidden', !(inFight && state.mode === 'training'));
+  if (!inFight || state.mode === 'demo') clearVirtualInputs();
+  syncTouchVisibility();
 }
 
 function clearAttract() {
@@ -145,11 +167,72 @@ menuBtns.forEach((btn, i) => {
       openControlsModal(false);
       return;
     }
+    if (btn.id === 'btn-menu-update') {
+      checkForAppUpdate();
+      return;
+    }
     const mode = btn.dataset.mode;
     sound.play('uiSelect');
     enterSelect(mode);
   });
 });
+
+let _updateBusy = false;
+async function checkForAppUpdate() {
+  if (_updateBusy) return;
+  _updateBusy = true;
+  const desc = $('update-desc');
+  const setDesc = (msg) => { if (desc) desc.textContent = msg; };
+  try {
+    setDesc(`Checking GitHub (installed: ${BUILD_SHA})…`);
+    const res = await fetch(`https://api.github.com/repos/${RELEASE_REPO}/releases/tags/latest`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rel = await res.json();
+    const match = (rel.name || '').match(/\(([0-9a-f]{6,40})\)/i);
+    const remoteSha = match ? match[1].toLowerCase() : '';
+    const apkAsset = (rel.assets || []).find((a) => a.name?.endsWith('.apk'));
+    const downloadUrl = apkAsset?.browser_download_url || APK_URL;
+
+    if (remoteSha && BUILD_SHA !== 'dev' && remoteSha === BUILD_SHA.toLowerCase()) {
+      sound.play('uiSelect');
+      setDesc(`Up to date (${BUILD_SHA})`);
+      return;
+    }
+
+    const label = remoteSha || 'latest';
+    const updater = window.Capacitor?.Plugins?.AppUpdater;
+    if (updater && typeof updater.downloadAndInstall === 'function') {
+      setDesc(`Downloading update (${label})… 0%`);
+      let listener = null;
+      try {
+        if (typeof updater.addListener === 'function') {
+          listener = await updater.addListener('progress', (ev) => {
+            if (typeof ev?.percent === 'number') {
+              setDesc(`Downloading update (${label})… ${ev.percent}%`);
+            }
+          });
+        }
+        const out = await updater.downloadAndInstall({ url: downloadUrl });
+        if (out?.status === 'permission_required') {
+          setDesc('Enable "Install unknown apps", then tap again');
+        } else {
+          setDesc(`Installer opened for ${label} — tap Update`);
+        }
+      } finally {
+        listener?.remove?.();
+      }
+    } else {
+      setDesc(`Update ${label} ready — opening APK download`);
+      window.open(downloadUrl, '_blank', 'noopener');
+    }
+  } catch (err) {
+    setDesc(`Offline or unreachable (${BUILD_SHA})`);
+  } finally {
+    _updateBusy = false;
+  }
+}
 
 // ==================== CHARACTER SELECT ====================
 let p1ConfirmTick = 0;
@@ -158,7 +241,7 @@ let p2ConfirmTick = 0;
 function enterSelect(mode) {
   state.mode = mode;
   sound.startBgm('menu');
-  const bothPick = mode === 'versus' || mode === 'demo';
+  const bothPick = mode === 'versus' || mode === 'demo' || mode === 'quick';
   state.p1Locked = false;
   state.p2Locked = !bothPick;
   state.p1Idx = 0;
@@ -168,22 +251,33 @@ function enterSelect(mode) {
   p2ConfirmTick = 0;
 
   const modeLabels = {
-    arcade: 'ARCADE MODE',
+    quick: 'QUICK MATCH',
+    arcade: 'ARCADE LADDER',
     versus: '2P VERSUS',
     training: 'TRAINING MODE',
     demo: 'CPU DEMO BATTLE',
   };
   $('select-mode-pill').textContent = modeLabels[mode] || 'VERSUS';
   $('badge-p1').textContent = mode === 'demo' ? 'CPU 1' : 'P1';
-  $('badge-p2').textContent = mode === 'versus' ? 'P2' : mode === 'training' ? 'DUMMY' : mode === 'demo' ? 'CPU 2' : 'CPU';
-  $('opt-diff-wrap').style.display = mode === 'arcade' ? 'flex' : 'none';
+  $('badge-p2').textContent = mode === 'versus' ? 'P2' : mode === 'training' ? 'DUMMY' : mode === 'demo' ? 'CPU 2' : mode === 'arcade' ? 'LADDER' : 'CPU';
+  $('opt-diff-wrap').style.display = (mode === 'arcade' || mode === 'quick') ? 'flex' : 'none';
   $('opt-time-wrap').style.display = mode === 'training' ? 'none' : 'flex';
+  const rWrap = $('opt-rounds-wrap');
+  if (rWrap) rWrap.style.display = mode === 'training' ? 'none' : 'flex';
+  const sWrap = $('opt-supers-wrap');
+  if (sWrap) sWrap.style.display = mode === 'training' ? 'none' : 'flex';
+  const stagePicker = $('stage-picker');
+  if (stagePicker) stagePicker.style.display = mode === 'arcade' ? 'none' : 'block';
   $('select-hint').textContent =
-    mode === 'versus'
-      ? 'P1: A/D + Enter • P2: Arrows + J (or click cards!)'
+    mode === 'arcade'
+      ? 'Arrows / D-pad (Up/Down/Left/Right) to pick your fighter, then start the ladder!'
+      : mode === 'versus'
+      ? 'P1: WASD + Enter • P2: Arrows + J • Arrows/L-R after lock pick Stage!'
+      : mode === 'quick'
+      ? 'Pick P1, then CPU opponent, then Stage & rules!'
       : mode === 'demo'
-      ? 'Pick CPU 1 and CPU 2 from all 10 family fighters, choose a stage & WATCH!'
-      : 'Click portrait or use A/D + Enter to lock in!';
+      ? 'Pick CPU 1 and CPU 2 from all 10 family fighters, choose a stage & watch!'
+      : 'Use Up/Down/Left/Right or click portrait to lock in!';
 
   buildRosterAndStages();
   renderSelectUI();
@@ -203,15 +297,15 @@ function buildRosterAndStages() {
     `;
     card.addEventListener('click', () => {
       sound.unlock();
-      const bothPick = state.mode === 'versus' || state.mode === 'demo';
+      const bothPick = state.mode === 'versus' || state.mode === 'demo' || state.mode === 'quick';
       if (!state.p1Locked) {
         state.p1Idx = idx;
         lockP1();
       } else if (bothPick && !state.p2Locked) {
         state.p2Idx = idx;
         lockP2();
-      } else {
-        // Allow quick re-pick for opponent
+      } else if (state.mode !== 'arcade') {
+        // Allow quick re-pick for opponent in free-pick modes
         state.p2Idx = idx;
         p2ConfirmTick = state.previewTick;
         sound.play('uiMove');
@@ -301,7 +395,7 @@ function renderSelectUI() {
   $('epithet-p2').textContent = p2.archetype ? `${p2.archetype} • ${p2.epithet}` : p2.epithet;
   $('epithet-p2').style.color = p2.archetypeColor || '';
   renderStats($('stats-p2'), p2);
-  const bothPick = state.mode === 'versus' || state.mode === 'demo';
+  const bothPick = state.mode === 'versus' || state.mode === 'demo' || state.mode === 'quick';
   $('status-p2').textContent = state.p2Locked ? 'READY!' : bothPick ? 'SELECTING…' : 'CPU';
   $('preview-p2').classList.toggle('locked', state.p2Locked);
 
@@ -346,6 +440,8 @@ $('btn-select-back').addEventListener('click', () => {
 });
 $('sel-difficulty').addEventListener('change', (e) => (state.difficulty = e.target.value));
 $('sel-timer').addEventListener('change', (e) => (state.roundTime = parseInt(e.target.value, 10) || 99));
+$('sel-rounds')?.addEventListener('change', (e) => (state.maxWins = parseInt(e.target.value, 10) || 2));
+$('sel-supers')?.addEventListener('change', (e) => (state.superMode = e.target.value || 'normal'));
 $('btn-fight-go').addEventListener('click', () => {
   if (!(state.p1Locked && state.p2Locked)) return;
   sound.unlock();
@@ -379,7 +475,16 @@ function launchMatch(mode, p1Id, p2Id, stageId, difficulty = state.difficulty) {
 
   const beginFight = () => {
     if (mySeq !== _launchSeq) return;
-    engine.startMatch({ mode, p1Id, p2Id, stageId, difficulty, roundTime: state.roundTime });
+    engine.startMatch({
+      mode,
+      p1Id,
+      p2Id,
+      stageId,
+      difficulty,
+      roundTime: state.roundTime,
+      maxWins: mode === 'arcade' ? 2 : state.maxWins,
+      superMode: mode === 'training' ? 'normal' : state.superMode,
+    });
     // Populate HUD portraits & names
     $('hud-p1-portrait').src = p1Def.portraitSrc;
     $('hud-p2-portrait').src = p2Def.portraitSrc;
@@ -430,6 +535,7 @@ function launchMatch(mode, p1Id, p2Id, stageId, difficulty = state.difficulty) {
 
 // ==================== VICTORY SCREEN ====================
 function handleMatchEnd({ winner, loser, mode, stage }) {
+  clearVirtualInputs();
   if (mode === 'demo') {
     setTimeout(() => {
       if (state.screen === 'fight' && state.mode === 'demo') {
@@ -440,6 +546,8 @@ function handleMatchEnd({ winner, loser, mode, stage }) {
   }
 
   state.lastWinner = winner;
+  state.vicIdx = 0;
+  [$('btn-vic-primary'), $('btn-vic-select'), $('btn-vic-menu')].forEach((b, i) => b?.classList.toggle('ctrl-active', i === 0));
   const quote = winner.def.victoryQuotes[Math.floor(Math.random() * winner.def.victoryQuotes.length)];
   $('vic-portrait').src = winner.def.portraitSrc;
   $('vic-name').textContent = `${winner.def.name} WINS!`;
@@ -583,6 +691,7 @@ function openControlsModal(isPause = true) {
   if (isPause && state.screen === 'fight') {
     engine.paused = true;
     input.captureGameKeys = false;
+    clearVirtualInputs();
   }
   $('modal-title').textContent = isPause ? 'PAUSED • CONTROLS & MOVES' : 'CONTROLS & SPECIAL MOVES';
   $('pause-footer').style.display = isPause ? 'flex' : 'none';
@@ -595,6 +704,7 @@ function openControlsModal(isPause = true) {
     </div>`
   ).join('');
   $('modal-pause').classList.remove('hidden');
+  syncTouchVisibility();
 }
 
 function closeControlsModal() {
@@ -603,6 +713,7 @@ function closeControlsModal() {
     engine.paused = false;
     input.captureGameKeys = state.mode !== 'demo';
   }
+  syncTouchVisibility();
 }
 
 $('btn-pause').addEventListener('click', () => openControlsModal(true));
@@ -650,6 +761,175 @@ $('btn-mute').addEventListener('click', () => {
   syncMuteBtn(sound.toggleMute());
 });
 $('btn-scanlines').addEventListener('click', () => $('scanlines').classList.toggle('off'));
+
+// ==================== TOUCH CONTROLS (Android / Mobile / Optional Desktop Toggle) ====================
+(function initTouchControls() {
+  const viewport = $('viewport');
+  const overlay = $('touch-controls');
+  const dpad = $('touch-dpad');
+  const toggleBtn = $('btn-touch');
+  if (!viewport || !overlay || !dpad) return;
+
+  const dpadDirEls = {
+    up: dpad.querySelector('.dpad-up'),
+    down: dpad.querySelector('.dpad-down'),
+    left: dpad.querySelector('.dpad-left'),
+    right: dpad.querySelector('.dpad-right'),
+  };
+  const actionBtns = Array.from(overlay.querySelectorAll('.touch-btn'));
+  const dpadPointers = new Map(); // pointerId -> Set<codeStr>
+  const btnPointers = new Map();  // pointerId -> { btn, code }
+  const virtualDown = new Set();
+
+  const applyVirtualState = () => {
+    const next = new Set();
+    for (const codes of dpadPointers.values()) {
+      for (const c of codes) next.add(c);
+    }
+    for (const entry of btnPointers.values()) {
+      next.add(entry.code);
+    }
+
+    for (const c of next) {
+      if (!virtualDown.has(c)) {
+        input.justPressed.add(c);
+      }
+      input.down.add(c);
+    }
+    for (const c of virtualDown) {
+      if (!next.has(c)) {
+        input.down.delete(c);
+      }
+    }
+    virtualDown.clear();
+    for (const c of next) virtualDown.add(c);
+
+    // Visual pressed feedback
+    dpadDirEls.up?.classList.toggle('pressed', next.has('KeyW'));
+    dpadDirEls.down?.classList.toggle('pressed', next.has('KeyS'));
+    dpadDirEls.left?.classList.toggle('pressed', next.has('KeyA'));
+    dpadDirEls.right?.classList.toggle('pressed', next.has('KeyD'));
+
+    const pressedBtns = new Set();
+    for (const entry of btnPointers.values()) pressedBtns.add(entry.btn);
+    for (const b of actionBtns) b.classList.toggle('pressed', pressedBtns.has(b));
+  };
+
+  clearVirtualInputs = () => {
+    dpadPointers.clear();
+    btnPointers.clear();
+    for (const c of virtualDown) {
+      input.down.delete(c);
+    }
+    virtualDown.clear();
+    Object.values(dpadDirEls).forEach((el) => el?.classList.remove('pressed'));
+    actionBtns.forEach((b) => b.classList.remove('pressed'));
+  };
+
+  syncTouchVisibility = () => {
+    const modalOpen = !$('modal-pause').classList.contains('hidden');
+    const showPad = state.touchEnabled && state.mode !== 'demo';
+    viewport.classList.toggle('touch-on', showPad);
+    viewport.classList.toggle('touch-paused', modalOpen);
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', state.touchEnabled);
+      toggleBtn.setAttribute('aria-pressed', state.touchEnabled ? 'true' : 'false');
+    }
+    if (!showPad || modalOpen || state.screen !== 'fight') {
+      clearVirtualInputs();
+    }
+  };
+
+  const computeDpadCodes = (e) => {
+    const rect = dpad.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const r = Math.max(1, Math.min(rect.width, rect.height) * 0.5);
+    const dx = (e.clientX - cx) / r;
+    const dy = (e.clientY - cy) / r;
+    const mag = Math.hypot(dx, dy);
+    const codes = new Set();
+    if (mag >= 0.18) {
+      const thresh = 0.28;
+      if (dx < -thresh) codes.add('KeyA');
+      else if (dx > thresh) codes.add('KeyD');
+      if (dy < -thresh) codes.add('KeyW');
+      else if (dy > thresh) codes.add('KeyS');
+      if (codes.size === 0) {
+        if (Math.abs(dx) >= Math.abs(dy)) codes.add(dx < 0 ? 'KeyA' : 'KeyD');
+        else codes.add(dy < 0 ? 'KeyW' : 'KeyS');
+      }
+    }
+    return codes;
+  };
+
+  overlay.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  dpad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sound.unlock();
+    try { dpad.setPointerCapture(e.pointerId); } catch {}
+    dpadPointers.set(e.pointerId, computeDpadCodes(e));
+    applyVirtualState();
+  });
+  dpad.addEventListener('pointermove', (e) => {
+    if (!dpadPointers.has(e.pointerId)) return;
+    e.preventDefault();
+    dpadPointers.set(e.pointerId, computeDpadCodes(e));
+    applyVirtualState();
+  });
+  const releaseDpad = (e) => {
+    if (!dpadPointers.has(e.pointerId)) return;
+    dpadPointers.delete(e.pointerId);
+    applyVirtualState();
+  };
+  dpad.addEventListener('pointerup', releaseDpad);
+  dpad.addEventListener('pointercancel', releaseDpad);
+  dpad.addEventListener('lostpointercapture', releaseDpad);
+  dpad.addEventListener('pointerleave', (e) => {
+    // Only clear on leave if pointer capture isn't actively held
+    if (dpad.hasPointerCapture?.(e.pointerId)) return;
+    releaseDpad(e);
+  });
+
+  for (const btn of actionBtns) {
+    const code = btn.dataset.code;
+    if (!code) continue;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      sound.unlock();
+      btnPointers.set(e.pointerId, { btn, code });
+      applyVirtualState();
+    });
+    const releaseBtn = (e) => {
+      const entry = btnPointers.get(e.pointerId);
+      if (!entry || entry.btn !== btn) return;
+      btnPointers.delete(e.pointerId);
+      applyVirtualState();
+    };
+    btn.addEventListener('pointerup', releaseBtn);
+    btn.addEventListener('pointercancel', releaseBtn);
+    btn.addEventListener('pointerleave', releaseBtn);
+    btn.addEventListener('lostpointercapture', releaseBtn);
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      sound.unlock();
+      state.touchEnabled = !state.touchEnabled;
+      try { localStorage.setItem('fwmf_touch_pad', state.touchEnabled ? '1' : '0'); } catch {}
+      syncTouchVisibility();
+    });
+  }
+
+  window.addEventListener('blur', clearVirtualInputs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearVirtualInputs();
+  });
+
+  syncTouchVisibility();
+})();
+
 window.addEventListener('pointerdown', () => sound.unlock(), { passive: true });
 $('btn-start').addEventListener('click', enterMenu);
 
@@ -708,32 +988,83 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  const getRosterCols = () => {
+    const grid = $('roster-grid');
+    if (!grid) return 5;
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+    return cols > 0 ? cols : 5;
+  };
+  const moveGrid = (idx, dx, dy, total) => {
+    const cols = getRosterCols();
+    const rows = Math.max(1, Math.ceil(total / cols));
+    let r = Math.floor(idx / cols);
+    let c = idx % cols;
+    if (dx !== 0) {
+      c = (c + dx + cols) % cols;
+      if (r * cols + c >= total) c = dx > 0 ? 0 : (total - 1) % cols;
+    }
+    if (dy !== 0) {
+      r = (r + dy + rows) % rows;
+      while (r * cols + c >= total) r = (r + dy + rows) % rows;
+    }
+    return r * cols + c;
+  };
+  const vicBtns = () => [$('btn-vic-primary'), $('btn-vic-select'), $('btn-vic-menu')].filter(Boolean);
+  const pauseBtns = () => [$('btn-modal-close'), $('btn-pause-select'), $('btn-pause-menu')].filter(Boolean);
+  const syncFocusRing = (list, idx) => list.forEach((b, i) => b.classList.toggle('ctrl-active', i === idx));
+
+  if (state.screen === 'victory') {
+    const vb = vicBtns();
+    if (vb.length) {
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowUp' || e.code === 'KeyA' || e.code === 'KeyW') {
+        state.vicIdx = (state.vicIdx + vb.length - 1) % vb.length;
+        syncFocusRing(vb, state.vicIdx);
+        sound.play('uiMove');
+        return;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'ArrowDown' || e.code === 'KeyD' || e.code === 'KeyS') {
+        state.vicIdx = (state.vicIdx + 1) % vb.length;
+        syncFocusRing(vb, state.vicIdx);
+        sound.play('uiMove');
+        return;
+      }
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        vb[state.vicIdx]?.click();
+        return;
+      }
+    }
+  }
+
   if (state.screen === 'select') {
-    const bothPick = state.mode === 'versus' || state.mode === 'demo';
-    if (e.code === 'KeyA' && !state.p1Locked) {
-      state.p1Idx = (state.p1Idx + FIGHTERS.length - 1) % FIGHTERS.length;
-      sound.play('uiMove');
-      renderSelectUI();
-    } else if (e.code === 'KeyD' && !state.p1Locked) {
-      state.p1Idx = (state.p1Idx + 1) % FIGHTERS.length;
-      sound.play('uiMove');
-      renderSelectUI();
-    } else if (e.code === 'ArrowLeft') {
-      if (bothPick && !state.p2Locked) {
-        state.p2Idx = (state.p2Idx + FIGHTERS.length - 1) % FIGHTERS.length;
-      } else if (!state.p1Locked) {
-        state.p1Idx = (state.p1Idx + FIGHTERS.length - 1) % FIGHTERS.length;
-      }
-      sound.play('uiMove');
-      renderSelectUI();
+    const bothPick = state.mode === 'versus' || state.mode === 'demo' || state.mode === 'quick';
+    const stepP1 = (dx, dy) => { state.p1Idx = moveGrid(state.p1Idx, dx, dy, FIGHTERS.length); sound.play('uiMove'); renderSelectUI(); };
+    const stepP2 = (dx, dy) => { state.p2Idx = moveGrid(state.p2Idx, dx, dy, FIGHTERS.length); sound.play('uiMove'); renderSelectUI(); };
+    const stepStage = (dx) => {
+      if (state.mode === 'arcade') return;
+      state.stageIdx = (state.stageIdx + dx + STAGES.length) % STAGES.length;
+      sound.play('uiMove'); renderSelectUI();
+    };
+    // P1 WASD (2D grid!)
+    if (e.code === 'KeyA' && !state.p1Locked) stepP1(-1, 0);
+    else if (e.code === 'KeyD' && !state.p1Locked) stepP1(1, 0);
+    else if (e.code === 'KeyW' && !state.p1Locked) stepP1(0, -1);
+    else if (e.code === 'KeyS' && !state.p1Locked) stepP1(0, 1);
+    // Arrows (2D grid for active picker, or Stage after both locked!)
+    else if (e.code === 'ArrowLeft') {
+      if (bothPick && state.p1Locked && !state.p2Locked) stepP2(-1, 0);
+      else if (!state.p1Locked) stepP1(-1, 0);
+      else stepStage(-1);
     } else if (e.code === 'ArrowRight') {
-      if (bothPick && !state.p2Locked) {
-        state.p2Idx = (state.p2Idx + 1) % FIGHTERS.length;
-      } else if (!state.p1Locked) {
-        state.p1Idx = (state.p1Idx + 1) % FIGHTERS.length;
-      }
-      sound.play('uiMove');
-      renderSelectUI();
+      if (bothPick && state.p1Locked && !state.p2Locked) stepP2(1, 0);
+      else if (!state.p1Locked) stepP1(1, 0);
+      else stepStage(1);
+    } else if (e.code === 'ArrowUp') {
+      if (bothPick && state.p1Locked && !state.p2Locked) stepP2(0, -1);
+      else if (!state.p1Locked) stepP1(0, -1);
+    } else if (e.code === 'ArrowDown') {
+      if (bothPick && state.p1Locked && !state.p2Locked) stepP2(0, 1);
+      else if (!state.p1Locked) stepP1(0, 1);
     } else if (e.code === 'KeyJ' && bothPick && !state.p2Locked) {
       lockP2();
       renderSelectUI();
@@ -742,7 +1073,7 @@ window.addEventListener('keydown', (e) => {
       if (!state.p1Locked) {
         lockP1();
         renderSelectUI();
-      } else if (!state.p2Locked) {
+      } else if (bothPick && !state.p2Locked) {
         lockP2();
         renderSelectUI();
       } else {
@@ -774,7 +1105,7 @@ function loop(now) {
     const p2 = FIGHTERS[state.p2Idx];
     const p1Idle = assets.getFighterAssets(p1.id)?.images.selectIdle ? 'selectIdle' : 'idle';
     const p2Idle = assets.getFighterAssets(p2.id)?.images.selectIdle ? 'selectIdle' : 'idle';
-    const bothPick = state.mode === 'versus' || state.mode === 'demo';
+    const bothPick = state.mode === 'versus' || state.mode === 'demo' || state.mode === 'quick';
     drawPreviewSprite(selP1Ctx, p1.id, state.p1Locked ? 'selectConfirm' : p1Idle, state.p1Locked ? state.previewTick - p1ConfirmTick : state.previewTick);
     drawPreviewSprite(selP2Ctx, p2.id, state.p2Locked && bothPick ? 'selectConfirm' : p2Idle, state.p2Locked ? state.previewTick - p2ConfirmTick : state.previewTick);
   } else if (state.screen === 'fight') {
@@ -792,14 +1123,54 @@ function loop(now) {
   const modalOpen = pauseModal && !pauseModal.classList.contains('hidden');
   if (state.screen === 'fight' && !modalOpen) {
     if (input.pollStartPauseToggle()) {
-      openPause();
+      state.pauseIdx = 0;
+      openControlsModal(true);
     }
   } else {
     const nav = input.pollMenuNav();
-    if (nav) {
-      if (modalOpen) {
-        if (nav.back || nav.start || nav.confirm) $('btn-modal-close')?.click();
-      } else if (state.screen === 'title') {
+    const getCols = () => {
+      const grid = $('roster-grid');
+      if (!grid) return 5;
+      const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+      return cols > 0 ? cols : 5;
+    };
+    const moveGridGp = (idx, dx, dy, total) => {
+      const cols = getCols();
+      const rows = Math.max(1, Math.ceil(total / cols));
+      let r = Math.floor(idx / cols);
+      let c = idx % cols;
+      if (dx !== 0) {
+        c = (c + dx + cols) % cols;
+        if (r * cols + c >= total) c = dx > 0 ? 0 : (total - 1) % cols;
+      }
+      if (dy !== 0) {
+        r = (r + dy + rows) % rows;
+        while (r * cols + c >= total) r = (r + dy + rows) % rows;
+      }
+      return r * cols + c;
+    };
+    const setRing = (list, idx) => list.forEach((b, i) => b.classList.toggle('ctrl-active', i === idx));
+
+    if (modalOpen) {
+      const pb = [$('btn-modal-close'), $('btn-pause-select'), $('btn-pause-menu')].filter(Boolean);
+      setRing(pb, state.pauseIdx);
+      if (nav && pb.length) {
+        if (nav.left || nav.up) { state.pauseIdx = (state.pauseIdx + pb.length - 1) % pb.length; setRing(pb, state.pauseIdx); sound.play('uiMove'); }
+        else if (nav.right || nav.down) { state.pauseIdx = (state.pauseIdx + 1) % pb.length; setRing(pb, state.pauseIdx); sound.play('uiMove'); }
+        else if (nav.confirm) { pb[state.pauseIdx]?.click(); }
+        else if (nav.back || nav.start) { $('btn-modal-close')?.click(); }
+      }
+    } else if (state.screen === 'victory') {
+      const vb = [$('btn-vic-primary'), $('btn-vic-select'), $('btn-vic-menu')].filter(Boolean);
+      setRing(vb, state.vicIdx);
+      if (nav && vb.length) {
+        if (nav.left || nav.up) { state.vicIdx = (state.vicIdx + vb.length - 1) % vb.length; setRing(vb, state.vicIdx); sound.play('uiMove'); }
+        else if (nav.right || nav.down) { state.vicIdx = (state.vicIdx + 1) % vb.length; setRing(vb, state.vicIdx); sound.play('uiMove'); }
+        else if (nav.confirm || nav.start) { vb[state.vicIdx]?.click(); }
+        else if (nav.back) { $('btn-vic-menu')?.click(); }
+      }
+    } else if (nav) {
+      if (state.screen === 'title') {
         if (nav.confirm || nav.start) $('btn-start')?.click();
       } else if (state.screen === 'menu') {
         const menuBtns = Array.from(document.querySelectorAll('#screen-menu .menu-btn'));
@@ -810,24 +1181,27 @@ function loop(now) {
           else if (nav.back) enterTitle();
         }
       } else if (state.screen === 'select') {
-        const bothPick = state.mode === 'versus' || state.mode === 'demo';
-        if (nav.left && !state.p1Locked) {
-          state.p1Idx = (state.p1Idx + FIGHTERS.length - 1) % FIGHTERS.length;
+        const bothPick = state.mode === 'versus' || state.mode === 'demo' || state.mode === 'quick';
+        const dx = nav.left ? -1 : nav.right ? 1 : 0;
+        const dy = nav.up ? -1 : nav.down ? 1 : 0;
+        if (!state.p1Locked && (dx || dy)) {
+          state.p1Idx = moveGridGp(state.p1Idx, dx, dy, FIGHTERS.length);
           sound.play('uiMove'); renderSelectUI();
-        } else if (nav.right && !state.p1Locked) {
-          state.p1Idx = (state.p1Idx + 1) % FIGHTERS.length;
+        } else if (bothPick && state.p1Locked && !state.p2Locked && (dx || dy)) {
+          state.p2Idx = moveGridGp(state.p2Idx, dx, dy, FIGHTERS.length);
+          sound.play('uiMove'); renderSelectUI();
+        } else if (state.p1Locked && state.p2Locked && state.mode !== 'arcade' && dx) {
+          state.stageIdx = (state.stageIdx + dx + STAGES.length) % STAGES.length;
           sound.play('uiMove'); renderSelectUI();
         } else if (nav.confirm || nav.start) {
           if (!state.p1Locked) { lockP1(); renderSelectUI(); }
           else if (bothPick && !state.p2Locked) { lockP2(); renderSelectUI(); }
           else $('btn-fight-go')?.click();
         } else if (nav.back) {
-          if (state.p1Locked) { state.p1Locked = false; renderSelectUI(); }
+          if (bothPick && state.p2Locked) { state.p2Locked = false; renderSelectUI(); }
+          else if (state.p1Locked) { state.p1Locked = false; renderSelectUI(); }
           else $('btn-select-back')?.click();
         }
-      } else if (state.screen === 'victory') {
-        if (nav.confirm || nav.start) $('btn-vic-primary')?.click();
-        else if (nav.back) $('btn-vic-menu')?.click();
       }
     }
   }

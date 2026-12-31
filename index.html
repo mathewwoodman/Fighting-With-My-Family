@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Fighting With My Family — Arcade Edition</title>
-  <meta name="description" content="A Street Fighter-inspired family fighting game featuring Mat & Britt across cozy arcade stages." />
+  <meta name="description" content="A Street Fighter-inspired family fighting game featuring 10 family fighters across 3 parallax stages." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700&family=Press+Start+2P&family=Russo+One&display=swap" rel="stylesheet" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <link rel="stylesheet" href="styles.css?v=20261226g" />
+  <link rel="stylesheet" href="styles.css?v=20261231a" />
 </head>
 <body>
   <div id="arcade-shell">
@@ -24,6 +24,7 @@
       <div id="util-bar">
         <button id="btn-mute" class="util-btn" title="Mute / Unmute Audio (M)" aria-label="Toggle audio">SFX</button>
         <button id="btn-scanlines" class="util-btn" title="Toggle CRT Scanlines" aria-label="Toggle scanlines">CRT</button>
+        <button id="btn-touch" class="util-btn" title="Toggle Touch Controls" aria-label="Toggle touch controls">PAD</button>
       </div>
 
       <!-- ============ LOADING SCREEN ============ -->
@@ -65,13 +66,17 @@
             <div class="menu-tag">SELECT MODE</div>
           </div>
           <div class="menu-list" role="menu">
-            <button class="menu-btn active" data-mode="arcade">
-              <span class="mb-title">ARCADE MODE</span>
-              <span class="mb-desc">Best-of-3 ladder across all 3 parallax stages</span>
+            <button class="menu-btn active" data-mode="quick">
+              <span class="mb-title">QUICK MATCH</span>
+              <span class="mb-desc">One-off 1P vs CPU — pick both fighters, stage &amp; rules</span>
+            </button>
+            <button class="menu-btn" data-mode="arcade">
+              <span class="mb-title">ARCADE LADDER</span>
+              <span class="mb-desc">Best-of-3 ladder across all 3 stages</span>
             </button>
             <button class="menu-btn" data-mode="versus">
               <span class="mb-title">2P VERSUS</span>
-              <span class="mb-desc">Local head-to-head on shared keyboard</span>
+              <span class="mb-desc">Local head-to-head on shared keyboard or 2 pads</span>
             </button>
             <button class="menu-btn" data-mode="training">
               <span class="mb-title">TRAINING MODE</span>
@@ -84,6 +89,10 @@
             <button class="menu-btn secondary" id="btn-menu-controls">
               <span class="mb-title">CONTROLS &amp; MOVES</span>
               <span class="mb-desc">View keybindings and signature specials</span>
+            </button>
+            <button class="menu-btn secondary" id="btn-menu-update">
+              <span class="mb-title">CHECK FOR UPDATE</span>
+              <span class="mb-desc" id="update-desc">Check GitHub for a newer Android APK</span>
             </button>
           </div>
         </div>
@@ -115,6 +124,22 @@
                 <option value="120">120</option>
               </select>
             </label>
+            <label id="opt-rounds-wrap" class="opt-chip">
+              <span>ROUNDS</span>
+              <select id="sel-rounds">
+                <option value="1">BO1</option>
+                <option value="2" selected>BO3</option>
+                <option value="3">BO5</option>
+              </select>
+            </label>
+            <label id="opt-supers-wrap" class="opt-chip">
+              <span>ULT</span>
+              <select id="sel-supers">
+                <option value="normal" selected>NORMAL</option>
+                <option value="infinite">ALWAYS</option>
+                <option value="off">OFF</option>
+              </select>
+            </label>
           </div>
         </div>
 
@@ -132,7 +157,7 @@
           <!-- Center Roster Grid -->
           <div class="select-center">
             <div class="roster-grid" id="roster-grid"></div>
-            <div class="stage-picker">
+            <div class="stage-picker" id="stage-picker">
               <div class="stage-picker-label">STAGE</div>
               <div class="stage-cards" id="stage-cards"></div>
             </div>
@@ -284,6 +309,35 @@
         </div>
       </div>
 
+      <!-- ============ TOUCH CONTROLS OVERLAY (Mobile / Toggleable) ============ -->
+      <div id="touch-controls" class="touch-controls" aria-hidden="true">
+        <div id="touch-dpad" class="touch-dpad" role="group" aria-label="Movement D-Pad">
+          <div class="dpad-ring"></div>
+          <span class="dpad-dir dpad-up" data-dir="up">▲</span>
+          <span class="dpad-dir dpad-down" data-dir="down">▼</span>
+          <span class="dpad-dir dpad-left" data-dir="left">◀</span>
+          <span class="dpad-dir dpad-right" data-dir="right">▶</span>
+          <span class="dpad-center"></span>
+        </div>
+
+        <div id="touch-actions" class="touch-actions" role="group" aria-label="Action Buttons">
+          <div class="touch-row touch-row-top">
+            <button type="button" class="touch-btn tb-sm tb-taunt" data-code="KeyT" aria-label="Taunt">TNT</button>
+            <button type="button" class="touch-btn tb-sm tb-ex" data-code="KeyX" aria-label="EX Modifier">EX</button>
+            <button type="button" class="touch-btn tb-sm tb-super" data-code="KeyV" aria-label="Super">SUP</button>
+          </div>
+          <div class="touch-row touch-row-mid">
+            <button type="button" class="touch-btn tb-md tb-throw" data-code="KeyE" aria-label="Throw">THW</button>
+            <button type="button" class="touch-btn tb-md tb-shield" data-code="ShiftLeft" aria-label="Shield">SHD</button>
+            <button type="button" class="touch-btn tb-md tb-jump" data-code="Space" aria-label="Jump">JMP</button>
+          </div>
+          <div class="touch-row touch-row-main">
+            <button type="button" class="touch-btn tb-lg tb-atk" data-code="KeyF" aria-label="Attack">ATK</button>
+            <button type="button" class="touch-btn tb-lg tb-spc" data-code="KeyH" aria-label="Special">SPC</button>
+          </div>
+        </div>
+      </div>
+
       <!-- ============ VICTORY / MATCH OVER ============ -->
       <section id="screen-victory" class="screen">
         <div class="victory-overlay">
@@ -323,12 +377,12 @@
                 <li><span>Jump (Robin: 2× Air Jump)</span><span class="keys"><kbd>A</kbd></span></li>
                 <li><span>Physical Attack (Hold + Dir = Charge)</span><span class="keys"><kbd>B</kbd></span></li>
                 <li><span>Special Attack (+ Dir = N/S/U/D)</span><span class="keys"><kbd>Y</kbd></span></li>
-                <li><span>Shield / Timed Parry</span><span class="keys"><kbd>X</kbd></span></li>
+                <li><span>Shield / Physical Parry</span><span class="keys"><kbd>X</kbd></span></li>
                 <li><span>Spot Dodge / Roll Dodge / Air Dodge</span><span class="keys"><kbd>X</kbd> + <kbd>↓</kbd> / <kbd>←→</kbd></span></li>
                 <li><span>Throw / EX Special</span><span class="keys"><kbd>LB</kbd>/<kbd>RB</kbd> · <kbd>LT</kbd>/<kbd>RT</kbd>+<kbd>Y</kbd></span></li>
-                <li><span>ULTIMATE (100% Meter)</span><span class="keys"><kbd>LB</kbd> + <kbd>RB</kbd></span></li>
+                <li><span>ULTIMATE (100%) / Taunt</span><span class="keys"><kbd>LB</kbd>+<kbd>RB</kbd> · <kbd>View</kbd></span></li>
               </ul>
-              <p class="ctrl-note">Plug or Bluetooth-pair up to 2 Xbox controllers — P1 &amp; P2 auto-assign! Press <strong>Start</strong> to pause or confirm menus.</p>
+              <p class="ctrl-note">Up to 2 Xbox controllers auto-assign to P1 &amp; P2. Press <strong>Start</strong> to pause or confirm. Tap <strong>PAD</strong> to toggle touch controls.</p>
             </div>
             <div class="ctrl-box">
               <h4>KEYBOARD (P1 / P2 Local)</h4>
@@ -337,10 +391,10 @@
                 <li><span>Jump</span><span class="keys"><kbd>Space</kbd> · <kbd>Num0</kbd></span></li>
                 <li><span>Attack (Hold + Dir = Charge)</span><span class="keys"><kbd>1</kbd>/<kbd>F</kbd> · <kbd>Num1</kbd>/<kbd>J</kbd></span></li>
                 <li><span>Special (Hold / EX + Dir)</span><span class="keys"><kbd>2</kbd>/<kbd>H</kbd> · <kbd>Num2</kbd>/<kbd>L</kbd></span></li>
-                <li><span>Shield / Dodge (+ ↓ / ←→)</span><span class="keys"><kbd>L-Shift</kbd>/<kbd>C</kbd> · <kbd>R-Shift</kbd>/<kbd>U</kbd></span></li>
+                <li><span>Shield / Parry / Dodge (+ ↓ / ←→)</span><span class="keys"><kbd>L-Shift</kbd>/<kbd>C</kbd> · <kbd>R-Shift</kbd>/<kbd>U</kbd></span></li>
                 <li><span>Close Throw / Grab</span><span class="keys"><kbd>3</kbd>/<kbd>E</kbd> · <kbd>Num3</kbd>/<kbd>N</kbd></span></li>
                 <li><span>EX Modifier (+ Special)</span><span class="keys"><kbd>Z</kbd>/<kbd>X</kbd> · <kbd>O</kbd>/<kbd>+</kbd></span></li>
-                <li><span>ULTIMATE (100% Meter)</span><span class="keys"><kbd>Q</kbd>/<kbd>V</kbd> · <kbd>P</kbd>/<kbd>/</kbd></span></li>
+                <li><span>ULTIMATE (100%) / Taunt</span><span class="keys"><kbd>Q</kbd>/<kbd>V</kbd>·<kbd>P</kbd>/<kbd>/</kbd> &nbsp;<kbd>T</kbd>·<kbd>\</kbd></span></li>
               </ul>
             </div>
           </div>
@@ -355,6 +409,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=20261226g"></script>
+  <script type="module" src="js/main.js?v=20261231a"></script>
 </body>
 </html>

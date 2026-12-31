@@ -103,7 +103,7 @@ class SoundEngine {
       Object.entries(this.sampleUrls).map(async ([key, url]) => {
         if (this.rawSamples[key] || this.samples[key]) return;
         try {
-          const busted = url.includes('?') ? url : `${url}?v=20261226g`;
+          const busted = url.includes('?') ? url : `${url}?v=20261231a`;
           const res = await fetch(busted);
           if (!res.ok) return;
           this.rawSamples[key] = await res.arrayBuffer();
@@ -1576,7 +1576,7 @@ class SoundEngine {
       return;
     }
 
-    const busted = `${url}?v=20261226g`;
+    const busted = `${url}?v=20261231a`;
     if (!this._musicEl) {
       const el = new Audio();
       el.loop = true;

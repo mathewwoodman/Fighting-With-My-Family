@@ -281,7 +281,7 @@
       "baselineY": 256
     },
     "special2": {
-      "src": "assets/fighters/andrew/special2.png",
+      "src": "assets/fighters/andrew/special2.webp",
       "frames": 16,
       "fps": 15,
       "loop": false,
@@ -370,7 +370,7 @@
       "scaleApplied": 0.716
     },
     "specialUp": {
-      "src": "assets/fighters/andrew/specialUp.png",
+      "src": "assets/fighters/andrew/specialUp.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -382,7 +382,7 @@
       "drawScale": 1.06
     },
     "specialDown": {
-      "src": "assets/fighters/andrew/specialDown.png",
+      "src": "assets/fighters/andrew/specialDown.webp",
       "frames": 16,
       "fps": 14,
       "loop": false,
@@ -395,7 +395,7 @@
       "rows": 1
     },
     "flyingSpiral": {
-      "src": "assets/fighters/andrew/flyingSpiral.png",
+      "src": "assets/fighters/andrew/flyingSpiral.webp",
       "frames": 16,
       "fps": 18,
       "loop": true,
@@ -406,7 +406,7 @@
       "cellHeight": 240
     },
     "chargeNeutral": {
-      "src": "assets/fighters/andrew/chargeNeutral.png",
+      "src": "assets/fighters/andrew/chargeNeutral.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -417,7 +417,7 @@
       "cellHeight": 240
     },
     "chargeFwd": {
-      "src": "assets/fighters/andrew/chargeFwd.png",
+      "src": "assets/fighters/andrew/chargeFwd.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -428,7 +428,7 @@
       "cellHeight": 240
     },
     "chargeUp": {
-      "src": "assets/fighters/andrew/chargeUp.png",
+      "src": "assets/fighters/andrew/chargeUp.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -439,7 +439,7 @@
       "cellHeight": 240
     },
     "chargeDown": {
-      "src": "assets/fighters/andrew/chargeDown.png",
+      "src": "assets/fighters/andrew/chargeDown.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,

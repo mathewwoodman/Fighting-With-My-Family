@@ -51,15 +51,23 @@ jobs:
       - name: Install Capacitor & stage www/
         run: |
           npm install --no-audit --no-fund
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          BUILD_TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          cat > js/build-info.js <<EOF
+          export const BUILD_SHA = '${SHORT_SHA}';
+          export const BUILD_TIME = '${BUILD_TS}';
+          export const RELEASE_REPO = 'mathewwoodman/Fighting-With-My-Family';
+          export const APK_URL = 'https://github.com/mathewwoodman/Fighting-With-My-Family/releases/download/latest/Fighting-With-My-Family.apk';
+          EOF
           node scripts/copy-web.mjs
 
-      - name: Generate Android project & configure landscape fullscreen
+      - name: Generate Android project, updater plugin & fullscreen config
         run: |
           npx cap add android
           python3 - <<'PY'
           import pathlib, re
 
-          # 1. Lock AndroidManifest.xml to sensorLandscape + keep game hardware-accelerated
+          # 1. Lock AndroidManifest.xml to sensorLandscape, hardware acceleration & install permission
           manifest_p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           mtxt = manifest_p.read_text()
           if 'android:screenOrientation=' not in mtxt:
@@ -69,9 +77,141 @@ jobs:
                   mtxt,
                   count=1,
               )
+          if 'REQUEST_INSTALL_PACKAGES' not in mtxt:
+              mtxt = mtxt.replace(
+                  '<uses-permission android:name="android.permission.INTERNET" />',
+                  '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+                  1,
+              )
           manifest_p.write_text(mtxt)
 
-          # 2. Enable sticky immersive fullscreen & screen-on in MainActivity.java (ideal for Xbox controllers!)
+          # 2. Ensure FileProvider exposes cache-path for downloaded APK updates
+          fp_p = pathlib.Path("android/app/src/main/res/xml/file_paths.xml")
+          if fp_p.exists():
+              fptxt = fp_p.read_text()
+              if 'apk_updates' not in fptxt:
+                  fptxt = fptxt.replace(
+                      '</paths>',
+                      '    <cache-path name="apk_updates" path="." />\n</paths>',
+                      1,
+                  )
+                  fp_p.write_text(fptxt)
+
+          # 3. Write native AppUpdaterPlugin.java (downloads APK to cache + opens Android installer sheet)
+          pkg_dir = next(pathlib.Path("android/app/src/main/java").rglob("MainActivity.java")).parent
+          updater_p = pkg_dir / "AppUpdaterPlugin.java"
+          updater_p.write_text("""package com.mathewwoodman.fightingwithmyfamily;
+
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.Settings;
+          import androidx.core.content.FileProvider;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+
+          @CapacitorPlugin(name = "AppUpdater")
+          public class AppUpdaterPlugin extends Plugin {
+              @PluginMethod
+              public void downloadAndInstall(PluginCall call) {
+                  String urlStr = call.getString("url");
+                  if (urlStr == null || urlStr.isEmpty()) {
+                      call.reject("Missing APK URL");
+                      return;
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getContext().getPackageManager().canRequestPackageInstalls()) {
+                      Intent perm = new Intent(
+                          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                          Uri.parse("package:" + getContext().getPackageName())
+                      );
+                      perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(perm);
+                      JSObject res = new JSObject();
+                      res.put("status", "permission_required");
+                      call.resolve(res);
+                      return;
+                  }
+                  new Thread(() -> {
+                      HttpURLConnection conn = null;
+                      try {
+                          String current = urlStr;
+                          for (int i = 0; i < 6; i++) {
+                              conn = (HttpURLConnection) new URL(current).openConnection();
+                              conn.setInstanceFollowRedirects(true);
+                              conn.setConnectTimeout(15000);
+                              conn.setReadTimeout(60000);
+                              conn.setRequestProperty("User-Agent", "FightingWithMyFamily-Android");
+                              int code = conn.getResponseCode();
+                              if (code == HttpURLConnection.HTTP_MOVED_TEMP
+                                  || code == HttpURLConnection.HTTP_MOVED_PERM
+                                  || code == HttpURLConnection.HTTP_SEE_OTHER
+                                  || code == 307 || code == 308) {
+                                  String loc = conn.getHeaderField("Location");
+                                  conn.disconnect();
+                                  if (loc == null || loc.isEmpty()) {
+                                      throw new IllegalStateException("Empty redirect location");
+                                  }
+                                  current = loc;
+                                  continue;
+                              }
+                              if (code < 200 || code >= 300) {
+                                  throw new IllegalStateException("HTTP " + code);
+                              }
+                              break;
+                          }
+                          int total = conn.getContentLength();
+                          File outFile = new File(getContext().getCacheDir(), "Fighting-With-My-Family.apk");
+                          try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(outFile)) {
+                              byte[] buf = new byte[16384];
+                              long downloaded = 0;
+                              int n;
+                              int lastPct = -1;
+                              while ((n = in.read(buf)) != -1) {
+                                  out.write(buf, 0, n);
+                                  downloaded += n;
+                                  if (total > 0) {
+                                      int pct = (int) Math.min(100, (downloaded * 100L) / total);
+                                      if (pct != lastPct && (pct % 2 == 0 || pct == 100)) {
+                                          lastPct = pct;
+                                          JSObject ev = new JSObject();
+                                          ev.put("percent", pct);
+                                          notifyListeners("progress", ev);
+                                      }
+                                  }
+                              }
+                          }
+                          Uri apkUri = FileProvider.getUriForFile(
+                              getContext(),
+                              getContext().getPackageName() + ".fileprovider",
+                              outFile
+                          );
+                          Intent install = new Intent(Intent.ACTION_VIEW);
+                          install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                          install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                          getContext().startActivity(install);
+                          JSObject res = new JSObject();
+                          res.put("status", "installing");
+                          call.resolve(res);
+                      } catch (Exception ex) {
+                          call.reject(ex.getMessage() != null ? ex.getMessage() : "Download failed");
+                      } finally {
+                          if (conn != null) conn.disconnect();
+                      }
+                  }).start();
+              }
+          }
+          """)
+          print("Wrote", updater_p)
+
+          # 4. Enable sticky immersive fullscreen, screen-on & register AppUpdaterPlugin in MainActivity.java
           for java_p in pathlib.Path("android/app/src/main/java").rglob("MainActivity.java"):
               jtxt = """package com.mathewwoodman.fightingwithmyfamily;
 
@@ -85,6 +225,7 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(AppUpdaterPlugin.class);
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   hideSystemBars();
@@ -113,6 +254,16 @@ jobs:
               print("Patched", java_p)
           PY
           npx cap sync android
+
+      - name: Restore persistent debug signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "Restored persistent debug.keystore"
+          fi
 
       - name: Build installable offline APK
         working-directory: android

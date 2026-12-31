@@ -61,7 +61,7 @@
       "scaleApplied": 0.422
     },
     "idle": {
-      "src": "assets/fighters/mat/idle.png",
+      "src": "assets/fighters/mat/idle.webp",
       "frames": 16,
       "fps": 8,
       "loop": true,
@@ -72,7 +72,7 @@
       "cellHeight": 240
     },
     "selectIdle": {
-      "src": "assets/fighters/mat/selectIdle.png",
+      "src": "assets/fighters/mat/selectIdle.webp",
       "frames": 16,
       "fps": 8,
       "loop": true,
@@ -83,7 +83,7 @@
       "cellHeight": 240
     },
     "selectConfirm": {
-      "src": "assets/fighters/mat/selectConfirm.png",
+      "src": "assets/fighters/mat/selectConfirm.webp",
       "frames": 16,
       "fps": 11,
       "loop": false,
@@ -94,7 +94,7 @@
       "cellHeight": 240
     },
     "intro": {
-      "src": "assets/fighters/mat/intro.png",
+      "src": "assets/fighters/mat/intro.webp",
       "frames": 16,
       "fps": 10,
       "loop": false,
@@ -105,7 +105,7 @@
       "cellHeight": 240
     },
     "victory": {
-      "src": "assets/fighters/mat/victory.png",
+      "src": "assets/fighters/mat/victory.webp",
       "frames": 16,
       "fps": 10,
       "loop": true,
@@ -116,7 +116,7 @@
       "cellHeight": 240
     },
     "walkForward": {
-      "src": "assets/fighters/mat/walkForward.png",
+      "src": "assets/fighters/mat/walkForward.webp",
       "frames": 16,
       "fps": 12,
       "loop": true,
@@ -127,7 +127,7 @@
       "cellHeight": 240
     },
     "walkBack": {
-      "src": "assets/fighters/mat/walkBack.png",
+      "src": "assets/fighters/mat/walkBack.webp",
       "frames": 16,
       "fps": 12,
       "loop": true,
@@ -138,7 +138,7 @@
       "cellHeight": 240
     },
     "dashForward": {
-      "src": "assets/fighters/mat/dashForward.png",
+      "src": "assets/fighters/mat/dashForward.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -151,7 +151,7 @@
       "rows": 1
     },
     "dashBack": {
-      "src": "assets/fighters/mat/dashBack.png",
+      "src": "assets/fighters/mat/dashBack.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -162,7 +162,7 @@
       "cellHeight": 240
     },
     "crouch": {
-      "src": "assets/fighters/mat/crouch.png",
+      "src": "assets/fighters/mat/crouch.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -176,7 +176,7 @@
       "drawScale": 1.04
     },
     "jump": {
-      "src": "assets/fighters/mat/jump.png",
+      "src": "assets/fighters/mat/jump.webp",
       "frames": 16,
       "fps": 14,
       "loop": false,
@@ -187,7 +187,7 @@
       "cellHeight": 240
     },
     "flipForward": {
-      "src": "assets/fighters/mat/flipForward.png",
+      "src": "assets/fighters/mat/flipForward.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -198,7 +198,7 @@
       "cellHeight": 240
     },
     "flipBack": {
-      "src": "assets/fighters/mat/flipBack.png",
+      "src": "assets/fighters/mat/flipBack.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -209,7 +209,7 @@
       "cellHeight": 240
     },
     "airPunch": {
-      "src": "assets/fighters/mat/airPunch.png",
+      "src": "assets/fighters/mat/airPunch.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -222,7 +222,7 @@
       "rows": 1
     },
     "airKickForward": {
-      "src": "assets/fighters/mat/airKickForward.png",
+      "src": "assets/fighters/mat/airKickForward.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -233,7 +233,7 @@
       "cellHeight": 240
     },
     "airKickBack": {
-      "src": "assets/fighters/mat/airKickBack.png",
+      "src": "assets/fighters/mat/airKickBack.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -244,7 +244,7 @@
       "cellHeight": 240
     },
     "lightPunch": {
-      "src": "assets/fighters/mat/lightPunch.png",
+      "src": "assets/fighters/mat/lightPunch.webp",
       "frames": 16,
       "fps": 20,
       "loop": false,
@@ -255,7 +255,7 @@
       "cellHeight": 240
     },
     "heavyPunch": {
-      "src": "assets/fighters/mat/heavyPunch.png",
+      "src": "assets/fighters/mat/heavyPunch.webp",
       "frames": 16,
       "fps": 14,
       "loop": false,
@@ -266,7 +266,7 @@
       "cellHeight": 240
     },
     "lightKick": {
-      "src": "assets/fighters/mat/lightKick.png",
+      "src": "assets/fighters/mat/lightKick.webp",
       "frames": 16,
       "fps": 20,
       "loop": false,
@@ -277,7 +277,7 @@
       "cellHeight": 240
     },
     "heavyKick": {
-      "src": "assets/fighters/mat/heavyKick.png",
+      "src": "assets/fighters/mat/heavyKick.webp",
       "frames": 16,
       "fps": 14,
       "loop": false,
@@ -288,7 +288,7 @@
       "cellHeight": 240
     },
     "crouchPunch": {
-      "src": "assets/fighters/mat/crouchPunch.png",
+      "src": "assets/fighters/mat/crouchPunch.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -302,7 +302,7 @@
       "drawScale": 1.12
     },
     "crouchKick": {
-      "src": "assets/fighters/mat/crouchKick.png",
+      "src": "assets/fighters/mat/crouchKick.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -316,7 +316,7 @@
       "drawScale": 1.14
     },
     "block": {
-      "src": "assets/fighters/mat/block.png",
+      "src": "assets/fighters/mat/block.webp",
       "frames": 16,
       "fps": 12,
       "loop": false,
@@ -327,7 +327,7 @@
       "cellHeight": 240
     },
     "crouchBlock": {
-      "src": "assets/fighters/mat/crouchBlock.png",
+      "src": "assets/fighters/mat/crouchBlock.webp",
       "frames": 16,
       "fps": 12,
       "loop": false,
@@ -341,7 +341,7 @@
       "drawScale": 0.99
     },
     "hitStand": {
-      "src": "assets/fighters/mat/hitStand.png",
+      "src": "assets/fighters/mat/hitStand.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -352,7 +352,7 @@
       "cellHeight": 240
     },
     "hitCrouch": {
-      "src": "assets/fighters/mat/hitCrouch.png",
+      "src": "assets/fighters/mat/hitCrouch.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -366,7 +366,7 @@
       "drawScale": 0.97
     },
     "hitAir": {
-      "src": "assets/fighters/mat/hitAir.png",
+      "src": "assets/fighters/mat/hitAir.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -377,7 +377,7 @@
       "cellHeight": 240
     },
     "hitAirFront": {
-      "src": "assets/fighters/mat/hitAirFront.png",
+      "src": "assets/fighters/mat/hitAirFront.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -388,7 +388,7 @@
       "cellHeight": 240
     },
     "hitAirBack": {
-      "src": "assets/fighters/mat/hitAirBack.png",
+      "src": "assets/fighters/mat/hitAirBack.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -399,7 +399,7 @@
       "cellHeight": 240
     },
     "flyingSpiral": {
-      "src": "assets/fighters/mat/flyingSpiral.png",
+      "src": "assets/fighters/mat/flyingSpiral.webp",
       "frames": 16,
       "fps": 18,
       "loop": true,
@@ -410,7 +410,7 @@
       "cellHeight": 240
     },
     "guardBreak": {
-      "src": "assets/fighters/mat/guardBreak.png",
+      "src": "assets/fighters/mat/guardBreak.webp",
       "frames": 16,
       "fps": 10,
       "loop": true,
@@ -421,7 +421,7 @@
       "cellHeight": 240
     },
     "knockdown": {
-      "src": "assets/fighters/mat/knockdown.png",
+      "src": "assets/fighters/mat/knockdown.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -432,7 +432,7 @@
       "cellHeight": 240
     },
     "ko": {
-      "src": "assets/fighters/mat/ko.png",
+      "src": "assets/fighters/mat/ko.webp",
       "frames": 15,
       "fps": 12,
       "loop": false,
@@ -443,7 +443,7 @@
       "cellHeight": 240
     },
     "wakeup": {
-      "src": "assets/fighters/mat/wakeup.png",
+      "src": "assets/fighters/mat/wakeup.webp",
       "frames": 16,
       "fps": 18,
       "loop": false,
@@ -456,7 +456,7 @@
       "rows": 1
     },
     "throw": {
-      "src": "assets/fighters/mat/throw.png",
+      "src": "assets/fighters/mat/throw.webp",
       "frames": 16,
       "fps": 14,
       "loop": false,
@@ -467,7 +467,7 @@
       "cellHeight": 240
     },
     "specialUp": {
-      "src": "assets/fighters/mat/specialUp.png",
+      "src": "assets/fighters/mat/specialUp.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -478,7 +478,7 @@
       "cellHeight": 240
     },
     "specialDown": {
-      "src": "assets/fighters/mat/specialDown.png",
+      "src": "assets/fighters/mat/specialDown.webp",
       "frames": 11,
       "fps": 14,
       "loop": false,
@@ -492,7 +492,7 @@
       "drawScale": 1.1
     },
     "chargeNeutral": {
-      "src": "assets/fighters/mat/chargeNeutral.png",
+      "src": "assets/fighters/mat/chargeNeutral.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -503,7 +503,7 @@
       "cellHeight": 240
     },
     "chargeFwd": {
-      "src": "assets/fighters/mat/chargeFwd.png",
+      "src": "assets/fighters/mat/chargeFwd.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -514,7 +514,7 @@
       "cellHeight": 240
     },
     "chargeUp": {
-      "src": "assets/fighters/mat/chargeUp.png",
+      "src": "assets/fighters/mat/chargeUp.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -526,7 +526,7 @@
       "drawScale": 1.07
     },
     "chargeDown": {
-      "src": "assets/fighters/mat/chargeDown.png",
+      "src": "assets/fighters/mat/chargeDown.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -539,7 +539,7 @@
       "rows": 1
     },
     "special1": {
-      "src": "assets/fighters/mat/special1.png",
+      "src": "assets/fighters/mat/special1.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -550,7 +550,7 @@
       "cellHeight": 240
     },
     "special2": {
-      "src": "assets/fighters/mat/special2.png",
+      "src": "assets/fighters/mat/special2.webp",
       "frames": 16,
       "fps": 14,
       "loop": false,

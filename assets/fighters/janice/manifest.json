@@ -268,7 +268,7 @@
       "scaleApplied": 0.861
     },
     "special1": {
-      "src": "assets/fighters/janice/special1.png",
+      "src": "assets/fighters/janice/special1.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -342,7 +342,7 @@
       "scaleApplied": 0.734
     },
     "specialUp": {
-      "src": "assets/fighters/janice/specialUp.png",
+      "src": "assets/fighters/janice/specialUp.webp",
       "frames": 16,
       "fps": 15,
       "loop": false,
@@ -353,7 +353,7 @@
       "cellHeight": 240
     },
     "specialDown": {
-      "src": "assets/fighters/janice/specialDown.png",
+      "src": "assets/fighters/janice/specialDown.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -366,7 +366,7 @@
       "rows": 1
     },
     "flyingSpiral": {
-      "src": "assets/fighters/janice/flyingSpiral.png",
+      "src": "assets/fighters/janice/flyingSpiral.webp",
       "frames": 16,
       "fps": 18,
       "loop": true,
@@ -377,7 +377,7 @@
       "cellHeight": 240
     },
     "chargeNeutral": {
-      "src": "assets/fighters/janice/chargeNeutral.png",
+      "src": "assets/fighters/janice/chargeNeutral.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -388,7 +388,7 @@
       "cellHeight": 240
     },
     "chargeFwd": {
-      "src": "assets/fighters/janice/chargeFwd.png",
+      "src": "assets/fighters/janice/chargeFwd.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -399,7 +399,7 @@
       "cellHeight": 240
     },
     "chargeUp": {
-      "src": "assets/fighters/janice/chargeUp.png",
+      "src": "assets/fighters/janice/chargeUp.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,
@@ -410,7 +410,7 @@
       "cellHeight": 240
     },
     "chargeDown": {
-      "src": "assets/fighters/janice/chargeDown.png",
+      "src": "assets/fighters/janice/chargeDown.webp",
       "frames": 16,
       "fps": 16,
       "loop": false,

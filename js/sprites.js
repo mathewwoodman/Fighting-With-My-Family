@@ -3,7 +3,7 @@
 // Select screen: lazy-loads selectIdle / selectConfirm per hovered fighter.
 // Match launch: loads only the 2 selected fighters, 1 selected stage, and needed super props.
 
-import { FIGHTERS, STAGES } from './data.js?v=20261226g';
+import { FIGHTERS, STAGES } from './data.js?v=20261231a';
 
 const HW_SFX_IMAGES = [
   ['hwTwinMill', 'assets/sfx/hw_twin_mill.png'],
@@ -85,30 +85,82 @@ class AssetManager {
     this.sfxImages = {};      // key -> HTMLImageElement
     this.titleBg = null;
     this.titleLogo = null;
+    this.koAnim = null;
     this.booted = false;
     this.loaded = false;
     this._inFlight = new Map();
     this._previewPromises = new Map();
     this._fighterPromises = new Map();
     this._stagePromises = new Map();
+    this._lruFighters = [];
+    this._maxCachedFighters = 2;
     this._hwLoaded = false;
     this._andrewLoaded = false;
     this._paulLoaded = false;
+    this._matLoaded = false;
     this._cathLoaded = false;
     this._sebLoaded = false;
     this._ameliaLoaded = false;
+    this._globalVfxLoaded = false;
+  }
+
+  _touchFighter(id) {
+    if (!id) return;
+    this._lruFighters = this._lruFighters.filter((x) => x !== id);
+    this._lruFighters.push(id);
+  }
+
+  // Release decoded animation strip images for fighters outside the active/MRU 2-fighter window.
+  // Manifests and portraits always stay resident; title-screen idle strips for mat/britt stay resident.
+  evictUnusedFighters(keepIds = []) {
+    const keepSet = new Set(keepIds.filter(Boolean));
+    for (const id of keepSet) this._touchFighter(id);
+    const mruKeep = new Set(keepSet);
+    for (let i = this._lruFighters.length - 1; i >= 0 && mruKeep.size < this._maxCachedFighters; i--) {
+      mruKeep.add(this._lruFighters[i]);
+    }
+    const titleIdleIds = new Set(['mat', 'britt']);
+    let evictedAny = false;
+    for (const [id, entry] of Object.entries(this.fighters)) {
+      if (mruKeep.has(id) || !entry) continue;
+      const keepIdle = titleIdleIds.has(id);
+      const animKeys = Object.keys(entry.images || {});
+      let fighterEvicted = false;
+      for (const animKey of animKeys) {
+        if (keepIdle && animKey === 'idle') continue;
+        const src = entry.manifest?.animations?.[animKey]?.src;
+        if (src) this._inFlight.delete(src);
+        delete entry.images[animKey];
+        fighterEvicted = true;
+      }
+      if (entry.fullLoaded) {
+        entry.fullLoaded = false;
+        fighterEvicted = true;
+      }
+      if (fighterEvicted) {
+        entry._gen = (entry._gen || 0) + 1;
+        evictedAny = true;
+      }
+      this._lruFighters = this._lruFighters.filter((x) => x !== id);
+    }
+    if (evictedAny) this.loaded = false;
   }
 
   loadImage(src) {
     if (this._inFlight.has(src)) return this._inFlight.get(src);
     const p = new Promise((resolve, reject) => {
       const img = new Image();
-      img.onload = () => resolve(img);
+      img.onload = () => {
+        const dec = img.decode?.().catch(() => {}) || Promise.resolve();
+        dec.then(() => resolve(img));
+      };
       img.onerror = () => {
         this._inFlight.delete(src);
         reject(new Error(`Failed to load ${src}`));
       };
-      img.src = src.includes('?') ? src : `${src}?v=20261226g`;
+      img.src = src.includes('?') ? src : `${src}?v=20261231a`;
+    }).finally(() => {
+      this._inFlight.delete(src);
     });
     this._inFlight.set(src, p);
     return p;
@@ -126,7 +178,7 @@ class AssetManager {
     onProgress?.(0);
     const manifests = await Promise.all(
       FIGHTERS.map(async (f) => {
-        const res = await fetch(`${f.manifestSrc}?v=20261226g`, { cache: 'no-store' });
+        const res = await fetch(`${f.manifestSrc}?v=20261231a`, { cache: 'no-store' });
         const manifest = await res.json();
         done++;
         onProgress?.(Math.min(1, done / estTotal));
@@ -135,7 +187,7 @@ class AssetManager {
     );
     for (const [id, manifest] of manifests) {
       if (!this.fighters[id]) {
-        this.fighters[id] = { manifest, images: {}, portrait: null, fullLoaded: false };
+        this.fighters[id] = { manifest, images: {}, portrait: null, fullLoaded: false, _gen: 0 };
       } else {
         this.fighters[id].manifest = manifest;
       }
@@ -186,11 +238,14 @@ class AssetManager {
     if (!keys.length) return Promise.resolve();
     if (this._previewPromises.has(id)) return this._previewPromises.get(id);
 
+    const gen = entry._gen || 0;
     const p = Promise.all(
       keys.map((k) =>
         this.loadImage(entry.manifest.animations[k].src)
           .then((img) => {
-            entry.images[k] = img;
+            if ((entry._gen || 0) === gen) {
+              entry.images[k] = img;
+            }
           })
           .catch(() => {})
       )
@@ -199,12 +254,15 @@ class AssetManager {
     return p;
   }
 
-  // Tier 3a: load ALL animation strips for one fighter (cached permanently)
+  // Tier 3a: load ALL animation strips for one fighter (kept within LRU cache window)
   loadFighter(id, onStep) {
     const entry = this.fighters[id];
-    if (!entry || entry.fullLoaded) return Promise.resolve();
+    if (!entry) return Promise.resolve();
+    this._touchFighter(id);
+    if (entry.fullLoaded) return Promise.resolve();
     if (this._fighterPromises.has(id)) return this._fighterPromises.get(id);
 
+    const gen = entry._gen || 0;
     const animEntries = Object.entries(entry.manifest.animations);
     const p = Promise.all(
       animEntries.map(([animKey, meta]) => {
@@ -213,12 +271,16 @@ class AssetManager {
           return Promise.resolve();
         }
         return this.loadImage(meta.src).then((img) => {
-          entry.images[animKey] = img;
+          if ((entry._gen || 0) === gen) {
+            entry.images[animKey] = img;
+          }
           onStep?.();
         });
       })
     ).then(() => {
-      entry.fullLoaded = true;
+      if ((entry._gen || 0) === gen) {
+        entry.fullLoaded = true;
+      }
     }).finally(() => this._fighterPromises.delete(id));
 
     this._fighterPromises.set(id, p);
@@ -396,6 +458,7 @@ class AssetManager {
   async loadMatch(p1Id, p2Id, stageId, onProgress) {
     await this.loadBoot();
     const fIds = [...new Set([p1Id, p2Id])];
+    this.evictUnusedFighters(fIds);
     const needHW = fIds.includes('robin');
     const needAndrew = fIds.includes('andrew');
     const needPaul = fIds.includes('paul');
