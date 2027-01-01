@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20270101a';
-import { assets } from './sprites.js?v=20270101a';
-import { sound } from './audio.js?v=20270101a';
-import { FighterAI } from './ai.js?v=20270101a';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20270101b';
+import { assets } from './sprites.js?v=20270101b';
+import { sound } from './audio.js?v=20270101b';
+import { FighterAI } from './ai.js?v=20270101b';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -671,6 +671,9 @@ export class FightingEngine {
       f.multiHitsDone = new Set();
       f.paniniQueue = null;
       f.throwData = null;
+      f.heldBomb = null;
+      f.holdData = null;
+      f.grabbedBy = null;
       f.saberTrail = [];
       f.afterImages = [];
       f.hideOffscreen = false;
@@ -1217,6 +1220,13 @@ export class FightingEngine {
 
     const humanInp = ctrl.fromHuman ? (f.slot === 1 ? this.input.p1 : this.input.p2) : null;
 
+    // Interactive Grab: locked while held, or steer hold/pummel/4-way throw while holding!
+    if (f.state === 'grabbed') return;
+    if (f.state === 'holding') {
+      this.updateGrabHold(f, opp, ctrl);
+      return;
+    }
+
     // Once-per-round Burst / Combo Breaker: Throw during grounded or airborne hitstun (0 HP cost!)
     if (f.state === 'hit' && f.burstAvailable && f.hp > 0 && ctrl.fromHuman && humanInp?.peek?.('throw')) {
       humanInp.consume('throw');
@@ -1380,6 +1390,15 @@ export class FightingEngine {
 
     // All 5 Smash V2 Air Attacks + All 4 Air Specials with authentic stage movement!
     if (!f.grounded && f.state === 'jump' && action && action !== 'throw') {
+      // Mat's Young Link-style holdable Pokéball bomb (throw anytime or pull neutral special mid-air!)
+      if (f.def.id === 'mat' && f.heldBomb && (action === 'atk' || action === 's1')) {
+        this.throwPokeBomb(f, dirs);
+        return;
+      }
+      if (f.def.id === 'mat' && action === 's1' && !wantEX && !f.heldBomb && !dirs.up && !dirs.down && !dirs.forward && !dirs.back) {
+        this.pullPokeBomb(f);
+        return;
+      }
       const moveKey = this.resolveActionKey(f, action, dirs);
       const isAirNormal = ['neutralAir', 'forwardAir', 'backAir', 'upAir', 'downAir', 'airAttack', 'airPunch'].includes(moveKey);
       if (isAirNormal) {
@@ -1404,8 +1423,12 @@ export class FightingEngine {
       return;
     }
 
-    // Running Dash Attack directly out of a forward sprint!
+    // Running Dash Attack directly out of a forward sprint (or toss held Pokéball bomb!)
     if (f.grounded && f.state === 'dashForward' && action === 'atk') {
+      if (f.def.id === 'mat' && f.heldBomb) {
+        this.throwPokeBomb(f, dirs);
+        return;
+      }
       f.startMove('dashAttack');
       f.vx = f.facing * 380;
       return;
@@ -1431,6 +1454,23 @@ export class FightingEngine {
           this.spawnCallout(f.x, f.y - 275, 'PUSH!', '#67e8f9', 1.12);
           this.triggerShake(6, 7);
           sound.play('parry');
+        } else if (
+          f.grounded &&
+          f.shieldActive &&
+          f.stunTimer <= 0 &&
+          ctrl.fromHuman &&
+          humanInp?.peek?.('atk') &&
+          opp &&
+          opp.grounded &&
+          opp.state !== 'knockdown' &&
+          opp.state !== 'grabbed' &&
+          opp.state !== 'thrown' &&
+          opp.invulnTimer === 0 &&
+          Math.abs(opp.x - f.x) <= 124
+        ) {
+          // Shield-Grab (X + B): snatch an opponent out of shield without dropping guard first!
+          humanInp.consume('atk');
+          this.startGrabHold(f, opp, true);
         }
       } else if (f.state === 'block' && ctrl.fromHuman && !ctrl.shield) {
         // Released X cleanly out of active shield (no stuck block!)
@@ -1512,6 +1552,21 @@ export class FightingEngine {
         return;
       }
       // Hold Shield on ground -> height-matched block (Down + Shield = low, standing Shield = high/mid)
+      if (
+        ctrl.fromHuman &&
+        humanInp?.peek?.('atk') &&
+        opp &&
+        opp.grounded &&
+        opp.state !== 'knockdown' &&
+        opp.state !== 'grabbed' &&
+        opp.state !== 'thrown' &&
+        opp.invulnTimer === 0 &&
+        Math.abs(opp.x - f.x) <= 124
+      ) {
+        humanInp.consume('atk');
+        this.startGrabHold(f, opp, true);
+        return;
+      }
       f.vx = 0;
       f.crouching = !!dirs.down;
       f.isBlocking = true;
@@ -1553,11 +1608,27 @@ export class FightingEngine {
     // Attack inputs (checked BEFORE Jump so Up+B or Up+Y never accidentally jumps!)
     if (action) {
       f.upGraceTimer = 0;
+      // Mat's Young Link-style holdable Pokéball bomb: throw anytime or pull on neutral Special!
+      if (f.def.id === 'mat' && f.heldBomb && (action === 'atk' || action === 's1')) {
+        this.throwPokeBomb(f, dirs);
+        return;
+      }
+      if (f.def.id === 'mat' && action === 's1' && !wantEX && !f.heldBomb && !dirs.up && !dirs.down && !dirs.forward && !dirs.back) {
+        this.pullPokeBomb(f);
+        return;
+      }
       const moveKey = this.resolveActionKey(f, action, dirs);
       if (moveKey === 'throw') {
         const dist = Math.abs(opp.x - f.x);
-        if (dist <= (getMoveData(f.def, 'throw').range || 115) && opp.grounded && opp.state !== 'knockdown' && opp.invulnTimer === 0) {
-          this.executeThrow(f, opp);
+        if (
+          dist <= (getMoveData(f.def, 'throw').range || 116) &&
+          opp.grounded &&
+          opp.state !== 'knockdown' &&
+          opp.state !== 'grabbed' &&
+          opp.state !== 'thrown' &&
+          opp.invulnTimer === 0
+        ) {
+          this.startGrabHold(f, opp, false);
           return;
         } else {
           f.startMove('lightPunch');
@@ -1635,12 +1706,360 @@ export class FightingEngine {
     }
   }
 
+  pullPokeBomb(f) {
+    if (!f || f.heldBomb) return;
+    f.heldBomb = { fuse: 300, maxFuse: 300 };
+    sound.play('pokeball');
+    this.particles.push({ kind: 'ring', x: f.x + f.facing * 26, y: f.y - 165, r: 16, vr: 11, life: 12, maxLife: 12, color: '#ef4444' });
+    this.spawnCallout(f.x, f.y - 285, 'POKÉBOMB!', '#f87171', 1.05);
+  }
+
+  throwPokeBomb(f, dirs = {}) {
+    if (!f || !f.heldBomb) return;
+    const remFuse = Math.max(24, f.heldBomb.fuse);
+    f.heldBomb = null;
+    let vx = f.facing * 820;
+    let vy = -240;
+    if (dirs.up) { vx = f.facing * 260; vy = -880; }
+    else if (dirs.down) { vx = f.facing * 120; vy = 420; }
+    else if (dirs.back) { vx = -f.facing * 640; vy = -260; }
+    const pDef = {
+      name: 'POKÉBOMB',
+      kind: 'pokeball',
+      isBomb: true,
+      gravity: 920,
+      damage: 112,
+      chip: 12,
+      hitstun: 30,
+      blockstun: 16,
+      hitstop: 8,
+      knockback: 560,
+      launchY: -540,
+      guardDmg: 22,
+      knockdown: true,
+      meterGain: 10,
+      maxHits: 1,
+      radius: 26,
+      offsetX: 44,
+      offsetY: -175,
+      vx: vx / (f.facing || 1),
+      vy,
+      life: remFuse + 40,
+    };
+    this.projectiles.push({
+      owner: f.slot,
+      def: pDef,
+      kind: 'pokeball',
+      isBomb: true,
+      x: f.x + f.facing * 44,
+      y: f.y - 175,
+      vx,
+      vy,
+      facing: f.facing,
+      radius: 26,
+      life: remFuse + 40,
+      maxLife: 340,
+      fuseLeft: remFuse,
+      rot: 0,
+      hitsLeft: 1,
+      hitCooldown: 0,
+      returning: false,
+      spamMult: 1,
+    });
+    if (f.grounded && f.canAct) {
+      f.setAnim(assets.getFighterAssets(f.def.id)?.images?.specialNeutral ? 'specialNeutral' : 'special2', true);
+    }
+    sound.play('throw');
+    this.spawnDust(f.x + f.facing * 36, f.y - 165, 3);
+  }
+
+  detonatePokeBomb(x, y, ownerSlot, includeOwner = false, skipDirectSlot = null) {
+    // Crisp zap + smoke explosion burst!
+    this.particles.push({ kind: 'ring', x, y, r: 28, vr: 24, life: 18, maxLife: 18, color: '#fde047' });
+    this.particles.push({ kind: 'ring', x, y, r: 16, vr: 16, life: 14, maxLife: 14, color: '#ef4444' });
+    for (let i = 0; i < 16; i++) {
+      const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+      const spd = 190 + Math.random() * 290;
+      this.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        r: i % 3 === 0 ? 12 : 6 + Math.random() * 5,
+        life: 20 + Math.floor(Math.random() * 10),
+        maxLife: 30,
+        color: i % 3 === 0 ? 'rgba(241,245,249,0.88)' : i % 2 === 0 ? '#fde047' : '#fb923c',
+        streak: i % 3 !== 0,
+      });
+    }
+    this.spawnSpark(x, y, 'heavy');
+    this.triggerShake(13, 14);
+    this.spawnCallout(x, y - 75, 'BOOM!', '#fde047', 1.24);
+    sound.play('toolboxSlam');
+
+    const owner = ownerSlot === 1 ? this.p1 : this.p2;
+    const blastMove = {
+      name: 'POKÉBOMB',
+      kind: 'pokeball',
+      isBomb: true,
+      damage: 112,
+      chip: 12,
+      hitstun: 30,
+      blockstun: 16,
+      hitstop: 8,
+      knockback: 560,
+      launchY: -560,
+      guardDmg: 22,
+      knockdown: true,
+      meterGain: 10,
+      otg: true,
+    };
+    for (const target of [this.p1, this.p2]) {
+      if (!target || target.hp <= 0) continue;
+      if (target.slot === skipDirectSlot) continue;
+      if (!includeOwner && target.slot === ownerSlot) continue;
+      const dist = Math.hypot(target.x - x, (target.y - 140) - y);
+      if (dist <= 185) {
+        if (target.slot === ownerSlot) {
+          // Small self-blast recoil if Mat forgets the fuse!
+          target.heldBomb = null;
+          if (target.invulnTimer === 0) {
+            if (target.state === 'holding') this.releaseGrabHold(target, target.holdData?.defender);
+            if (target.state === 'grabbed') this.releaseGrabHold(target.grabbedBy, target);
+            this.applyDamage(owner, target, 42, 6, false, 'OOPS!');
+            target.state = 'hit';
+            target.stunTimer = 18;
+            target.vx = (target.x >= x ? 1 : -1) * 260;
+            target.vy = -440;
+            target.grounded = false;
+            target.setAnim('hitAir', true);
+          }
+        } else {
+          this.resolveHit(owner, target, blastMove, x, y, 'heavy');
+        }
+      }
+    }
+  }
+
+  releaseGrabHold(attacker, defender) {
+    if (attacker) {
+      attacker.holdData = null;
+      if (attacker.state === 'holding') {
+        attacker.state = 'idle';
+        attacker.vx = 0;
+        attacker.setAnim('idle', true);
+      }
+    }
+    if (defender) {
+      defender.grabbedBy = null;
+      if (defender.state === 'grabbed') {
+        defender.state = 'idle';
+        defender.vx = 0;
+        defender.vy = 0;
+        defender.grounded = true;
+        defender.setAnim('idle', true);
+      }
+    }
+  }
+
+  startGrabHold(attacker, defender, fromShieldGrab = false) {
+    if (!attacker || !defender || defender.hp <= 0 || attacker.hp <= 0) return;
+    if (!defender.isCpu) {
+      const defInp = defender.slot === 1 ? this.input.p1 : this.input.p2;
+      if (defInp?.peek?.('throw')) {
+        defInp.consume('throw');
+        this.breakThrow(attacker, defender, null);
+        return;
+      }
+    }
+    const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
+    attacker.state = 'holding';
+    attacker.vx = 0;
+    attacker.crouching = false;
+    attacker.isBlocking = false;
+    attacker.shieldActive = false;
+    attacker.currentMove = null;
+    attacker.currentMoveKey = null;
+    attacker.holdData = {
+      defender,
+      timer: 108,
+      maxTimer: 108,
+      pummels: 0,
+      pummelCd: 8,
+      frame: 0,
+      fromShieldGrab,
+    };
+    const attImgs = assets.getFighterAssets(attacker.def.id)?.images;
+    attacker.setAnim(fromShieldGrab && attImgs?.shieldGrab ? 'shieldGrab' : (attImgs?.grab ? 'grab' : 'idle'), true);
+
+    defender.state = 'grabbed';
+    defender.grabbedBy = attacker;
+    defender.currentMove = null;
+    defender.currentMoveKey = null;
+    defender.isBlocking = false;
+    defender.shieldActive = false;
+    defender.crouching = false;
+    defender.fastFalling = false;
+    defender.vx = 0;
+    defender.vy = 0;
+    defender.grounded = true;
+    defender.x = clampX(attacker.x + attacker.facing * 88);
+    defender.y = this.stage.floorY;
+    defender.facing = -attacker.facing;
+    const defImgs = assets.getFighterAssets(defender.def.id)?.images;
+    defender.setAnim(defImgs?.grabbed ? 'grabbed' : 'hitAir', true);
+
+    const mx = (attacker.x + defender.x) * 0.5;
+    this.spawnSpark(mx, this.stage.floorY - 165, 'block');
+    this.spawnCallout(attacker.x, attacker.y - 290, fromShieldGrab ? 'SHIELD GRAB!' : 'HOLD!', '#67e8f9', 1.12);
+    sound.play(attacker.def.id === 'andrew' ? 'beamTransporter' : 'dash');
+    if (attacker._fromHuman) this.cb.onRumble?.(attacker.slot, 0.25, 0.15, 70);
+  }
+
+  updateGrabHold(attacker, opp, ctrl) {
+    const hd = attacker.holdData;
+    const defender = hd?.defender || opp;
+    if (!hd || !defender || defender.state !== 'grabbed' || defender.hp <= 0 || attacker.hp <= 0) {
+      this.releaseGrabHold(attacker, defender);
+      return;
+    }
+    const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
+    hd.frame++;
+    hd.timer--;
+    if (hd.pummelCd > 0) hd.pummelCd--;
+
+    // Keep defender snugly locked in grab position
+    attacker.vx = 0;
+    defender.vx = 0;
+    defender.vy = 0;
+    defender.x = clampX(attacker.x + attacker.facing * 88);
+    defender.y = this.stage.floorY;
+    defender.facing = -attacker.facing;
+
+    // Early 10-frame throw-break tech window for human defenders
+    if (hd.frame <= 10 && !defender.isCpu && !hd.fromShieldGrab) {
+      const defInp = defender.slot === 1 ? this.input.p1 : this.input.p2;
+      if (defInp?.peek?.('throw')) {
+        defInp.consume('throw');
+        this.releaseGrabHold(attacker, defender);
+        this.breakThrow(attacker, defender, null);
+        return;
+      }
+    }
+
+    // Human grabber: B = pummel (up to 3x), any direction after frame 6 = directional throw!
+    if (ctrl.fromHuman) {
+      if (ctrl.action === 'atk' && hd.pummelCd <= 0 && hd.pummels < 3) {
+        hd.pummels++;
+        hd.pummelCd = 16;
+        hd.timer = Math.min(hd.maxTimer, hd.timer + 10);
+        const attImgs = assets.getFighterAssets(attacker.def.id)?.images;
+        attacker.setAnim(attImgs?.pummel ? 'pummel' : 'jabCombo', true);
+        this.applyDamage(attacker, defender, 24, 3, true, 'PUMMEL!');
+        this.hitstop = 3;
+        this.spawnSpark(defender.x, defender.y - 165, 'light');
+        sound.play('kickLight');
+        this.cb.onRumble?.(attacker.slot, 0.25, 0.15, 50);
+        return;
+      }
+      if (hd.frame >= 6) {
+        if (ctrl.dirs.up) { this.executeDirectionalThrow(attacker, defender, 'up'); return; }
+        if (ctrl.dirs.down) { this.executeDirectionalThrow(attacker, defender, 'down'); return; }
+        if (ctrl.dirs.back) { this.executeDirectionalThrow(attacker, defender, 'back'); return; }
+        if (ctrl.dirs.forward) { this.executeDirectionalThrow(attacker, defender, 'forward'); return; }
+      }
+      if (hd.timer <= 0) {
+        this.executeDirectionalThrow(attacker, defender, 'forward');
+      }
+      return;
+    }
+
+    // CPU smart grabber: pummel once around frame 14, then pick a smart directional throw!
+    if (hd.frame >= 14 && hd.pummels < 1 && hd.pummelCd <= 0) {
+      hd.pummels++;
+      hd.pummelCd = 16;
+      const attImgs = assets.getFighterAssets(attacker.def.id)?.images;
+      attacker.setAnim(attImgs?.pummel ? 'pummel' : 'jabCombo', true);
+      this.applyDamage(attacker, defender, 24, 3, true, 'PUMMEL!');
+      this.hitstop = 3;
+      this.spawnSpark(defender.x, defender.y - 165, 'light');
+      sound.play('kickLight');
+      return;
+    }
+    if (hd.frame >= 26 || hd.timer <= 0) {
+      const nearLeft = attacker.x < this.stageLeft + 260;
+      const nearRight = attacker.x > this.stageRight - 260;
+      const backToCorner = (attacker.facing === 1 && nearLeft) || (attacker.facing === -1 && nearRight);
+      const lowHp = defender.hp < defender.def.maxHp * 0.45;
+      const dirKey = backToCorner ? 'back' : lowHp ? (Math.random() < 0.5 ? 'up' : 'down') : 'forward';
+      this.executeDirectionalThrow(attacker, defender, dirKey);
+    }
+  }
+
+  executeDirectionalThrow(attacker, defender, dirKey = 'forward') {
+    const hd = attacker.holdData;
+    const fromShieldGrab = !!hd?.fromShieldGrab;
+    attacker.holdData = null;
+    defender.grabbedBy = null;
+
+    // For legacy fighters without bespoke forwardThrow art (incl. Andrew's Beam Me Up!), run their signature forward throw!
+    const attImgs = assets.getFighterAssets(attacker.def.id)?.images;
+    if (dirKey === 'forward' && !attImgs?.forwardThrow) {
+      this.executeThrow(attacker, defender, fromShieldGrab);
+      return;
+    }
+
+    const oldFacing = attacker.facing;
+    const specMap = {
+      forward: { anim: 'forwardThrow', label: 'FWD THROW!', dmg: 115, vx: oldFacing * 740, vy: -380, stun: 34 },
+      back: { anim: 'backThrow', label: 'BACK THROW!', dmg: 125, vx: -oldFacing * 760, vy: -440, stun: 36, pivot: true },
+      up: { anim: 'upThrow', label: 'UP THROW!', dmg: 105, vx: oldFacing * 120, vy: -880, stun: 38 },
+      down: { anim: 'downThrow', label: 'DOWN THROW!', dmg: 98, vx: oldFacing * 260, vy: -560, stun: 32, bounce: true },
+    };
+    const spec = specMap[dirKey] || specMap.forward;
+
+    attacker.state = 'attack';
+    attacker.currentMoveKey = 'throw';
+    attacker.currentMove = { ...getMoveData(attacker.def, 'throw'), startup: 4, active: 6, recovery: 18, type: 'throw', anim: spec.anim };
+    attacker.moveFrame = 0;
+    attacker.hasHitCurrentMove = true;
+    attacker.vx = 0;
+    if (spec.pivot) attacker.facing = -oldFacing;
+    attacker.setAnim(attImgs?.[spec.anim] ? spec.anim : 'throw', true);
+
+    const hpMissingRatio = Math.max(0, Math.min(1, 1 - (defender.hp / Math.max(1, defender.def.maxHp))));
+    const kbScale = 1 + hpMissingRatio * 0.34;
+    defender.state = 'hit';
+    defender.throwData = null;
+    defender.grounded = false;
+    defender.crouching = false;
+    defender.isBlocking = false;
+    defender.fastFalling = false;
+    defender.stunTimer = spec.stun;
+    defender.vx = spec.vx * kbScale;
+    defender.vy = spec.vy * (dirKey === 'up' ? Math.min(1.15, kbScale) : 1);
+    if (spec.bounce) {
+      defender.y = this.stage.floorY - 12;
+      this.spawnDust(defender.x, this.stage.floorY, 9);
+    }
+    const defImgs = assets.getFighterAssets(defender.def.id)?.images;
+    defender.setAnim(defImgs?.hitAir ? 'hitAir' : 'hitStand', true);
+
+    this.applyDamage(attacker, defender, spec.dmg, 0, true, spec.label);
+    this.spawnSpark(defender.x, defender.y - 140, 'heavy');
+    this.particles.push({ kind: 'ring', x: defender.x, y: defender.y - 140, r: 30, vr: 16, life: 13, maxLife: 13, color: dirKey === 'back' ? '#f97316' : dirKey === 'up' ? '#38bdf8' : '#fde047' });
+    this.hitstop = 7;
+    this.triggerShake(9, 10);
+    sound.play('throw');
+    if (attacker._fromHuman) this.cb.onRumble?.(attacker.slot, 0.55, 0.45, 110);
+  }
+
   breakThrow(attacker, defender, refundHp = null) {
     if (defender.throwData && refundHp !== null) {
       defender.hp = Math.min(defender.def.maxHp, Math.max(defender.hp, refundHp));
       defender.displayHp = Math.max(defender.displayHp, defender.hp);
     }
     const dir = defender.x >= attacker.x ? 1 : -1;
+    attacker.holdData = null;
     attacker.state = 'idle';
     attacker.currentMove = null;
     attacker.currentMoveKey = null;
@@ -1651,6 +2070,7 @@ export class FightingEngine {
     attacker.invulnTimer = Math.max(attacker.invulnTimer, 10);
     attacker.setAnim('idle', true);
 
+    defender.grabbedBy = null;
     defender.state = 'idle';
     defender.throwData = null;
     defender.throwTechWindow = 0;
@@ -1988,6 +2408,30 @@ export class FightingEngine {
   }
 
   updateFighterState(f, opp) {
+    // Tick Mat's Young Link-style held Pokéball bomb fuse even while moving, jumping, dodging, or blocking!
+    if (f.heldBomb) {
+      f.heldBomb.fuse--;
+      if (f.heldBomb.fuse <= 72 && f.heldBomb.fuse > 0 && f.heldBomb.fuse % 6 === 0) {
+        this.particles.push({
+          x: f.x + f.facing * 32 + (Math.random() - 0.5) * 14,
+          y: f.y - 190 + (Math.random() - 0.5) * 12,
+          vx: (Math.random() - 0.5) * 90,
+          vy: -80 - Math.random() * 80,
+          r: 4 + Math.random() * 2.5,
+          life: 10,
+          maxLife: 10,
+          color: f.heldBomb.fuse % 12 === 0 ? '#fde047' : '#fb923c',
+        });
+      }
+      if (f.heldBomb.fuse <= 0) {
+        f.heldBomb = null;
+        this.detonatePokeBomb(f.x + f.facing * 26, f.y - 165, f.slot, true);
+      }
+    }
+    // Safety guard: never leave a fighter stuck in grabbed if the grabber was interrupted
+    if (f.state === 'grabbed' && (!f.grabbedBy || f.grabbedBy.state !== 'holding' || f.grabbedBy.hp <= 0)) {
+      this.releaseGrabHold(f.grabbedBy, f);
+    }
     // Guarantee charge VFX/state NEVER lingers after being hit, thrown, knocked down, cancelled, or KO'd!
     if (f.isCharging && (f.state !== 'attack' || !CHARGEABLE_KEYS.has(f.currentMoveKey))) {
       f.isCharging = false;
@@ -4941,7 +5385,7 @@ export class FightingEngine {
   }
 
   updateFighterPhysics(f) {
-    if (f.state === 'thrown') return; // Driven cleanly by overhead throw arc!
+    if (f.state === 'thrown' || f.state === 'grabbed') return; // Driven cleanly by throw arc or active grab hold!
     const opp = f === this.p1 ? this.p2 : this.p1;
     if (opp && opp.state === 'thrown' && opp.throwData?.kind === 'bearHug' && opp.throwData.attacker === f) return;
     const dt = GAME_CONFIG.fixedDt;
@@ -5225,6 +5669,26 @@ export class FightingEngine {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.life--;
+      if (pr.isBomb) {
+        pr.fuseLeft = (pr.fuseLeft ?? pr.life) - 1;
+        if (pr.fuseLeft <= 72 && pr.fuseLeft > 0 && pr.fuseLeft % 6 === 0) {
+          this.particles.push({
+            x: pr.x + (Math.random() - 0.5) * 18,
+            y: pr.y - 16 + (Math.random() - 0.5) * 12,
+            vx: (Math.random() - 0.5) * 100,
+            vy: -90 - Math.random() * 80,
+            r: 4 + Math.random() * 2.5,
+            life: 10,
+            maxLife: 10,
+            color: pr.fuseLeft % 12 === 0 ? '#fde047' : '#fb923c',
+          });
+        }
+        if (pr.fuseLeft <= 0) {
+          this.detonatePokeBomb(pr.x, pr.y, pr.owner, false);
+          this.projectiles.splice(i, 1);
+          continue;
+        }
+      }
       if (pr.hitCooldown > 0) pr.hitCooldown--;
       pr.rot += (pr.spinVel !== undefined ? pr.spinVel : 0.34) * pr.facing;
       pr.x += pr.vx * dt;
@@ -5478,7 +5942,11 @@ export class FightingEngine {
             }
           } else {
             const hitResult = this.resolveHit(attacker, defender, prMove, pr.x, pr.y, pr.kind === 'superStar' ? 'flash' : 'heavy');
-            if (pr.propKind === 'beerBarrelSprite') {
+            if (pr.isBomb) {
+              this.detonatePokeBomb(pr.x, pr.y, pr.owner, false, defender.slot);
+              pr.hitsLeft = 0;
+              pr.life = 0;
+            } else if (pr.propKind === 'beerBarrelSprite') {
               this.superEffects.push({
                 kind: 'paulBarrelImpact',
                 x: pr.x,
@@ -5514,6 +5982,9 @@ export class FightingEngine {
       }
 
       if (pr.life <= 0 || pr.x < this.cameraX - GAME_CONFIG.width * 0.7 || pr.x > this.cameraX + GAME_CONFIG.width * 0.7 || pr.x < -120 || pr.x > this.worldWidth + 120) {
+        if (pr.isBomb && pr.hitsLeft > 0) {
+          this.detonatePokeBomb(pr.x, pr.y, pr.owner, false);
+        }
         this.applyNormalProjExitCooldown(pr);
         this.projectiles.splice(i, 1);
       }
@@ -6589,6 +7060,11 @@ export class FightingEngine {
       defender.vx = attacker.facing * kb;
     }
 
+    if (defender.state === 'holding') {
+      this.releaseGrabHold(defender, defender.holdData?.defender);
+    } else if (defender.state === 'grabbed') {
+      this.releaseGrabHold(defender.grabbedBy, defender);
+    }
     defender.state = 'hit';
     defender.isCharging = false;
     defender.chargeFrames = 0;
@@ -6744,6 +7220,13 @@ export class FightingEngine {
     this.phase = 'koSlow';
     this.phaseTimer = 108;
     this.slowMoCounter = 0;
+    for (const pf of [this.p1, this.p2]) {
+      if (!pf) continue;
+      pf.heldBomb = null;
+      if (pf.state === 'holding') this.releaseGrabHold(pf, pf.holdData?.defender);
+      pf.holdData = null;
+      pf.grabbedBy = null;
+    }
     const loser = this.p1.hp <= 0 ? this.p1 : this.p2;
     const attacker = loser === this.p1 ? this.p2 : this.p1;
     const awayDir = loser.x >= attacker.x ? 1 : -1;
@@ -9388,6 +9871,92 @@ export class FightingEngine {
         ctx.fillRect(bx + 1, by + 1, (bw - 2) * ratio, 4);
         ctx.restore();
       }
+      // Mat's Young Link-style held Pokéball bomb & shrinking fuse bar!
+      if (f.heldBomb) {
+        const bRatio = Math.max(0, Math.min(1, f.heldBomb.fuse / (f.heldBomb.maxFuse || 300)));
+        const urgent = f.heldBomb.fuse <= 72;
+        const flashOn = urgent && Math.floor(f.heldBomb.fuse / 4) % 2 === 0;
+        const bobY = Math.sin(this.frameCount * 0.24) * 5;
+        const px = f.x + f.facing * 38;
+        const py = f.y - 180 + bobY;
+        const r = 17;
+        ctx.save();
+        ctx.fillStyle = flashOn ? 'rgba(253, 224, 71, 0.58)' : 'rgba(248, 113, 113, 0.34)';
+        ctx.beginPath();
+        ctx.arc(px, py, r * 1.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = flashOn ? '#fde047' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(px, py, r, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(px - r, py - 2, r * 2, 4);
+        ctx.fillStyle = flashOn ? '#ef4444' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Slim fuse bar above the held ball
+        const fw = 48;
+        const fx = px - fw / 2;
+        const fy = py - 29;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        ctx.fillRect(fx, fy, fw, 6);
+        ctx.fillStyle = urgent ? (flashOn ? '#fde047' : '#ef4444') : '#fb923c';
+        ctx.fillRect(fx + 1, fy + 1, (fw - 2) * bRatio, 4);
+        ctx.restore();
+      }
+      // Interactive Grab HOLD! bar & human quick hint
+      if (f.state === 'holding' && f.holdData) {
+        const hRatio = Math.max(0, Math.min(1, f.holdData.timer / (f.holdData.maxTimer || 108)));
+        const hw = 92;
+        const hx = f.x - hw / 2;
+        const hy = f.y - 268;
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+        ctx.fillRect(hx - 2, hy - 2, hw + 4, 12);
+        ctx.fillStyle = hRatio < 0.3 ? '#fb923c' : '#38bdf8';
+        ctx.fillRect(hx, hy, hw * hRatio, 8);
+        if (!f.isCpu) {
+          ctx.font = '800 12px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          ctx.fillRect(f.x - 94, hy - 21, 188, 17);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillText('B = PUMMEL · DIR = THROW', f.x, hy - 8);
+        }
+        ctx.restore();
+      }
+      // Star Trek cyan-white horizontal scan-line shimmer over anyone held by Andrew!
+      if ((f.state === 'grabbed' && f.grabbedBy?.def?.id === 'andrew') || (f.state === 'thrown' && f.throwData?.kind === 'beamMeUp')) {
+        ctx.save();
+        const beamH = 225;
+        const beamTop = f.y - beamH;
+        const grad = ctx.createLinearGradient(f.x - 56, beamTop, f.x + 56, beamTop);
+        grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        grad.addColorStop(0.5, 'rgba(165, 243, 252, 0.34)');
+        grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(f.x - 62, beamTop - 16, 124, beamH + 22);
+        const offset = (this.frameCount * 5) % 14;
+        for (let sy = beamTop - 6 + offset; sy < f.y; sy += 14) {
+          const pulse = 0.5 + 0.5 * Math.sin(this.frameCount * 0.45 + sy * 0.08);
+          ctx.fillStyle = `rgba(224, 242, 254, ${0.32 + pulse * 0.45})`;
+          ctx.fillRect(f.x - 48, sy, 96, 2.5);
+          ctx.fillStyle = `rgba(56, 189, 248, ${0.22 + pulse * 0.25})`;
+          ctx.fillRect(f.x - 54, sy + 3, 108, 1.5);
+        }
+        ctx.restore();
+      }
     }
 
     // Projectiles
@@ -10426,13 +10995,14 @@ export class FightingEngine {
     if (pr.kind === 'pokeball') {
       ctx.rotate(pr.rot);
       const r = pr.radius;
+      const bombFlash = pr.isBomb && (pr.fuseLeft ?? 999) <= 72 && Math.floor((pr.fuseLeft ?? 0) / 4) % 2 === 0;
       // Glow halo
-      ctx.fillStyle = 'rgba(248,113,113,0.32)';
+      ctx.fillStyle = bombFlash ? 'rgba(253,224,71,0.62)' : 'rgba(248,113,113,0.32)';
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
       ctx.fill();
-      // Top red half
-      ctx.fillStyle = '#ef4444';
+      // Top red half (flashes yellow on final bomb countdown)
+      ctx.fillStyle = bombFlash ? '#fde047' : '#ef4444';
       ctx.beginPath();
       ctx.arc(0, 0, r, Math.PI, 0);
       ctx.fill();
