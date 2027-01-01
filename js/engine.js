@@ -1,15 +1,18 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20270101b';
-import { assets } from './sprites.js?v=20270101b';
-import { sound } from './audio.js?v=20270101b';
-import { FighterAI } from './ai.js?v=20270101b';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20270101c';
+import { assets } from './sprites.js?v=20270101c';
+import { sound } from './audio.js?v=20270101c';
+import { FighterAI } from './ai.js?v=20270101c';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-const CHARGEABLE_KEYS = new Set(['lightPunch', 'lightKick', 'heavyPunch', 'heavyKick', 'crouchPunch', 'crouchKick']);
+const CHARGEABLE_KEYS = new Set([
+  'lightPunch', 'lightKick', 'heavyPunch', 'heavyKick', 'crouchPunch', 'crouchKick',
+  'jabCombo', 'sideTilt', 'upTilt', 'downTilt',
+]);
 
 function hexToRgb(hex) {
   if (!hex || typeof hex !== 'string') return [255, 255, 255];
@@ -1210,7 +1213,7 @@ export class FightingEngine {
   applyControl(f, opp, ctrl) {
     const { dirs, action, dash } = ctrl;
     const wantEX = !!ctrl.ex;
-    const chargeDir = dirs.up ? 'up' : dirs.down ? 'down' : 'fwd';
+    const chargeDir = dirs.up ? 'up' : dirs.down ? 'down' : (dirs.forward || dirs.back) ? 'fwd' : 'neutral';
     f.holdHeavy = !!ctrl.holdHeavy;
     f._fromHuman = !!ctrl.fromHuman;
     f._liveChargeDir = chargeDir;
@@ -2698,7 +2701,9 @@ export class FightingEngine {
         f.isCharging = false;
         f.chargeHoldFrames = 0;
         if (f.usingBespokeChargeAnim) {
-          f.animFrame = 6; // Snap straight into the explosive release frames (6..15)!
+          const cMeta = assets.getFighterAssets(f.def.id)?.manifest?.animations?.[f.anim];
+          const maxF = cMeta?.frames || 12;
+          f.animFrame = Math.min(maxF - 1, 6); // Snap straight into the explosive release frames (6..end)!
           f._chargeReleased = true;
           f.usingBespokeChargeAnim = false;
         }

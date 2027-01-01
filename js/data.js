@@ -3264,5 +3264,5 @@ export function getDirectionalSpecialKey(fighterDef, dirs = {}) {
 }
 
 export function getChargeFlavor(fighterDef, dir = 'fwd') {
-  return fighterDef?.chargeFlavors?.[dir] || null;
+  return fighterDef?.chargeFlavors?.[dir] || (dir === 'neutral' ? fighterDef?.chargeFlavors?.fwd : null) || null;
 }

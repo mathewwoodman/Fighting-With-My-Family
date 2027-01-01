@@ -1,7 +1,7 @@
 {
   "id": "britt",
   "portrait": "assets/fighters/britt/portrait.png",
-  "targetHeight": 188,
+  "targetHeight": 176,
   "cellWidth": 280,
   "cellHeight": 240,
   "anchorX": 140,
@@ -25,7 +25,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.946
     },
     "selectConfirm": {
       "src": "assets/fighters/britt_v2/selectConfirm.webp",
@@ -45,7 +46,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 75
+      "qaScore": 75,
+      "drawScale": 0.917
     },
     "intro": {
       "src": "assets/fighters/britt_v2/intro.webp",
@@ -65,7 +67,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 60
+      "qaScore": 60,
+      "drawScale": 0.957
     },
     "taunt": {
       "src": "assets/fighters/britt_v2/taunt.webp",
@@ -85,7 +88,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.936
     },
     "victory": {
       "src": "assets/fighters/britt_v2/victory.webp",
@@ -105,7 +109,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.912
     },
     "walkForward": {
       "src": "assets/fighters/britt_v2/walkForward.webp",
@@ -125,7 +130,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.921
     },
     "walkBack": {
       "src": "assets/fighters/britt_v2/walkBack.webp",
@@ -145,7 +151,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.946
     },
     "run": {
       "src": "assets/fighters/britt_v2/run.webp",
@@ -165,7 +172,8 @@
         "h": 131
       },
       "tier": "likeness",
-      "qaScore": 75
+      "qaScore": 75,
+      "drawScale": 0.972
     },
     "dashBack": {
       "src": "assets/fighters/britt_v2/dashBack.webp",
@@ -185,7 +193,8 @@
         "h": 99
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.972
     },
     "turnAround": {
       "src": "assets/fighters/britt_v2/turnAround.webp",
@@ -205,7 +214,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.951
     },
     "crouch": {
       "src": "assets/fighters/britt_v2/crouch.webp",
@@ -225,7 +235,8 @@
         "h": 92
       },
       "tier": "likeness",
-      "qaScore": 75
+      "qaScore": 75,
+      "drawScale": 0.917
     },
     "jump": {
       "src": "assets/fighters/britt_v2/jump.webp",
@@ -245,7 +256,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.946
     },
     "doubleJump": {
       "src": "assets/fighters/britt_v2/doubleJump.webp",
@@ -265,7 +277,8 @@
         "h": 120
       },
       "tier": "likeness",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.972
     },
     "land": {
       "src": "assets/fighters/britt_v2/land.webp",
@@ -285,7 +298,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.94
     },
     "fastFall": {
       "src": "assets/fighters/britt_v2/fastFall.webp",
@@ -305,7 +319,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 96
+      "qaScore": 96,
+      "drawScale": 0.946
     },
     "flipForward": {
       "src": "assets/fighters/britt_v2/flipForward.webp",
@@ -325,7 +340,8 @@
         "h": 61
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.946
     },
     "flipBack": {
       "src": "assets/fighters/britt_v2/flipBack.webp",
@@ -345,7 +361,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 40
+      "qaScore": 40,
+      "drawScale": 0.946
     },
     "jabCombo": {
       "src": "assets/fighters/britt_v2/jabCombo.webp",
@@ -365,7 +382,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 96
+      "qaScore": 96,
+      "drawScale": 0.978
     },
     "dashAttack": {
       "src": "assets/fighters/britt_v2/dashAttack.webp",
@@ -385,7 +403,8 @@
         "h": 47
       },
       "tier": "likeness",
-      "qaScore": 100
+      "qaScore": 100,
+      "drawScale": 0.946
     },
     "sideTilt": {
       "src": "assets/fighters/britt_v2/sideTilt.webp",
@@ -405,7 +424,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.972
     },
     "upTilt": {
       "src": "assets/fighters/britt_v2/upTilt.webp",
@@ -425,7 +445,8 @@
         "h": 86
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.94
     },
     "specialUp": {
       "src": "assets/fighters/britt_v2/specialUp.webp",
@@ -445,7 +466,8 @@
         "h": 135
       },
       "tier": "likeness",
-      "qaScore": 96
+      "qaScore": 96,
+      "drawScale": 0.926
     },
     "specialDown": {
       "src": "assets/fighters/britt_v2/specialDown.webp",
@@ -465,7 +487,8 @@
         "h": 125
       },
       "tier": "volume",
-      "qaScore": 92
+      "qaScore": 92,
+      "drawScale": 0.967
     },
     "chargeNeutral": {
       "src": "assets/fighters/britt_v2/chargeNeutral.webp",
@@ -485,7 +508,8 @@
         "h": 105
       },
       "tier": "volume",
-      "qaScore": 96
+      "qaScore": 96,
+      "drawScale": 0.967
     },
     "chargeFwd": {
       "src": "assets/fighters/britt_v2/chargeFwd.webp",
@@ -505,7 +529,8 @@
         "h": 112
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.931
     },
     "chargeUp": {
       "src": "assets/fighters/britt_v2/chargeUp.webp",
@@ -525,7 +550,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 92
+      "qaScore": 92,
+      "drawScale": 0.94
     },
     "chargeDown": {
       "src": "assets/fighters/britt_v2/chargeDown.webp",
@@ -545,7 +571,8 @@
         "h": 138
       },
       "tier": "volume",
-      "qaScore": 94
+      "qaScore": 94,
+      "drawScale": 0.946
     },
     "downTilt": {
       "src": "assets/fighters/britt_v2/downTilt.webp",
@@ -565,7 +592,8 @@
         "h": 135
       },
       "tier": "likeness",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.936
     },
     "neutralAir": {
       "src": "assets/fighters/britt_v2/neutralAir.webp",
@@ -586,7 +614,8 @@
       },
       "tier": "volume",
       "qaScore": 95,
-      "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
+      "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)",
+      "drawScale": 0.936
     },
     "upAir": {
       "src": "assets/fighters/britt_v2/upAir.webp",
@@ -607,7 +636,8 @@
       },
       "tier": "volume",
       "qaScore": 94,
-      "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
+      "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)",
+      "drawScale": 0.994
     },
     "downAir": {
       "src": "assets/fighters/britt_v2/downAir.webp",
@@ -627,7 +657,8 @@
         "h": 101
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.921
     },
     "airSpecialNeutral": {
       "src": "assets/fighters/britt_v2/airSpecialNeutral.webp",
@@ -647,7 +678,8 @@
         "h": 37
       },
       "tier": "volume",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.936
     },
     "airSpecialSide": {
       "src": "assets/fighters/britt_v2/airSpecialSide.webp",
@@ -667,7 +699,8 @@
         "h": 119
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.941
     },
     "airSpecialUp": {
       "src": "assets/fighters/britt_v2/airSpecialUp.webp",
@@ -687,7 +720,8 @@
         "h": 55
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.917
     },
     "airSpecialDown": {
       "src": "assets/fighters/britt_v2/airSpecialDown.webp",
@@ -707,7 +741,8 @@
         "h": 93
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.936
     },
     "grab": {
       "src": "assets/fighters/britt_v2/grab.webp",
@@ -727,7 +762,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.926
     },
     "chargeHold": {
       "src": "assets/fighters/britt_v2/chargeHold.webp",
@@ -747,7 +783,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.983
     },
     "specialNeutral": {
       "src": "assets/fighters/britt_v2/specialNeutral.webp",
@@ -767,7 +804,8 @@
         "h": 62
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.967
     },
     "specialSide": {
       "src": "assets/fighters/britt_v2/specialSide.webp",
@@ -787,7 +825,8 @@
         "h": 51
       },
       "tier": "volume",
-      "qaScore": 96
+      "qaScore": 96,
+      "drawScale": 0.931
     },
     "forwardAir": {
       "src": "assets/fighters/britt_v2/forwardAir.webp",
@@ -807,7 +846,8 @@
         "h": 68
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.921
     },
     "backAir": {
       "src": "assets/fighters/britt_v2/backAir.webp",
@@ -827,7 +867,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.931
     },
     "block": {
       "src": "assets/fighters/britt_v2/block.webp",
@@ -847,7 +888,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 96
+      "qaScore": 96,
+      "drawScale": 0.936
     },
     "hitStand": {
       "src": "assets/fighters/britt_v2/hitStand.webp",
@@ -867,7 +909,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.907
     },
     "hitAir": {
       "src": "assets/fighters/britt_v2/hitAir.webp",
@@ -887,7 +930,8 @@
         "h": 52
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.972
     },
     "spotDodge": {
       "src": "assets/fighters/britt_v2/spotDodge.webp",
@@ -907,7 +951,8 @@
         "h": 120
       },
       "tier": "likeness",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.936
     },
     "rollDodge": {
       "src": "assets/fighters/britt_v2/rollDodge.webp",
@@ -927,7 +972,8 @@
         "h": 88
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.921
     },
     "airDodge": {
       "src": "assets/fighters/britt_v2/airDodge.webp",
@@ -947,7 +993,8 @@
         "h": 121
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.941
     },
     "parry": {
       "src": "assets/fighters/britt_v2/parry.webp",
@@ -967,7 +1014,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.931
     },
     "burst": {
       "src": "assets/fighters/britt_v2/burst.webp",
@@ -987,7 +1035,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.972
     },
     "pummel": {
       "src": "assets/fighters/britt_v2/pummel.webp",
@@ -1007,7 +1056,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.967
     },
     "forwardThrow": {
       "src": "assets/fighters/britt_v2/forwardThrow.webp",
@@ -1027,7 +1077,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.951
     },
     "backThrow": {
       "src": "assets/fighters/britt_v2/backThrow.webp",
@@ -1047,7 +1098,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.946
     },
     "upThrow": {
       "src": "assets/fighters/britt_v2/upThrow.webp",
@@ -1067,7 +1119,8 @@
         "h": 120
       },
       "tier": "volume",
-      "qaScore": 92
+      "qaScore": 92,
+      "drawScale": 0.94
     },
     "downThrow": {
       "src": "assets/fighters/britt_v2/downThrow.webp",
@@ -1087,7 +1140,8 @@
         "h": 28
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.983
     },
     "shieldGrab": {
       "src": "assets/fighters/britt_v2/shieldGrab.webp",
@@ -1107,7 +1161,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.951
     },
     "groundBounce": {
       "src": "assets/fighters/britt_v2/groundBounce.webp",
@@ -1128,7 +1183,8 @@
       },
       "tier": "likeness",
       "qaScore": 95,
-      "scaleWarning": "body looks too small (0.46x expected standing size \u2014 possible weapon shrink)"
+      "scaleWarning": "body looks too small (0.46x expected standing size \u2014 possible weapon shrink)",
+      "drawScale": 0.936
     },
     "grabbed": {
       "src": "assets/fighters/britt_v2/grabbed.webp",
@@ -1148,7 +1204,8 @@
         "h": 62
       },
       "tier": "likeness",
-      "qaScore": 98
+      "qaScore": 98,
+      "drawScale": 0.962
     },
     "dizzy": {
       "src": "assets/fighters/britt_v2/dizzy.webp",
@@ -1168,7 +1225,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.941
     },
     "tripped": {
       "src": "assets/fighters/britt_v2/tripped.webp",
@@ -1188,7 +1246,8 @@
         "h": 61
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.946
     },
     "knockdown": {
       "src": "assets/fighters/britt_v2/knockdown.webp",
@@ -1208,7 +1267,8 @@
         "h": 103
       },
       "tier": "likeness",
-      "qaScore": 75
+      "qaScore": 75,
+      "drawScale": 0.936
     },
     "ko": {
       "src": "assets/fighters/britt_v2/ko.webp",
@@ -1228,7 +1288,8 @@
         "h": 89
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.936
     },
     "wakeup": {
       "src": "assets/fighters/britt_v2/wakeup.webp",
@@ -1248,7 +1309,8 @@
         "h": 64
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.903
     },
     "guardBreak": {
       "src": "assets/fighters/britt_v2/guardBreak.webp",
@@ -1268,7 +1330,8 @@
         "h": 139
       },
       "tier": "volume",
-      "qaScore": 94
+      "qaScore": 94,
+      "drawScale": 0.903
     },
     "flyingSpiral": {
       "src": "assets/fighters/britt_v2/flyingSpiral.webp",
@@ -1288,7 +1351,8 @@
         "h": 103
       },
       "tier": "volume",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.936
     },
     "wakeupAttack": {
       "src": "assets/fighters/britt_v2/wakeupAttack.webp",
@@ -1308,7 +1372,8 @@
         "h": 65
       },
       "tier": "likeness",
-      "qaScore": 95
+      "qaScore": 95,
+      "drawScale": 0.936
     },
     "wallBounce": {
       "src": "assets/fighters/britt_v2/wallBounce.webp",
@@ -1329,7 +1394,8 @@
       },
       "tier": "likeness",
       "qaScore": 95,
-      "scaleWarning": "body looks too small (0.68x expected standing size \u2014 possible weapon shrink)"
+      "scaleWarning": "body looks too small (0.68x expected standing size \u2014 possible weapon shrink)",
+      "drawScale": 0.936
     },
     "super_v2_1": {
       "src": "assets/fighters/britt_v2/super_v2_1.webp",
@@ -1340,7 +1406,8 @@
       "baselineY": 288,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.8585
+      "scaleApplied": 0.8585,
+      "drawScale": 0.967
     },
     "super_v2_2": {
       "src": "assets/fighters/britt_v2/super_v2_2.webp",
@@ -1351,7 +1418,8 @@
       "baselineY": 288,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.8585
+      "scaleApplied": 0.8585,
+      "drawScale": 0.912
     },
     "super_v2_3": {
       "src": "assets/fighters/britt_v2/super_v2_3.webp",
@@ -1362,7 +1430,8 @@
       "baselineY": 288,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.8585
+      "scaleApplied": 0.8585,
+      "drawScale": 0.94
     },
     "super_v2_4": {
       "src": "assets/fighters/britt_v2/super_v2_4.webp",
@@ -1373,7 +1442,8 @@
       "baselineY": 288,
       "fps": 12,
       "loop": false,
-      "scaleApplied": 0.8585
+      "scaleApplied": 0.8585,
+      "drawScale": 0.957
     }
   },
   "lockedScale": 0.85845,
