@@ -1,0 +1,189 @@
+{
+  "schema_version": "2.0",
+  "job_id": "ultimate-mat-duel_of_the_fates",
+  "job_type": "ultimate",
+  "out_dir": "assets/fighters/mat_v2/_ultimate",
+  "created_at": "2027-01-01T00:22:47Z",
+  "updated_at": "2027-01-01T00:25:18Z",
+  "total_items": 8,
+  "counts_by_status": {
+    "pending": 0,
+    "done": 8,
+    "failed": 0,
+    "needs_review": 0,
+    "skipped": 0
+  },
+  "counts_by_tier": {
+    "volume": 8
+  },
+  "budget": {
+    "likeness_calls": 0,
+    "volume_calls": 8,
+    "qa_calls": 1,
+    "total_image_calls": 8,
+    "total_calls": 9,
+    "max_calls": 25,
+    "max_likeness_calls": 10,
+    "dry_run": false,
+    "unit_costs_usd": {
+      "likeness": 0.0336,
+      "volume": 0.0336,
+      "qa": 0.002
+    },
+    "estimated_cost_usd": 0.2708,
+    "cost_note": "Approximate planning estimate using Dec 2026 Standard 1K rates ($0.0336/image on both Nano Banana 2.1 and 3; input/thinking tokens add a small fraction; Batch API is half price). Actual charges depend on Google AI Studio pricing, resolution, and token usage."
+  },
+  "metadata": {
+    "ultimate_name": "Duel of the Fates",
+    "desc": "Double-bladed green/red saber walk-down and juggle finisher matching Mat's cap, dachshund shirt, olive backpack, and cool-dad energy",
+    "routing": {
+      "likeness_model": "gemini-nano-banana-3",
+      "volume_model": "gemini-nano-banana-3",
+      "qa_model": "gemini-3.5-flash-lite",
+      "escalation": "volume -> gemini-nano-banana-3 on final retry attempt 1",
+      "sample_selected_models": {
+        "likeness_asset": "gemini-nano-banana-3",
+        "volume_attempt_0": "gemini-nano-banana-3",
+        "volume_final_retry": "gemini-nano-banana-3"
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "main_01",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/01_Duel_of_the_Fates_MAIN_Part01of04_Opening_Cool-Dad_Activation.webp",
+      "metadata": {
+        "file": "01_Duel_of_the_Fates_MAIN_Part01of04_Opening_Cool-Dad_Activation.webp"
+      },
+      "updated_at": "2027-01-01T00:23:06Z",
+      "error": ""
+    },
+    {
+      "id": "main_02",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/02_Duel_of_the_Fates_MAIN_Part02of04_Mid-Attack_Saber_Walk-Down_Advance.webp",
+      "metadata": {
+        "file": "02_Duel_of_the_Fates_MAIN_Part02of04_Mid-Attack_Saber_Walk-Down_Advance.webp"
+      },
+      "updated_at": "2027-01-01T00:23:35Z",
+      "error": ""
+    },
+    {
+      "id": "main_03",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/03_Duel_of_the_Fates_MAIN_Part03of04_Escalation_Furious_Juggle_Flurry.webp",
+      "metadata": {
+        "file": "03_Duel_of_the_Fates_MAIN_Part03of04_Escalation_Furious_Juggle_Flurry.webp"
+      },
+      "updated_at": "2027-01-01T00:24:04Z",
+      "error": ""
+    },
+    {
+      "id": "main_04",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/04_Duel_of_the_Fates_MAIN_Part04of04_Finish_Finisher_Aftermath_Recovery.webp",
+      "metadata": {
+        "file": "04_Duel_of_the_Fates_MAIN_Part04of04_Finish_Finisher_Aftermath_Recovery.webp"
+      },
+      "updated_at": "2027-01-01T00:24:19Z",
+      "error": ""
+    },
+    {
+      "id": "supp_05",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/05_Duel_of_the_Fates_SUPP_DualSaberIgnitionVFX_For_Part01_Opening_At_Sheet01_Frame07_How_Overlay_Above_Characte.webp",
+      "metadata": {
+        "file": "05_Duel_of_the_Fates_SUPP_DualSaberIgnitionVFX_For_Part01_Opening_At_Sheet01_Frame07_How_Overlay_Above_Characte.webp"
+      },
+      "updated_at": "2027-01-01T00:24:34Z",
+      "error": ""
+    },
+    {
+      "id": "supp_06",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/06_Duel_of_the_Fates_SUPP_WalkdownGroundSparks_For_Part02_MidAttack_At_Sheet02_Frame04_How_Overlay_Below_Characte.webp",
+      "metadata": {
+        "file": "06_Duel_of_the_Fates_SUPP_WalkdownGroundSparks_For_Part02_MidAttack_At_Sheet02_Frame04_How_Overlay_Below_Characte.webp"
+      },
+      "updated_at": "2027-01-01T00:24:47Z",
+      "error": ""
+    },
+    {
+      "id": "supp_07",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/07_Duel_of_the_Fates_SUPP_JuggleSlashArcTrails_For_Part03_Escalation_At_Sheet03_Frame01_How_Overlay_Above_Characte.webp",
+      "metadata": {
+        "file": "07_Duel_of_the_Fates_SUPP_JuggleSlashArcTrails_For_Part03_Escalation_At_Sheet03_Frame01_How_Overlay_Above_Characte.webp"
+      },
+      "updated_at": "2027-01-01T00:25:02Z",
+      "error": ""
+    },
+    {
+      "id": "supp_08",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ultimate/08_Duel_of_the_Fates_SUPP_FinisherCrossImpactShockwa_For_Part04_Finish_At_Sheet04_Frame01_How_Overlay_Behind_Charact.webp",
+      "metadata": {
+        "file": "08_Duel_of_the_Fates_SUPP_FinisherCrossImpactShockwa_For_Part04_Finish_At_Sheet04_Frame01_How_Overlay_Behind_Charact.webp"
+      },
+      "updated_at": "2027-01-01T00:25:18Z",
+      "error": ""
+    }
+  ]
+}

@@ -1,0 +1,1338 @@
+{
+  "id": "britt",
+  "portrait": "assets/fighters/britt/portrait.png",
+  "targetHeight": 188,
+  "cellWidth": 280,
+  "cellHeight": 240,
+  "anchorX": 140,
+  "baselineY": 224,
+  "animations": {
+    "idle": {
+      "src": "assets/fighters/britt/idle.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 8,
+      "loop": true,
+      "scaleApplied": 0.8585,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 21,
+        "y": -127,
+        "w": 25,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "selectConfirm": {
+      "src": "assets/fighters/britt/selectConfirm.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 10,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 9,
+      "hitboxHint": {
+        "x": 21,
+        "y": -136,
+        "w": 29,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 75
+    },
+    "intro": {
+      "src": "assets/fighters/britt/intro.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 10,
+      "hitboxHint": {
+        "x": 24,
+        "y": -130,
+        "w": 30,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 60
+    },
+    "taunt": {
+      "src": "assets/fighters/britt/taunt.webp",
+      "frames": 10,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 10,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 22,
+        "y": -126,
+        "w": 26,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 98
+    },
+    "victory": {
+      "src": "assets/fighters/britt/victory.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 12,
+      "loop": true,
+      "scaleApplied": 0.8585,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 21,
+        "y": -152,
+        "w": 25,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "walkForward": {
+      "src": "assets/fighters/britt/walkForward.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 12,
+      "loop": true,
+      "scaleApplied": 0.8585,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 21,
+        "y": -127,
+        "w": 29,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 98
+    },
+    "walkBack": {
+      "src": "assets/fighters/britt/walkBack.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 12,
+      "loop": true,
+      "scaleApplied": 0.8585,
+      "contactFrame": 2,
+      "hitboxHint": {
+        "x": 23,
+        "y": -127,
+        "w": 30,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "run": {
+      "src": "assets/fighters/britt/run.webp",
+      "frames": 8,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 14,
+      "loop": true,
+      "scaleApplied": 0.5723,
+      "contactFrame": 2,
+      "hitboxHint": {
+        "x": 31,
+        "y": -185,
+        "w": 39,
+        "h": 131
+      },
+      "tier": "likeness",
+      "qaScore": 75
+    },
+    "dashBack": {
+      "src": "assets/fighters/britt/dashBack.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 8,
+      "hitboxHint": {
+        "x": 36,
+        "y": -114,
+        "w": 45,
+        "h": 99
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "turnAround": {
+      "src": "assets/fighters/britt/turnAround.webp",
+      "frames": 3,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.2862,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 19,
+        "y": -129,
+        "w": 24,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "crouch": {
+      "src": "assets/fighters/britt/crouch.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 10,
+      "hitboxHint": {
+        "x": 31,
+        "y": -93,
+        "w": 38,
+        "h": 92
+      },
+      "tier": "likeness",
+      "qaScore": 75
+    },
+    "jump": {
+      "src": "assets/fighters/britt/jump.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 31,
+        "y": -134,
+        "w": 38,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "doubleJump": {
+      "src": "assets/fighters/britt/doubleJump.webp",
+      "frames": 8,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 29,
+        "y": -162,
+        "w": 36,
+        "h": 120
+      },
+      "tier": "likeness",
+      "qaScore": 98
+    },
+    "land": {
+      "src": "assets/fighters/britt/land.webp",
+      "frames": 4,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.2862,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 21,
+        "y": -164,
+        "w": 27,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "fastFall": {
+      "src": "assets/fighters/britt/fastFall.webp",
+      "frames": 6,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": true,
+      "scaleApplied": 0.5008,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 37,
+        "y": -144,
+        "w": 46,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 96
+    },
+    "flipForward": {
+      "src": "assets/fighters/britt/flipForward.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 2,
+      "hitboxHint": {
+        "x": 38,
+        "y": -208,
+        "w": 50,
+        "h": 61
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "flipBack": {
+      "src": "assets/fighters/britt/flipBack.webp",
+      "frames": 10,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 44,
+        "y": -126,
+        "w": 57,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 40
+    },
+    "jabCombo": {
+      "src": "assets/fighters/britt/jabCombo.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 35,
+        "y": -130,
+        "w": 43,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 96
+    },
+    "dashAttack": {
+      "src": "assets/fighters/britt/dashAttack.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 53,
+        "y": -176,
+        "w": 68,
+        "h": 47
+      },
+      "tier": "likeness",
+      "qaScore": 100
+    },
+    "sideTilt": {
+      "src": "assets/fighters/britt/sideTilt.webp",
+      "frames": 10,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 37,
+        "y": -128,
+        "w": 47,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "upTilt": {
+      "src": "assets/fighters/britt/upTilt.webp",
+      "frames": 10,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 2,
+      "hitboxHint": {
+        "x": 27,
+        "y": -89,
+        "w": 34,
+        "h": 86
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "specialUp": {
+      "src": "assets/fighters/britt/specialUp.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 11,
+      "hitboxHint": {
+        "x": 37,
+        "y": -135,
+        "w": 47,
+        "h": 135
+      },
+      "tier": "likeness",
+      "qaScore": 96
+    },
+    "specialDown": {
+      "src": "assets/fighters/britt/specialDown.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 64,
+        "y": -126,
+        "w": 79,
+        "h": 125
+      },
+      "tier": "volume",
+      "qaScore": 92
+    },
+    "chargeNeutral": {
+      "src": "assets/fighters/britt/chargeNeutral.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 9,
+      "hitboxHint": {
+        "x": 46,
+        "y": -166,
+        "w": 59,
+        "h": 105
+      },
+      "tier": "volume",
+      "qaScore": 96
+    },
+    "chargeFwd": {
+      "src": "assets/fighters/britt/chargeFwd.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 8,
+      "hitboxHint": {
+        "x": 62,
+        "y": -187,
+        "w": 80,
+        "h": 112
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "chargeUp": {
+      "src": "assets/fighters/britt/chargeUp.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 43,
+        "y": -174,
+        "w": 54,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 92
+    },
+    "chargeDown": {
+      "src": "assets/fighters/britt/chargeDown.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 73,
+        "y": -138,
+        "w": 93,
+        "h": 138
+      },
+      "tier": "volume",
+      "qaScore": 94
+    },
+    "downTilt": {
+      "src": "assets/fighters/britt/downTilt.webp",
+      "frames": 10,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 4,
+      "hitboxHint": {
+        "x": 44,
+        "y": -135,
+        "w": 56,
+        "h": 135
+      },
+      "tier": "likeness",
+      "qaScore": 98
+    },
+    "neutralAir": {
+      "src": "assets/fighters/britt/neutralAir.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 62,
+        "y": -148,
+        "w": 79,
+        "h": 105
+      },
+      "tier": "volume",
+      "qaScore": 95,
+      "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
+    },
+    "upAir": {
+      "src": "assets/fighters/britt/upAir.webp",
+      "frames": 10,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 4,
+      "hitboxHint": {
+        "x": 32,
+        "y": -153,
+        "w": 42,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 94,
+      "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
+    },
+    "downAir": {
+      "src": "assets/fighters/britt/downAir.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 28,
+        "y": -104,
+        "w": 36,
+        "h": 101
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "airSpecialNeutral": {
+      "src": "assets/fighters/britt/airSpecialNeutral.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 3,
+      "hitboxHint": {
+        "x": 51,
+        "y": -160,
+        "w": 64,
+        "h": 37
+      },
+      "tier": "volume",
+      "qaScore": 98
+    },
+    "airSpecialSide": {
+      "src": "assets/fighters/britt/airSpecialSide.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 64,
+        "y": -166,
+        "w": 80,
+        "h": 119
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "airSpecialUp": {
+      "src": "assets/fighters/britt/airSpecialUp.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 37,
+        "y": -203,
+        "w": 47,
+        "h": 55
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "airSpecialDown": {
+      "src": "assets/fighters/britt/airSpecialDown.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 9,
+      "hitboxHint": {
+        "x": 48,
+        "y": -95,
+        "w": 63,
+        "h": 93
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "grab": {
+      "src": "assets/fighters/britt/grab.webp",
+      "frames": 8,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 3,
+      "hitboxHint": {
+        "x": 32,
+        "y": -132,
+        "w": 41,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "chargeHold": {
+      "src": "assets/fighters/britt/chargeHold.webp",
+      "frames": 6,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 14,
+      "loop": true,
+      "scaleApplied": 0.5008,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 36,
+        "y": -140,
+        "w": 45,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "specialNeutral": {
+      "src": "assets/fighters/britt/specialNeutral.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 56,
+        "y": -172,
+        "w": 71,
+        "h": 62
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "specialSide": {
+      "src": "assets/fighters/britt/specialSide.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 58,
+        "y": -148,
+        "w": 74,
+        "h": 51
+      },
+      "tier": "volume",
+      "qaScore": 96
+    },
+    "forwardAir": {
+      "src": "assets/fighters/britt/forwardAir.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 45,
+        "y": -174,
+        "w": 59,
+        "h": 68
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "backAir": {
+      "src": "assets/fighters/britt/backAir.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 47,
+        "y": -151,
+        "w": 60,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "block": {
+      "src": "assets/fighters/britt/block.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 27,
+        "y": -137,
+        "w": 33,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 96
+    },
+    "hitStand": {
+      "src": "assets/fighters/britt/hitStand.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 3,
+      "hitboxHint": {
+        "x": 31,
+        "y": -140,
+        "w": 39,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "hitAir": {
+      "src": "assets/fighters/britt/hitAir.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 36,
+        "y": -103,
+        "w": 45,
+        "h": 52
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "spotDodge": {
+      "src": "assets/fighters/britt/spotDodge.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 3,
+      "hitboxHint": {
+        "x": 27,
+        "y": -122,
+        "w": 36,
+        "h": 120
+      },
+      "tier": "likeness",
+      "qaScore": 98
+    },
+    "rollDodge": {
+      "src": "assets/fighters/britt/rollDodge.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 35,
+        "y": -88,
+        "w": 44,
+        "h": 88
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "airDodge": {
+      "src": "assets/fighters/britt/airDodge.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 8,
+      "hitboxHint": {
+        "x": 36,
+        "y": -122,
+        "w": 44,
+        "h": 121
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "parry": {
+      "src": "assets/fighters/britt/parry.webp",
+      "frames": 6,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.5008,
+      "contactFrame": 4,
+      "hitboxHint": {
+        "x": 30,
+        "y": -144,
+        "w": 39,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "burst": {
+      "src": "assets/fighters/britt/burst.webp",
+      "frames": 8,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 4,
+      "hitboxHint": {
+        "x": 43,
+        "y": -157,
+        "w": 54,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "pummel": {
+      "src": "assets/fighters/britt/pummel.webp",
+      "frames": 8,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 26,
+        "y": -132,
+        "w": 32,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "forwardThrow": {
+      "src": "assets/fighters/britt/forwardThrow.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 8,
+      "hitboxHint": {
+        "x": 39,
+        "y": -138,
+        "w": 51,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "backThrow": {
+      "src": "assets/fighters/britt/backThrow.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 34,
+        "y": -127,
+        "w": 44,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "upThrow": {
+      "src": "assets/fighters/britt/upThrow.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 26,
+        "y": -123,
+        "w": 31,
+        "h": 120
+      },
+      "tier": "volume",
+      "qaScore": 92
+    },
+    "downThrow": {
+      "src": "assets/fighters/britt/downThrow.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 9,
+      "hitboxHint": {
+        "x": 38,
+        "y": -30,
+        "w": 46,
+        "h": 28
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "shieldGrab": {
+      "src": "assets/fighters/britt/shieldGrab.webp",
+      "frames": 8,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 3,
+      "hitboxHint": {
+        "x": 40,
+        "y": -131,
+        "w": 50,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 98
+    },
+    "groundBounce": {
+      "src": "assets/fighters/britt/groundBounce.webp",
+      "frames": 8,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 55,
+        "y": -115,
+        "w": 70,
+        "h": 112
+      },
+      "tier": "likeness",
+      "qaScore": 95,
+      "scaleWarning": "body looks too small (0.46x expected standing size \u2014 possible weapon shrink)"
+    },
+    "grabbed": {
+      "src": "assets/fighters/britt/grabbed.webp",
+      "frames": 6,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 14,
+      "loop": true,
+      "scaleApplied": 0.5008,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 26,
+        "y": -80,
+        "w": 33,
+        "h": 62
+      },
+      "tier": "likeness",
+      "qaScore": 98
+    },
+    "dizzy": {
+      "src": "assets/fighters/britt/dizzy.webp",
+      "frames": 8,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 10,
+      "loop": true,
+      "scaleApplied": 0.5723,
+      "contactFrame": 6,
+      "hitboxHint": {
+        "x": 22,
+        "y": -138,
+        "w": 28,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "tripped": {
+      "src": "assets/fighters/britt/tripped.webp",
+      "frames": 8,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 46,
+        "y": -61,
+        "w": 57,
+        "h": 61
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "knockdown": {
+      "src": "assets/fighters/britt/knockdown.webp",
+      "frames": 7,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 5,
+      "hitboxHint": {
+        "x": 70,
+        "y": -139,
+        "w": 89,
+        "h": 103
+      },
+      "tier": "likeness",
+      "qaScore": 75
+    },
+    "ko": {
+      "src": "assets/fighters/britt/ko.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 14,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 11,
+      "hitboxHint": {
+        "x": 82,
+        "y": -115,
+        "w": 104,
+        "h": 89
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "wakeup": {
+      "src": "assets/fighters/britt/wakeup.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 18,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 47,
+        "y": -64,
+        "w": 61,
+        "h": 64
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "guardBreak": {
+      "src": "assets/fighters/britt/guardBreak.webp",
+      "frames": 12,
+      "cellWidth": 280,
+      "cellHeight": 240,
+      "anchorX": 140,
+      "baselineY": 224,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.8585,
+      "contactFrame": 3,
+      "hitboxHint": {
+        "x": 36,
+        "y": -163,
+        "w": 45,
+        "h": 139
+      },
+      "tier": "volume",
+      "qaScore": 94
+    },
+    "flyingSpiral": {
+      "src": "assets/fighters/britt/flyingSpiral.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": true,
+      "scaleApplied": 0.8585,
+      "contactFrame": 10,
+      "hitboxHint": {
+        "x": 75,
+        "y": -139,
+        "w": 95,
+        "h": 103
+      },
+      "tier": "volume",
+      "qaScore": 95
+    },
+    "wakeupAttack": {
+      "src": "assets/fighters/britt/wakeupAttack.webp",
+      "frames": 8,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 1,
+      "hitboxHint": {
+        "x": 39,
+        "y": -65,
+        "w": 48,
+        "h": 65
+      },
+      "tier": "likeness",
+      "qaScore": 95
+    },
+    "wallBounce": {
+      "src": "assets/fighters/britt/wallBounce.webp",
+      "frames": 8,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 16,
+      "loop": false,
+      "scaleApplied": 0.5723,
+      "contactFrame": 7,
+      "hitboxHint": {
+        "x": 38,
+        "y": -140,
+        "w": 49,
+        "h": 112
+      },
+      "tier": "likeness",
+      "qaScore": 95,
+      "scaleWarning": "body looks too small (0.68x expected standing size \u2014 possible weapon shrink)"
+    }
+  },
+  "lockedScale": 0.85845,
+  "idleCellHeight": 252,
+  "expectedBodyHeight": 188
+}

@@ -1,0 +1,2073 @@
+{
+  "schema_version": "2.0",
+  "job_id": "fighter-mat",
+  "job_type": "fighter",
+  "out_dir": "assets/fighters/mat_v2",
+  "created_at": "2026-12-31T23:53:40Z",
+  "updated_at": "2027-01-01T00:22:25Z",
+  "total_items": 72,
+  "counts_by_status": {
+    "pending": 5,
+    "done": 67,
+    "failed": 0,
+    "needs_review": 0,
+    "skipped": 0
+  },
+  "counts_by_tier": {
+    "volume": 65,
+    "likeness": 7
+  },
+  "budget": {
+    "likeness_calls": 6,
+    "volume_calls": 71,
+    "qa_calls": 77,
+    "total_image_calls": 77,
+    "total_calls": 154,
+    "max_calls": 260,
+    "max_likeness_calls": 80,
+    "dry_run": false,
+    "unit_costs_usd": {
+      "likeness": 0.0336,
+      "volume": 0.0336,
+      "qa": 0.002
+    },
+    "estimated_cost_usd": 2.7412,
+    "cost_note": "Approximate planning estimate using Dec 2026 Standard 1K rates ($0.0336/image on both Nano Banana 2.1 and 3; input/thinking tokens add a small fraction; Batch API is half price). Actual charges depend on Google AI Studio pricing, resolution, and token usage."
+  },
+  "metadata": {
+    "name": "Mat",
+    "age": "adult",
+    "targetHeight": 188,
+    "routing": {
+      "likeness_model": "gemini-nano-banana-3",
+      "volume_model": "gemini-nano-banana-3",
+      "qa_model": "gemini-3.5-flash-lite",
+      "escalation": "volume -> gemini-nano-banana-3 on final retry attempt 1",
+      "sample_selected_models": {
+        "likeness_asset": "gemini-nano-banana-3",
+        "volume_attempt_0": "gemini-nano-banana-3",
+        "volume_final_retry": "gemini-nano-banana-3"
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "idle",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [
+        "Minor frame-to-frame subpixel shifting in the background magenta chroma key area."
+      ],
+      "output_path": "assets/fighters/mat_v2/idle.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 8,
+        "loop": true,
+        "scale": 0.7642,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 30,
+          "y": -133,
+          "w": 37,
+          "h": 103
+        },
+        "reachPx": 67,
+        "escalated": false
+      },
+      "updated_at": "2026-12-31T23:54:25Z",
+      "error": ""
+    },
+    {
+      "id": "chargeUp",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 1,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/chargeUp.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.7642,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 49,
+          "y": -181,
+          "w": 62,
+          "h": 138
+        },
+        "reachPx": 111,
+        "escalated": false
+      },
+      "updated_at": "2026-12-31T23:56:13Z",
+      "error": ""
+    },
+    {
+      "id": "_ref_sprite",
+      "kind": "ref_sprite",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "existing",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/_ref_sprite.png",
+      "metadata": {},
+      "updated_at": "2027-01-01T00:16:56Z",
+      "error": ""
+    },
+    {
+      "id": "crouch",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/crouch.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 10,
+        "hitbox": {
+          "x": 34,
+          "y": -96,
+          "w": 41,
+          "h": 96
+        },
+        "reachPx": 75,
+        "escalated": false
+      },
+      "updated_at": "2026-12-31T23:57:41Z",
+      "error": ""
+    },
+    {
+      "id": "specialUp",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/specialUp.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 35,
+          "y": -132,
+          "w": 45,
+          "h": 132
+        },
+        "reachPx": 80,
+        "escalated": false
+      },
+      "updated_at": "2026-12-31T23:57:56Z",
+      "error": ""
+    },
+    {
+      "id": "selectConfirm",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/selectConfirm.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 10,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 26,
+          "y": -137,
+          "w": 33,
+          "h": 136
+        },
+        "reachPx": 59,
+        "escalated": false
+      },
+      "updated_at": "2026-12-31T23:59:01Z",
+      "error": ""
+    },
+    {
+      "id": "intro",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 92.0,
+      "issues": [
+        "Slight scale variation across individual frames due to equipment additions"
+      ],
+      "output_path": "assets/fighters/mat_v2/intro.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 46,
+          "y": -140,
+          "w": 58,
+          "h": 103
+        },
+        "reachPx": 104,
+        "escalated": false
+      },
+      "updated_at": "2026-12-31T23:59:24Z",
+      "error": ""
+    },
+    {
+      "id": "taunt",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/taunt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 10,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 4,
+        "hitbox": {
+          "x": 22,
+          "y": -131,
+          "w": 27,
+          "h": 103
+        },
+        "reachPx": 49,
+        "escalated": false
+      },
+      "updated_at": "2026-12-31T23:59:41Z",
+      "error": ""
+    },
+    {
+      "id": "victory",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/victory.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": true,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 27,
+          "y": -148,
+          "w": 35,
+          "h": 103
+        },
+        "reachPx": 62,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:00:07Z",
+      "error": ""
+    },
+    {
+      "id": "walkForward",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/walkForward.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": true,
+        "scale": 0.7764,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 25,
+          "y": -128,
+          "w": 29,
+          "h": 103
+        },
+        "reachPx": 54,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:00:22Z",
+      "error": ""
+    },
+    {
+      "id": "walkBack",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/walkBack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": true,
+        "scale": 0.7764,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 26,
+          "y": -129,
+          "w": 33,
+          "h": 103
+        },
+        "reachPx": 59,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:00:49Z",
+      "error": ""
+    },
+    {
+      "id": "run",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/run.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 14,
+        "loop": true,
+        "scale": 0.5176,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 34,
+          "y": -186,
+          "w": 42,
+          "h": 121
+        },
+        "reachPx": 76,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:01:14Z",
+      "error": ""
+    },
+    {
+      "id": "dashBack",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/dashBack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 35,
+          "y": -126,
+          "w": 43,
+          "h": 103
+        },
+        "reachPx": 78,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:01:29Z",
+      "error": ""
+    },
+    {
+      "id": "turnAround",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/turnAround.webp",
+      "metadata": {
+        "frames": 4,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.2588,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 19,
+          "y": -142,
+          "w": 25,
+          "h": 103
+        },
+        "reachPx": 44,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:01:45Z",
+      "error": ""
+    },
+    {
+      "id": "jump",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/jump.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 11,
+        "hitbox": {
+          "x": 27,
+          "y": -132,
+          "w": 36,
+          "h": 103
+        },
+        "reachPx": 63,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:02:15Z",
+      "error": ""
+    },
+    {
+      "id": "doubleJump",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/doubleJump.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 36,
+          "y": -129,
+          "w": 44,
+          "h": 103
+        },
+        "reachPx": 80,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:02:30Z",
+      "error": ""
+    },
+    {
+      "id": "land",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 1,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/land.webp",
+      "metadata": {
+        "frames": 4,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.2588,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 23,
+          "y": -181,
+          "w": 28,
+          "h": 131
+        },
+        "reachPx": 51,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:03:13Z",
+      "error": ""
+    },
+    {
+      "id": "fastFall",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/fastFall.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 16,
+        "loop": true,
+        "scale": 0.4529,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 37,
+          "y": -148,
+          "w": 45,
+          "h": 103
+        },
+        "reachPx": 82,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:03:28Z",
+      "error": ""
+    },
+    {
+      "id": "flipForward",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 100.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/flipForward.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 43,
+          "y": -204,
+          "w": 53,
+          "h": 57
+        },
+        "reachPx": 96,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:03:52Z",
+      "error": ""
+    },
+    {
+      "id": "flipBack",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/flipBack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 41,
+          "y": -80,
+          "w": 52,
+          "h": 80
+        },
+        "reachPx": 93,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:04:08Z",
+      "error": ""
+    },
+    {
+      "id": "jabCombo",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/jabCombo.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 37,
+          "y": -135,
+          "w": 46,
+          "h": 103
+        },
+        "reachPx": 83,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:04:23Z",
+      "error": ""
+    },
+    {
+      "id": "dashAttack",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/dashAttack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 56,
+          "y": -173,
+          "w": 71,
+          "h": 72
+        },
+        "reachPx": 127,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:04:50Z",
+      "error": ""
+    },
+    {
+      "id": "sideTilt",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/sideTilt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 33,
+          "y": -130,
+          "w": 42,
+          "h": 103
+        },
+        "reachPx": 75,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:05:32Z",
+      "error": ""
+    },
+    {
+      "id": "upTilt",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/upTilt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 30,
+          "y": -147,
+          "w": 38,
+          "h": 103
+        },
+        "reachPx": 68,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:06:03Z",
+      "error": ""
+    },
+    {
+      "id": "downTilt",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/downTilt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 43,
+          "y": -122,
+          "w": 52,
+          "h": 103
+        },
+        "reachPx": 95,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:06:18Z",
+      "error": ""
+    },
+    {
+      "id": "chargeHold",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/chargeHold.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 14,
+        "loop": true,
+        "scale": 0.4529,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 38,
+          "y": -145,
+          "w": 48,
+          "h": 103
+        },
+        "reachPx": 86,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:06:35Z",
+      "error": ""
+    },
+    {
+      "id": "chargeNeutral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 1,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/chargeNeutral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 67,
+          "y": -165,
+          "w": 85,
+          "h": 103
+        },
+        "reachPx": 152,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:07:25Z",
+      "error": ""
+    },
+    {
+      "id": "chargeFwd",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/chargeFwd.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 61,
+          "y": -174,
+          "w": 77,
+          "h": 106
+        },
+        "reachPx": 138,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:07:41Z",
+      "error": ""
+    },
+    {
+      "id": "chargeDown",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/chargeDown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 61,
+          "y": -119,
+          "w": 75,
+          "h": 116
+        },
+        "reachPx": 136,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:08:10Z",
+      "error": ""
+    },
+    {
+      "id": "neutralAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/neutralAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 58,
+          "y": -138,
+          "w": 71,
+          "h": 74
+        },
+        "reachPx": 129,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:08:26Z",
+      "error": ""
+    },
+    {
+      "id": "forwardAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/forwardAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 4,
+        "hitbox": {
+          "x": 47,
+          "y": -83,
+          "w": 59,
+          "h": 33
+        },
+        "reachPx": 106,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:15:38Z",
+      "error": ""
+    },
+    {
+      "id": "backAir",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/backAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 46,
+          "y": -141,
+          "w": 59,
+          "h": 103
+        },
+        "reachPx": 105,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:16:30Z",
+      "error": ""
+    },
+    {
+      "id": "upAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/upAir.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 31,
+          "y": -155,
+          "w": 38,
+          "h": 108
+        },
+        "reachPx": 69,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:10:19Z",
+      "error": ""
+    },
+    {
+      "id": "downAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/downAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 36,
+          "y": -98,
+          "w": 45,
+          "h": 98
+        },
+        "reachPx": 81,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:10:40Z",
+      "error": ""
+    },
+    {
+      "id": "specialNeutral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/specialNeutral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 60,
+          "y": -180,
+          "w": 78,
+          "h": 96
+        },
+        "reachPx": 138,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:14:48Z",
+      "error": ""
+    },
+    {
+      "id": "specialSide",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/specialSide.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 67,
+          "y": -128,
+          "w": 84,
+          "h": 29
+        },
+        "reachPx": 151,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:15:11Z",
+      "error": ""
+    },
+    {
+      "id": "specialDown",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/specialDown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 63,
+          "y": -147,
+          "w": 81,
+          "h": 103
+        },
+        "reachPx": 144,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:09:39Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialNeutral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/airSpecialNeutral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 48,
+          "y": -125,
+          "w": 62,
+          "h": 43
+        },
+        "reachPx": 110,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:10:55Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialSide",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/airSpecialSide.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 58,
+          "y": -141,
+          "w": 74,
+          "h": 42
+        },
+        "reachPx": 132,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:11:11Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialUp",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/airSpecialUp.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 44,
+          "y": -192,
+          "w": 56,
+          "h": 103
+        },
+        "reachPx": 100,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:11:28Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialDown",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/airSpecialDown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 57,
+          "y": -127,
+          "w": 75,
+          "h": 103
+        },
+        "reachPx": 132,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:12:24Z",
+      "error": ""
+    },
+    {
+      "id": "grab",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 100.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/grab.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 4,
+        "hitbox": {
+          "x": 31,
+          "y": -128,
+          "w": 39,
+          "h": 103
+        },
+        "reachPx": 70,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:14:31Z",
+      "error": ""
+    },
+    {
+      "id": "shieldGrab",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/shieldGrab.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 38,
+          "y": -126,
+          "w": 49,
+          "h": 103
+        },
+        "reachPx": 87,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:14:13Z",
+      "error": ""
+    },
+    {
+      "id": "pummel",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/pummel.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 28,
+          "y": -129,
+          "w": 35,
+          "h": 103
+        },
+        "reachPx": 63,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:12:40Z",
+      "error": ""
+    },
+    {
+      "id": "forwardThrow",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 100.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/forwardThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 55,
+          "y": -163,
+          "w": 69,
+          "h": 53
+        },
+        "reachPx": 124,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:12:55Z",
+      "error": ""
+    },
+    {
+      "id": "backThrow",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/backThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 33,
+          "y": -133,
+          "w": 44,
+          "h": 103
+        },
+        "reachPx": 77,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:13:18Z",
+      "error": ""
+    },
+    {
+      "id": "upThrow",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/upThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 28,
+          "y": -136,
+          "w": 35,
+          "h": 103
+        },
+        "reachPx": 63,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:13:37Z",
+      "error": ""
+    },
+    {
+      "id": "downThrow",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/downThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 39,
+          "y": -122,
+          "w": 47,
+          "h": 119
+        },
+        "reachPx": 86,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:13:52Z",
+      "error": ""
+    },
+    {
+      "id": "block",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/block.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 28,
+          "y": -133,
+          "w": 36,
+          "h": 103
+        },
+        "reachPx": 64,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:09:22Z",
+      "error": ""
+    },
+    {
+      "id": "parry",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/parry.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.4529,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 31,
+          "y": -142,
+          "w": 38,
+          "h": 103
+        },
+        "reachPx": 69,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:09:54Z",
+      "error": ""
+    },
+    {
+      "id": "spotDodge",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/spotDodge.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 29,
+          "y": -122,
+          "w": 36,
+          "h": 119
+        },
+        "reachPx": 65,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:18:41Z",
+      "error": ""
+    },
+    {
+      "id": "rollDodge",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/rollDodge.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 51,
+          "y": -122,
+          "w": 65,
+          "h": 111
+        },
+        "reachPx": 116,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:18:55Z",
+      "error": ""
+    },
+    {
+      "id": "airDodge",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/airDodge.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 38,
+          "y": -151,
+          "w": 49,
+          "h": 128
+        },
+        "reachPx": 87,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:19:10Z",
+      "error": ""
+    },
+    {
+      "id": "burst",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/burst.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 41,
+          "y": -151,
+          "w": 52,
+          "h": 103
+        },
+        "reachPx": 93,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:20:35Z",
+      "error": ""
+    },
+    {
+      "id": "hitStand",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/hitStand.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 27,
+          "y": -124,
+          "w": 35,
+          "h": 116
+        },
+        "reachPx": 62,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:17:11Z",
+      "error": ""
+    },
+    {
+      "id": "hitAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/hitAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 43,
+          "y": -139,
+          "w": 53,
+          "h": 103
+        },
+        "reachPx": 96,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:17:34Z",
+      "error": ""
+    },
+    {
+      "id": "grabbed",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/grabbed.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 14,
+        "loop": true,
+        "scale": 0.4529,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 27,
+          "y": -84,
+          "w": 31,
+          "h": 59
+        },
+        "reachPx": 58,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:21:53Z",
+      "error": ""
+    },
+    {
+      "id": "dizzy",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/dizzy.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 10,
+        "loop": true,
+        "scale": 0.5176,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 23,
+          "y": -134,
+          "w": 30,
+          "h": 103
+        },
+        "reachPx": 53,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:22:09Z",
+      "error": ""
+    },
+    {
+      "id": "tripped",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/tripped.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 46,
+          "y": -77,
+          "w": 56,
+          "h": 72
+        },
+        "reachPx": 102,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:22:25Z",
+      "error": ""
+    },
+    {
+      "id": "groundBounce",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/groundBounce.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 54,
+          "y": -100,
+          "w": 68,
+          "h": 100
+        },
+        "reachPx": 122,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:21:09Z",
+      "error": ""
+    },
+    {
+      "id": "wallBounce",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/wallBounce.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 42,
+          "y": -110,
+          "w": 55,
+          "h": 110
+        },
+        "reachPx": 97,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:21:38Z",
+      "error": ""
+    },
+    {
+      "id": "knockdown",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/knockdown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 10,
+        "hitbox": {
+          "x": 82,
+          "y": -117,
+          "w": 104,
+          "h": 104
+        },
+        "reachPx": 186,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:17:50Z",
+      "error": ""
+    },
+    {
+      "id": "flyingSpiral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/flyingSpiral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": true,
+        "scale": 0.7764,
+        "contactFrame": 10,
+        "hitbox": {
+          "x": 81,
+          "y": -162,
+          "w": 105,
+          "h": 135
+        },
+        "reachPx": 186,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:19:57Z",
+      "error": ""
+    },
+    {
+      "id": "guardBreak",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/guardBreak.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 31,
+          "y": -142,
+          "w": 39,
+          "h": 123
+        },
+        "reachPx": 70,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:19:41Z",
+      "error": ""
+    },
+    {
+      "id": "wakeup",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/wakeup.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 60,
+          "y": -75,
+          "w": 74,
+          "h": 75
+        },
+        "reachPx": 134,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:19:26Z",
+      "error": ""
+    },
+    {
+      "id": "wakeupAttack",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/wakeupAttack.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5176,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 36,
+          "y": -74,
+          "w": 46,
+          "h": 74
+        },
+        "reachPx": 82,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:20:18Z",
+      "error": ""
+    },
+    {
+      "id": "ko",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/mat_v2/ko.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.7764,
+        "contactFrame": 12,
+        "hitbox": {
+          "x": 79,
+          "y": -81,
+          "w": 100,
+          "h": 62
+        },
+        "reachPx": 179,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:18:21Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:main_01",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:37Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:main_02",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:37Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:main_03",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:37Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:supp_01",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:37Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:supp_02",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:37Z",
+      "error": ""
+    }
+  ]
+}

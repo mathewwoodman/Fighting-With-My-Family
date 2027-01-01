@@ -1,0 +1,2108 @@
+{
+  "schema_version": "2.0",
+  "job_id": "fighter-britt",
+  "job_type": "fighter",
+  "out_dir": "assets/fighters/britt_v2",
+  "created_at": "2026-12-31T23:58:40Z",
+  "updated_at": "2027-01-01T00:30:45Z",
+  "total_items": 72,
+  "counts_by_status": {
+    "pending": 5,
+    "done": 61,
+    "failed": 0,
+    "needs_review": 6,
+    "skipped": 0
+  },
+  "counts_by_tier": {
+    "likeness": 38,
+    "volume": 34
+  },
+  "budget": {
+    "likeness_calls": 37,
+    "volume_calls": 71,
+    "qa_calls": 106,
+    "total_image_calls": 108,
+    "total_calls": 214,
+    "max_calls": 260,
+    "max_likeness_calls": 80,
+    "dry_run": false,
+    "unit_costs_usd": {
+      "likeness": 0.0336,
+      "volume": 0.0336,
+      "qa": 0.002
+    },
+    "estimated_cost_usd": 3.8408,
+    "cost_note": "Approximate planning estimate using Dec 2026 Standard 1K rates ($0.0336/image on both Nano Banana 2.1 and 3; input/thinking tokens add a small fraction; Batch API is half price). Actual charges depend on Google AI Studio pricing, resolution, and token usage."
+  },
+  "metadata": {
+    "name": "Britt",
+    "age": "adult",
+    "targetHeight": 188,
+    "routing": {
+      "likeness_model": "gemini-nano-banana-3",
+      "volume_model": "gemini-nano-banana-3",
+      "qa_model": "gemini-3.5-flash-lite",
+      "escalation": "volume -> gemini-nano-banana-3 on final retry attempt 1",
+      "sample_selected_models": {
+        "likeness_asset": "gemini-nano-banana-3",
+        "volume_attempt_0": "gemini-nano-banana-3",
+        "volume_final_retry": "gemini-nano-banana-3"
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "idle",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/idle.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 8,
+        "loop": true,
+        "scale": 0.8585,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 21,
+          "y": -127,
+          "w": 25,
+          "h": 103
+        },
+        "reachPx": 46,
+        "escalated": true
+      },
+      "updated_at": "2026-12-31T23:59:18Z",
+      "error": ""
+    },
+    {
+      "id": "selectConfirm",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "needs_review",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 75.0,
+      "issues": [
+        "Unwanted camera prop added across all frames that was not present in IMAGE 1 reference.",
+        "Inconsistent hand poses in the bottom row (pointing, head touching) that deviate from a pure fist pump reaction."
+      ],
+      "output_path": "assets/fighters/britt_v2/selectConfirm.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 10,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 21,
+          "y": -136,
+          "w": 29,
+          "h": 103
+        },
+        "reachPx": 50,
+        "escalated": true
+      },
+      "updated_at": "2026-12-31T23:59:49Z",
+      "error": ""
+    },
+    {
+      "id": "intro",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "needs_review",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 60.0,
+      "issues": [
+        "Unexpected camera accessory appears across all frames not present in reference sprite",
+        "Janky motion transitions from walking to floating/jumping to combat stance",
+        "Inconsistent facing direction and posing logic across rows"
+      ],
+      "output_path": "assets/fighters/britt_v2/intro.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 10,
+        "hitbox": {
+          "x": 24,
+          "y": -130,
+          "w": 30,
+          "h": 103
+        },
+        "reachPx": 54,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:00:33Z",
+      "error": ""
+    },
+    {
+      "id": "taunt",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/taunt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 10,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 22,
+          "y": -126,
+          "w": 26,
+          "h": 103
+        },
+        "reachPx": 48,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:01:04Z",
+      "error": ""
+    },
+    {
+      "id": "victory",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/victory.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": true,
+        "scale": 0.8585,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 21,
+          "y": -152,
+          "w": 25,
+          "h": 103
+        },
+        "reachPx": 46,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:01:31Z",
+      "error": ""
+    },
+    {
+      "id": "walkForward",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/walkForward.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": true,
+        "scale": 0.8585,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 21,
+          "y": -127,
+          "w": 29,
+          "h": 103
+        },
+        "reachPx": 50,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:01:58Z",
+      "error": ""
+    },
+    {
+      "id": "walkBack",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [
+        "Minor hallucination of a camera strap and camera prop across the torso not present in the reference image."
+      ],
+      "output_path": "assets/fighters/britt_v2/walkBack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": true,
+        "scale": 0.8585,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 23,
+          "y": -127,
+          "w": 30,
+          "h": 103
+        },
+        "reachPx": 53,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:02:12Z",
+      "error": ""
+    },
+    {
+      "id": "run",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "needs_review",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 75.0,
+      "issues": [
+        "An unprompted camera bag and strap were added across the character's body",
+        "Repetitive static poses between top and bottom rows"
+      ],
+      "output_path": "assets/fighters/britt_v2/run.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 14,
+        "loop": true,
+        "scale": 0.5723,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 31,
+          "y": -185,
+          "w": 39,
+          "h": 131
+        },
+        "reachPx": 70,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:02:51Z",
+      "error": ""
+    },
+    {
+      "id": "dashBack",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/dashBack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 36,
+          "y": -114,
+          "w": 45,
+          "h": 99
+        },
+        "reachPx": 81,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:03:24Z",
+      "error": ""
+    },
+    {
+      "id": "turnAround",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/turnAround.webp",
+      "metadata": {
+        "frames": 4,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.2862,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 19,
+          "y": -129,
+          "w": 24,
+          "h": 103
+        },
+        "reachPx": 42,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:03:51Z",
+      "error": ""
+    },
+    {
+      "id": "crouch",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "needs_review",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 75.0,
+      "issues": [
+        "An unwanted camera prop is hanging around the character's neck across all frames",
+        "Minor inconsistency in face details due to scaling across frames"
+      ],
+      "output_path": "assets/fighters/britt_v2/crouch.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 10,
+        "hitbox": {
+          "x": 31,
+          "y": -93,
+          "w": 38,
+          "h": 92
+        },
+        "reachPx": 69,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:04:16Z",
+      "error": ""
+    },
+    {
+      "id": "jump",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/jump.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 31,
+          "y": -134,
+          "w": 38,
+          "h": 103
+        },
+        "reachPx": 69,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:04:31Z",
+      "error": ""
+    },
+    {
+      "id": "doubleJump",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/doubleJump.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 29,
+          "y": -162,
+          "w": 36,
+          "h": 120
+        },
+        "reachPx": 65,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:04:56Z",
+      "error": ""
+    },
+    {
+      "id": "land",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/land.webp",
+      "metadata": {
+        "frames": 4,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.2862,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 21,
+          "y": -164,
+          "w": 27,
+          "h": 103
+        },
+        "reachPx": 48,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:05:22Z",
+      "error": ""
+    },
+    {
+      "id": "fastFall",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/fastFall.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 16,
+        "loop": true,
+        "scale": 0.5008,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 37,
+          "y": -144,
+          "w": 46,
+          "h": 103
+        },
+        "reachPx": 83,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:05:55Z",
+      "error": ""
+    },
+    {
+      "id": "flipForward",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/flipForward.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 38,
+          "y": -208,
+          "w": 50,
+          "h": 61
+        },
+        "reachPx": 88,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:06:28Z",
+      "error": ""
+    },
+    {
+      "id": "flipBack",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "needs_review",
+      "model_used": "gemini-nano-banana-3",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 40.0,
+      "issues": [
+        "Unexpected camera/prop addition: A camera strap and camera appear out of nowhere across multiple frames.",
+        "Incorrect motion physics: The rotation and body positioning feel like a floating tumble rather than a high-energy fighting game backwards somersault.",
+        "Inconsistent framing scale across dynamic poses."
+      ],
+      "output_path": "assets/fighters/britt_v2/flipBack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 44,
+          "y": -126,
+          "w": 57,
+          "h": 103
+        },
+        "reachPx": 101,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:06:57Z",
+      "error": ""
+    },
+    {
+      "id": "jabCombo",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/jabCombo.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 35,
+          "y": -130,
+          "w": 43,
+          "h": 103
+        },
+        "reachPx": 78,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:07:21Z",
+      "error": ""
+    },
+    {
+      "id": "dashAttack",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 100.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/dashAttack.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 53,
+          "y": -176,
+          "w": 68,
+          "h": 47
+        },
+        "reachPx": 121,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:07:54Z",
+      "error": ""
+    },
+    {
+      "id": "sideTilt",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/sideTilt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 37,
+          "y": -128,
+          "w": 47,
+          "h": 103
+        },
+        "reachPx": 84,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:08:10Z",
+      "error": ""
+    },
+    {
+      "id": "upTilt",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/upTilt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 2,
+        "hitbox": {
+          "x": 27,
+          "y": -89,
+          "w": 34,
+          "h": 86
+        },
+        "reachPx": 61,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:08:26Z",
+      "error": ""
+    },
+    {
+      "id": "downTilt",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/downTilt.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 4,
+        "hitbox": {
+          "x": 44,
+          "y": -135,
+          "w": 56,
+          "h": 135
+        },
+        "reachPx": 100,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:12:27Z",
+      "error": ""
+    },
+    {
+      "id": "chargeHold",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/chargeHold.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 14,
+        "loop": true,
+        "scale": 0.5008,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 36,
+          "y": -140,
+          "w": 45,
+          "h": 103
+        },
+        "reachPx": 81,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:15:31Z",
+      "error": ""
+    },
+    {
+      "id": "chargeNeutral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 1,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/chargeNeutral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 46,
+          "y": -166,
+          "w": 59,
+          "h": 105
+        },
+        "reachPx": 105,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:10:43Z",
+      "error": ""
+    },
+    {
+      "id": "chargeFwd",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/chargeFwd.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 62,
+          "y": -187,
+          "w": 80,
+          "h": 112
+        },
+        "reachPx": 142,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:11:04Z",
+      "error": ""
+    },
+    {
+      "id": "chargeUp",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 92.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/chargeUp.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 43,
+          "y": -174,
+          "w": 54,
+          "h": 103
+        },
+        "reachPx": 97,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:11:28Z",
+      "error": ""
+    },
+    {
+      "id": "chargeDown",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 1,
+      "qa_score": 94.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/chargeDown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 73,
+          "y": -138,
+          "w": 93,
+          "h": 138
+        },
+        "reachPx": 166,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:12:00Z",
+      "error": ""
+    },
+    {
+      "id": "neutralAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/neutralAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 62,
+          "y": -148,
+          "w": 79,
+          "h": 105
+        },
+        "reachPx": 141,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:12:43Z",
+      "error": ""
+    },
+    {
+      "id": "forwardAir",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/forwardAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 45,
+          "y": -174,
+          "w": 59,
+          "h": 68
+        },
+        "reachPx": 104,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:16:58Z",
+      "error": ""
+    },
+    {
+      "id": "backAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/backAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 47,
+          "y": -151,
+          "w": 60,
+          "h": 103
+        },
+        "reachPx": 107,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:17:17Z",
+      "error": ""
+    },
+    {
+      "id": "upAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 94.0,
+      "issues": [
+        "Slight inconsistencies in prop rendering between frames"
+      ],
+      "output_path": "assets/fighters/britt_v2/upAir.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 4,
+        "hitbox": {
+          "x": 32,
+          "y": -153,
+          "w": 42,
+          "h": 103
+        },
+        "reachPx": 74,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:13:05Z",
+      "error": ""
+    },
+    {
+      "id": "downAir",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/downAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 28,
+          "y": -104,
+          "w": 36,
+          "h": 101
+        },
+        "reachPx": 64,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:13:25Z",
+      "error": ""
+    },
+    {
+      "id": "specialNeutral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/specialNeutral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 56,
+          "y": -172,
+          "w": 71,
+          "h": 62
+        },
+        "reachPx": 127,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:16:01Z",
+      "error": ""
+    },
+    {
+      "id": "specialSide",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/specialSide.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 58,
+          "y": -148,
+          "w": 74,
+          "h": 51
+        },
+        "reachPx": 132,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:16:24Z",
+      "error": ""
+    },
+    {
+      "id": "specialUp",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/specialUp.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 11,
+        "hitbox": {
+          "x": 37,
+          "y": -135,
+          "w": 47,
+          "h": 135
+        },
+        "reachPx": 84,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:09:36Z",
+      "error": ""
+    },
+    {
+      "id": "specialDown",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 92.0,
+      "issues": [
+        "Minor camera drift in scale during the aerial ascent frames."
+      ],
+      "output_path": "assets/fighters/britt_v2/specialDown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 64,
+          "y": -126,
+          "w": 79,
+          "h": 125
+        },
+        "reachPx": 143,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:10:05Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialNeutral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/airSpecialNeutral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 51,
+          "y": -160,
+          "w": 64,
+          "h": 37
+        },
+        "reachPx": 115,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:13:54Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialSide",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/airSpecialSide.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 64,
+          "y": -166,
+          "w": 80,
+          "h": 119
+        },
+        "reachPx": 144,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:14:15Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialUp",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/airSpecialUp.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 37,
+          "y": -203,
+          "w": 47,
+          "h": 55
+        },
+        "reachPx": 84,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:14:30Z",
+      "error": ""
+    },
+    {
+      "id": "airSpecialDown",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/airSpecialDown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 48,
+          "y": -95,
+          "w": 63,
+          "h": 93
+        },
+        "reachPx": 111,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:14:56Z",
+      "error": ""
+    },
+    {
+      "id": "grab",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/grab.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 32,
+          "y": -132,
+          "w": 41,
+          "h": 103
+        },
+        "reachPx": 73,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:15:11Z",
+      "error": ""
+    },
+    {
+      "id": "shieldGrab",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/shieldGrab.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 40,
+          "y": -131,
+          "w": 50,
+          "h": 103
+        },
+        "reachPx": 90,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:24:53Z",
+      "error": ""
+    },
+    {
+      "id": "pummel",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 1,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/pummel.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 26,
+          "y": -132,
+          "w": 32,
+          "h": 103
+        },
+        "reachPx": 58,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:22:34Z",
+      "error": ""
+    },
+    {
+      "id": "forwardThrow",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/forwardThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 39,
+          "y": -138,
+          "w": 51,
+          "h": 103
+        },
+        "reachPx": 90,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:23:06Z",
+      "error": ""
+    },
+    {
+      "id": "backThrow",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/backThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 34,
+          "y": -127,
+          "w": 44,
+          "h": 103
+        },
+        "reachPx": 78,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:23:33Z",
+      "error": ""
+    },
+    {
+      "id": "upThrow",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 92.0,
+      "issues": [
+        "Character gained a camera bag prop not present in reference image."
+      ],
+      "output_path": "assets/fighters/britt_v2/upThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 26,
+          "y": -123,
+          "w": 31,
+          "h": 120
+        },
+        "reachPx": 57,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:23:48Z",
+      "error": ""
+    },
+    {
+      "id": "downThrow",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/downThrow.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 9,
+        "hitbox": {
+          "x": 38,
+          "y": -30,
+          "w": 46,
+          "h": 28
+        },
+        "reachPx": 84,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:24:22Z",
+      "error": ""
+    },
+    {
+      "id": "block",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 1,
+      "qa_score": 96.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/block.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 27,
+          "y": -137,
+          "w": 33,
+          "h": 103
+        },
+        "reachPx": 60,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:18:27Z",
+      "error": ""
+    },
+    {
+      "id": "parry",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [
+        "A camera prop was added which was not in the reference, but framing and scale remain consistent."
+      ],
+      "output_path": "assets/fighters/britt_v2/parry.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.5008,
+        "contactFrame": 4,
+        "hitbox": {
+          "x": 30,
+          "y": -144,
+          "w": 39,
+          "h": 103
+        },
+        "reachPx": 69,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:21:35Z",
+      "error": ""
+    },
+    {
+      "id": "spotDodge",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/spotDodge.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 27,
+          "y": -122,
+          "w": 36,
+          "h": 120
+        },
+        "reachPx": 63,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:20:04Z",
+      "error": ""
+    },
+    {
+      "id": "rollDodge",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/rollDodge.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 35,
+          "y": -88,
+          "w": 44,
+          "h": 88
+        },
+        "reachPx": 79,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:20:37Z",
+      "error": ""
+    },
+    {
+      "id": "airDodge",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/airDodge.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 8,
+        "hitbox": {
+          "x": 36,
+          "y": -122,
+          "w": 44,
+          "h": 121
+        },
+        "reachPx": 80,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:21:16Z",
+      "error": ""
+    },
+    {
+      "id": "burst",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/burst.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 4,
+        "hitbox": {
+          "x": 43,
+          "y": -157,
+          "w": 54,
+          "h": 103
+        },
+        "reachPx": 97,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:22:02Z",
+      "error": ""
+    },
+    {
+      "id": "hitStand",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/hitStand.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 31,
+          "y": -140,
+          "w": 39,
+          "h": 103
+        },
+        "reachPx": 70,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:18:59Z",
+      "error": ""
+    },
+    {
+      "id": "hitAir",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/hitAir.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 36,
+          "y": -103,
+          "w": 45,
+          "h": 52
+        },
+        "reachPx": 81,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:19:36Z",
+      "error": ""
+    },
+    {
+      "id": "grabbed",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 98.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/grabbed.webp",
+      "metadata": {
+        "frames": 6,
+        "fps": 14,
+        "loop": true,
+        "scale": 0.5008,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 26,
+          "y": -80,
+          "w": 33,
+          "h": 62
+        },
+        "reachPx": 59,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:25:59Z",
+      "error": ""
+    },
+    {
+      "id": "dizzy",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [
+        "An unexpected camera strap and camera prop were added which were not in the base reference character sprite."
+      ],
+      "output_path": "assets/fighters/britt_v2/dizzy.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 10,
+        "loop": true,
+        "scale": 0.5723,
+        "contactFrame": 6,
+        "hitbox": {
+          "x": 22,
+          "y": -138,
+          "w": 28,
+          "h": 103
+        },
+        "reachPx": 50,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:26:14Z",
+      "error": ""
+    },
+    {
+      "id": "tripped",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [
+        "A camera accessory unexpectedly appears strapped across the character's body in all frames, which was not present in the reference image."
+      ],
+      "output_path": "assets/fighters/britt_v2/tripped.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 46,
+          "y": -61,
+          "w": 57,
+          "h": 61
+        },
+        "reachPx": 103,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:26:29Z",
+      "error": ""
+    },
+    {
+      "id": "groundBounce",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/groundBounce.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 55,
+          "y": -115,
+          "w": 70,
+          "h": 112
+        },
+        "reachPx": 125,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:25:34Z",
+      "error": ""
+    },
+    {
+      "id": "wallBounce",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/wallBounce.webp",
+      "metadata": {
+        "frames": 8,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 7,
+        "hitbox": {
+          "x": 38,
+          "y": -140,
+          "w": 49,
+          "h": 112
+        },
+        "reachPx": 87,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:30:45Z",
+      "error": ""
+    },
+    {
+      "id": "knockdown",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "needs_review",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 75.0,
+      "issues": [
+        "Added a camera strap and camera body across multiple frames that was not part of the character reference sprite in IMAGE 1."
+      ],
+      "output_path": "assets/fighters/britt_v2/knockdown.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 5,
+        "hitbox": {
+          "x": 70,
+          "y": -139,
+          "w": 89,
+          "h": 103
+        },
+        "reachPx": 159,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:27:52Z",
+      "error": ""
+    },
+    {
+      "id": "flyingSpiral",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 1,
+      "qa_score": 95.0,
+      "issues": [
+        "Minor camera artifact introduced a camera strap with a camera body on some frames unexpectedly."
+      ],
+      "output_path": "assets/fighters/britt_v2/flyingSpiral.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 16,
+        "loop": true,
+        "scale": 0.8585,
+        "contactFrame": 10,
+        "hitbox": {
+          "x": 75,
+          "y": -139,
+          "w": 95,
+          "h": 103
+        },
+        "reachPx": 170,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:29:46Z",
+      "error": ""
+    },
+    {
+      "id": "guardBreak",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 94.0,
+      "issues": [
+        "An unprompted camera bag prop appears across all frames on the character's body."
+      ],
+      "output_path": "assets/fighters/britt_v2/guardBreak.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 12,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 3,
+        "hitbox": {
+          "x": 36,
+          "y": -163,
+          "w": 45,
+          "h": 139
+        },
+        "reachPx": 81,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:28:57Z",
+      "error": ""
+    },
+    {
+      "id": "wakeup",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/wakeup.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 18,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 47,
+          "y": -64,
+          "w": 61,
+          "h": 64
+        },
+        "reachPx": 108,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:28:39Z",
+      "error": ""
+    },
+    {
+      "id": "wakeupAttack",
+      "kind": "move",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 2,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/wakeupAttack.webp",
+      "metadata": {
+        "frames": 10,
+        "fps": 16,
+        "loop": false,
+        "scale": 0.5723,
+        "contactFrame": 1,
+        "hitbox": {
+          "x": 39,
+          "y": -65,
+          "w": 48,
+          "h": 65
+        },
+        "reachPx": 87,
+        "escalated": true
+      },
+      "updated_at": "2027-01-01T00:30:18Z",
+      "error": ""
+    },
+    {
+      "id": "ko",
+      "kind": "move",
+      "tier": "volume",
+      "status": "done",
+      "model_used": "gemini-3.5-flash-lite",
+      "attempts": 1,
+      "repair_attempts": 0,
+      "qa_score": 95.0,
+      "issues": [
+        "A camera prop appears unexpectedly across multiple frames, though it does not interfere with cell boundaries."
+      ],
+      "output_path": "assets/fighters/britt_v2/ko.webp",
+      "metadata": {
+        "frames": 12,
+        "fps": 14,
+        "loop": false,
+        "scale": 0.8585,
+        "contactFrame": 11,
+        "hitbox": {
+          "x": 82,
+          "y": -115,
+          "w": 104,
+          "h": 89
+        },
+        "reachPx": 186,
+        "escalated": false
+      },
+      "updated_at": "2027-01-01T00:28:07Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:main_01",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:40Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:main_02",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:40Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:main_03",
+      "kind": "ultimate_main",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:40Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:supp_01",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:40Z",
+      "error": ""
+    },
+    {
+      "id": "ultimate:supp_02",
+      "kind": "ultimate_supp",
+      "tier": "volume",
+      "status": "pending",
+      "model_used": "",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "",
+      "metadata": {
+        "frames": 12
+      },
+      "updated_at": "2026-12-31T23:58:40Z",
+      "error": ""
+    },
+    {
+      "id": "_ref_sprite",
+      "kind": "ref_sprite",
+      "tier": "likeness",
+      "status": "done",
+      "model_used": "existing",
+      "attempts": 0,
+      "repair_attempts": 0,
+      "qa_score": null,
+      "issues": [],
+      "output_path": "assets/fighters/britt_v2/_ref_sprite.png",
+      "metadata": {},
+      "updated_at": "2027-01-01T00:26:49Z",
+      "error": ""
+    }
+  ]
+}

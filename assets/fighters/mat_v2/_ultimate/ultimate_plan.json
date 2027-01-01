@@ -1,0 +1,71 @@
+{
+  "ultimateName": "Duel of the Fates",
+  "mainSheets": [
+    {
+      "partNumber": 1,
+      "phase": "Opening",
+      "title": "Cool-Dad Activation",
+      "startPose": "Standing casually in neutral combat stance wearing a green dachshund t-shirt, olive backpack, and a stylish baseball cap.",
+      "endPose": "Striking a composed stance with a dual-bladed saber igniting, glowing with vibrant green and red plasma blades.",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Frame 1-3: Mat reaches back calmly with absolute cool-dad energy, touching his olive backpack and adjusting his cap. Frame 4-6: Unclips a metallic hilt from his belt with a casual smirk. Frame 7-9: Thumbs the ignition switch, first end snapping open with a brilliant green plasma blade. Frame 10-12: The opposite end snaps open with a blazing red plasma blade, settling into a wide, confident dual-saber ready stance. High-detail 2D fighting game pixel art / vector clean style, consistent proportions."
+    },
+    {
+      "partNumber": 2,
+      "phase": "Mid-Attack",
+      "title": "Saber Walk-Down Advance",
+      "startPose": "Striking a composed stance with a dual-bladed saber igniting, glowing with vibrant green and red plasma blades.",
+      "endPose": "Mid-stride sweeping cross-slash with the dual-bladed saber, kicking up dust and energy ripples.",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Frame 1-3: Mat begins a slow, intimidating walk-down advance, spinning the dual-bladed green and red saber casually in front of him. Frame 4-6: Stepping forward rhythmically, cap casting a cool shadow over his eyes, exuding peak dad confidence. Frame 7-9: Sudden acceleration, breaking into a brisk dash while keeping the dual blades low to the ground, scraping sparks. Frame 10-12: Leaning into a powerful, momentum-building cross-body slash, green and red light casting vivid reflections on his dachshund shirt and olive backpack."
+    },
+    {
+      "partNumber": 3,
+      "phase": "Escalation",
+      "title": "Furious Juggle Flurry",
+      "startPose": "Mid-stride sweeping cross-slash with the dual-bladed saber, kicking up dust and energy ripples.",
+      "endPose": "Executing an upward aerial launch slash, leaving opponent suspended in a juggle state.",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Frame 1-3: Delivering a blinding-fast series of alternating green and red saber strikes at close quarters. Frame 4-6: Ducking under an imaginary counter with dad-reflex ease, twirling the dual-bladed staff behind his back. Frame 7-9: Launching a rapid vertical tornado spin, lifting the opponent into a helpless juggle state with upward energy arcs. Frame 10-12: Final decisive upward thrust of the dual saber, freezing momentarily in mid-air at the peak of the combo with intense focus."
+    },
+    {
+      "partNumber": 4,
+      "phase": "Finish",
+      "title": "Finisher Aftermath & Recovery",
+      "startPose": "Final decisive upward thrust of the dual saber, freezing momentarily in mid-air at the peak of the combo with intense focus.",
+      "endPose": "Standing casually in neutral combat stance wearing a green dachshund t-shirt, olive backpack, and a stylish baseball cap, dual saber disengaged and clipped back.",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Frame 1-3: Mat descends gracefully, bringing the dual-bladed saber down in a massive X-shaped cross-slash finisher. Frame 4-6: Landing firmly on both feet as a dual green-and-red shockwave ripples outward behind him. Frame 7-9: Smoothly flicking the hilt switches to deactivate the plasma blades with a sharp hiss and fade. Frame 10-12: Re-clipping the hilt to his belt, adjusting his cap with a relaxed smile, returning cleanly to his iconic cool-dad combat stance."
+    }
+  ],
+  "supplements": [
+    {
+      "name": "DualSaberIgnitionVFX",
+      "assetType": "VFX_Overlay",
+      "supplementsPart": "Part01_Opening",
+      "triggerTiming": "Sheet01_Frame07",
+      "howItJoins": "Overlay_Above_Character",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Standalone VFX isolating the plasma ignition sequence. Frame 1-3: Tiny electrical spark burst from hilt emitter. Frame 4-8: Expanding cylindrical green and red laser beams stretching outward with glowing lens flares. Frame 9-12: Stable burning plasma loop with atmospheric heat distortion and floating energy embers."
+    },
+    {
+      "name": "WalkdownGroundSparks",
+      "assetType": "Construct",
+      "supplementsPart": "Part02_MidAttack",
+      "triggerTiming": "Sheet02_Frame04",
+      "howItJoins": "Overlay_Below_Character",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Standalone floor interaction VFX. Frame 1-12: Continuous sequence of sharp orange-red sparks, jagged electrical ground scuffs, and flying dust particles kicking up from the floor as the dual saber drags along the ground during the walk-down."
+    },
+    {
+      "name": "JuggleSlashArcTrails",
+      "assetType": "Beam",
+      "supplementsPart": "Part03_Escalation",
+      "triggerTiming": "Sheet03_Frame01",
+      "howItJoins": "Overlay_Above_Character",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Standalone weapon trail VFX. Frame 1-12: Sweeping dual-colored light trails, one half brilliant emerald green and the other crimson red, leaving lingering crescent motion blur smears and impact flash bursts for the juggle combo."
+    },
+    {
+      "name": "FinisherCrossImpactShockwave",
+      "assetType": "Explosion",
+      "supplementsPart": "Part04_Finish",
+      "triggerTiming": "Sheet04_Frame01",
+      "howItJoins": "Overlay_Behind_Character",
+      "prompt": "Sprite sheet 4x3 landscape layout, 12 frames total. Standalone impact shockwave VFX. Frame 1-2: Initial point-blank circular flash of mixed green and red energy. Frame 3-7: Expanding dual-ring shockwave expanding rapidly outward across the screen floor. Frame 8-12: Fading ripple distortion and rising smoke plumes dissipating into the background."
+    }
+  ]
+}

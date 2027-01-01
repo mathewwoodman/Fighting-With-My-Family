@@ -1,0 +1,71 @@
+{
+  "ultimateName": "The Eras Encore",
+  "mainSheets": [
+    {
+      "partNumber": 1,
+      "phase": "Opening",
+      "title": "Concert Intro Wind-Up",
+      "startPose": "Neutral combat stance wearing red twist-front top, blue jeans, and navy trainers with wavy blonde-brown hair.",
+      "endPose": "Strumming pose pulling an acoustic guitar across her chest with a dramatic wind-up lean.",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game aesthetic, clean linework, vibrant cel-shading. Britt with wavy blonde-brown hair, red twist-front top, blue jeans, navy trainers, stepping forward, reaching behind her back, pulling out an acoustic guitar, tossing a glitter scarf into the air, dramatic stage lighting setup, high fidelity pixel/vector blend."
+    },
+    {
+      "partNumber": 2,
+      "phase": "Mid-Attack",
+      "title": "Glitter Scarf Twirl",
+      "startPose": "Strumming pose pulling an acoustic guitar across her chest with a dramatic wind-up lean.",
+      "endPose": "Mid-twirl holding a shimmering glitter scarf overhead with one hand and the guitar neck with the other.",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game aesthetic, smooth fluid keyframes. Britt in red twist-front top, blue jeans, navy trainers, executing a dynamic 360-degree spin, twirling a long sparkling glitter scarf around her body, hair whipping in the wind, stadium lights sweeping in the background, sharp fighting game silhouettes."
+    },
+    {
+      "partNumber": 3,
+      "phase": "Climax",
+      "title": "Acoustic Shredding Solo",
+      "startPose": "Mid-twirl holding a shimmering glitter scarf overhead with one hand and the guitar neck with the other.",
+      "endPose": "Leaning backward into a violent overhead guitar swing, muscles tensed for the smash.",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game aesthetic, intense action framing. Britt with wavy blonde-brown hair, red twist-front top, blue jeans, navy trainers, shredding aggressively on the acoustic guitar, dynamic motion blur on hands, leaning back deeply, stadium spotlight converging on her position, electric impact aura building up."
+    },
+    {
+      "partNumber": 4,
+      "phase": "Finish",
+      "title": "Guitar Smash Finisher & Recovery",
+      "startPose": "Leaning backward into a violent overhead guitar swing, muscles tensed for the smash.",
+      "endPose": "Returning smoothly to neutral combat stance, flicking dust off her navy trainers with a cool pose.",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game aesthetic, impact recovery phase. Britt smashing the acoustic guitar downward in a massive shockwave, splinter fragments flying, standing up straight, adjusting her red twist-front top, tossing her wavy blonde-brown hair back, settling calmly into her default combat stance."
+    }
+  ],
+  "supplements": [
+    {
+      "name": "Stadium_Spotlights_Overlay",
+      "assetType": "VFX_Overlay",
+      "supplementsPart": "Part01_Opening",
+      "triggerTiming": "Sheet01_Frame01",
+      "howItJoins": "Background_Layer",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game visual effects, isolated on pure black background. Massive concert stadium spotlights panning, rotating, and crossing beams of bright white and cyan light with soft volumetric glow, high contrast."
+    },
+    {
+      "name": "Photographer_Camera_Flashes",
+      "assetType": "VFX_Overlay",
+      "supplementsPart": "Part02_MidAttack",
+      "triggerTiming": "Sheet02_Frame03",
+      "howItJoins": "Overlay_Above_Character",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game visual effects, isolated on pure black background. Rapid succession of bright camera flash bursts, lens flares, sparkling starbursts, and photographic shutter click bloom effects popping across the screen."
+    },
+    {
+      "name": "Glitter_Scarf_Particles",
+      "assetType": "Projectile",
+      "supplementsPart": "Part02_MidAttack",
+      "triggerTiming": "Sheet02_Frame01",
+      "howItJoins": "Overlay_Above_Character",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game visual effects, isolated on pure black background. Swirling loops of holographic glitter, golden confetti, and shimmering fabric trails moving in a dynamic helical arc."
+    },
+    {
+      "name": "Acoustic_Guitar_Smash_Shockwave",
+      "assetType": "Explosion",
+      "supplementsPart": "Part04_Finish",
+      "triggerTiming": "Sheet04_Frame02",
+      "howItJoins": "Overlay_Above_Character",
+      "prompt": "Sprite sheet 4x3 landscape layout containing 12 animation frames. 2D fighting game visual effects, isolated on pure black background. Massive ground impact shockwave ring expanding outward, wooden acoustic guitar splinters flying in slow motion, musical note debris, and explosive dust clouds."
+    }
+  ]
+}
