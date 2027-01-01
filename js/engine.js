@@ -1,9 +1,9 @@
 // Deterministic 60Hz Street Fighter combat engine & Canvas renderer
 
-import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20261231g';
-import { assets } from './sprites.js?v=20261231g';
-import { sound } from './audio.js?v=20261231g';
-import { FighterAI } from './ai.js?v=20261231g';
+import { GAME_CONFIG, STAGES, FIGHTERS, getMoveData, getExMoveData, getDirectionalSpecialKey, getChargeFlavor } from './data.js?v=20270101a';
+import { assets } from './sprites.js?v=20270101a';
+import { sound } from './audio.js?v=20270101a';
+import { FighterAI } from './ai.js?v=20270101a';
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -155,6 +155,54 @@ class Fighter {
       turnAround: 'idle',
       otgStomp: 'crouchKick',
       special2_part2: 'special2',
+      // Smash V2 <-> legacy bidirectional aliases (so rebuilt V2 fighters use new sheets automatically!)
+      lightPunch: 'jabCombo',
+      heavyPunch: 'sideTilt',
+      lightKick: 'sideTilt',
+      heavyKick: 'dashAttack',
+      crouchPunch: 'downTilt',
+      crouchKick: 'downTilt',
+      airPunch: 'neutralAir',
+      airAttack: 'forwardAir',
+      airKickForward: 'forwardAir',
+      airKickBack: 'backAir',
+      special1: 'specialNeutral',
+      special2: 'specialSide',
+      dashForward: 'run',
+      crouchBlock: 'block',
+      hitCrouch: 'hitStand',
+      hitAirFront: 'hitAir',
+      hitAirBack: 'hitAir',
+      selectIdle: 'idle',
+      throw: 'forwardThrow',
+      jabCombo: 'lightPunch',
+      dashAttack: 'heavyKick',
+      sideTilt: 'lightKick',
+      upTilt: 'heavyPunch',
+      downTilt: 'crouchKick',
+      neutralAir: 'airPunch',
+      forwardAir: 'airKickForward',
+      backAir: 'airKickBack',
+      upAir: 'airPunch',
+      downAir: 'airKickForward',
+      airSpecialNeutral: 'specialNeutral',
+      airSpecialSide: 'specialSide',
+      airSpecialUp: 'specialUp',
+      airSpecialDown: 'specialDown',
+      doubleJump: 'flipForward',
+      fastFall: 'jump',
+      grab: 'throw',
+      shieldGrab: 'grab',
+      pummel: 'jabCombo',
+      forwardThrow: 'throw',
+      backThrow: 'throw',
+      upThrow: 'throw',
+      downThrow: 'throw',
+      grabbed: 'hitAir',
+      dizzy: 'guardBreak',
+      tripped: 'knockdown',
+      groundBounce: 'knockdown',
+      wallBounce: 'hitAir',
     };
     const imgs = assets.getFighterAssets(this.def.id)?.images;
     const seen = new Set([key]);
@@ -1075,7 +1123,7 @@ export class FightingEngine {
     const tryList = ['super', 's1', 'throw', 'atk'];
     for (const a of tryList) {
       if (inp.peek(a)) {
-        const airborneOk = a === 'atk';
+        const airborneOk = a === 'atk' || a === 's1';
         const canBufferNow = f.canAct || (f.isAttacking && f.hasHitCurrentMove) || (!f.grounded && airborneOk);
         if (canBufferNow) {
           inp.consume(a);
@@ -1117,37 +1165,33 @@ export class FightingEngine {
     if (action === 'throw') return 'throw';
     if (!f.grounded) {
       if (action === 'atk') {
-        if (dirs.back) {
-          f._airMoveDir = 'back';
-          return 'airAttack';
-        }
-        if (dirs.forward) {
-          f._airMoveDir = 'forward';
-          return 'airAttack';
-        }
+        if (dirs.up) { f._airMoveDir = 'up'; return 'upAir'; }
+        if (dirs.down) { f._airMoveDir = 'down'; return 'downAir'; }
+        if (dirs.back) { f._airMoveDir = 'back'; return 'backAir'; }
+        if (dirs.forward) { f._airMoveDir = 'forward'; return 'forwardAir'; }
         f._airMoveDir = 'neutral';
-        const fAssets = assets.getFighterAssets(f.def.id);
-        if (getMoveData(f.def, 'airPunch') && fAssets?.images?.airPunch) {
-          return 'airPunch';
-        }
+        return 'neutralAir';
       }
       return 'airAttack';
     }
     if (action === 'atk') {
+      // Running Dash Attack when attacking mid-sprint!
+      if (f.state === 'dashForward') return 'dashAttack';
       const chaining = f.state === 'attack' && f.hasHitCurrentMove;
+      if (dirs.up) return 'upTilt';
       if (dirs.down) {
-        return (chaining && f.currentMoveKey === 'crouchPunch') ? 'crouchKick' : 'crouchPunch';
+        return (chaining && f.currentMoveKey === 'downTilt') ? 'crouchKick' : 'downTilt';
       }
       if (dirs.forward || dirs.back) {
-        return (chaining && f.currentMoveKey === 'lightKick') ? 'heavyKick' : 'lightKick';
+        return (chaining && f.currentMoveKey === 'sideTilt') ? 'heavyKick' : 'sideTilt';
       }
-      // Neutral 1-button mixup chain: LP -> LK -> HP -> HK!
+      // Smash 3-hit neutral jab -> combo into tilt finisher!
       if (chaining) {
-        if (f.currentMoveKey === 'lightPunch') return 'lightKick';
-        if (f.currentMoveKey === 'lightKick') return 'heavyPunch';
+        if (f.currentMoveKey === 'jabCombo' || f.currentMoveKey === 'lightPunch') return 'sideTilt';
+        if (f.currentMoveKey === 'sideTilt' || f.currentMoveKey === 'lightKick') return 'upTilt';
         if (f.currentMoveKey === 'heavyPunch') return 'heavyKick';
       }
-      return 'lightPunch';
+      return 'jabCombo';
     }
     if (dirs.down) {
       if (action === 'lp' || action === 'hp') return 'crouchPunch';
@@ -1299,17 +1343,19 @@ export class FightingEngine {
       // Fast-fall: tap Down while falling for a crisp heavier descent
       if (f.state === 'jump' && f.vy > 0 && ctrl.downTap && !f.fastFalling) {
         f.fastFalling = true;
-        f.vy = Math.max(f.vy, 720);
+        f.vy = Math.max(f.vy, 760);
+        if (assets.getFighterAssets(f.def.id)?.images?.fastFall) f.setAnim('fastFall', true);
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 80, r: 22, vr: 9, life: 9, maxLife: 9, color: '#e2e8f0' });
       }
       const airJumpPressed = !!(ctrl.jumpTap || ctrl.upTap);
       if (f.def.doubleJump && f.airJumpsLeft > 0 && airJumpPressed) {
         f.airJumpsLeft--;
         f.fastFalling = false;
-        f.vy = -850;
-        if (dirs.forward) { f.vx = f.facing * f.def.jumpSpeedX * 0.96; f.jumpType = 'forward'; f.setAnim('flipForward', true); }
-        else if (dirs.back) { f.vx = -f.facing * f.def.jumpSpeedX * 0.85; f.jumpType = 'back'; f.setAnim('flipBack', true); }
-        else { f.jumpType = 'neutral'; f.setAnim('jump', true); }
+        f.vy = f.def.id === 'robin' ? -880 : -820;
+        const hasDJ = !!assets.getFighterAssets(f.def.id)?.images?.doubleJump;
+        if (dirs.forward) { f.vx = f.facing * f.def.jumpSpeedX * 0.96; f.jumpType = 'forward'; f.setAnim(hasDJ ? 'doubleJump' : 'flipForward', true); }
+        else if (dirs.back) { f.vx = -f.facing * f.def.jumpSpeedX * 0.85; f.jumpType = 'back'; f.setAnim(hasDJ ? 'doubleJump' : 'flipBack', true); }
+        else { f.jumpType = 'neutral'; f.setAnim(hasDJ ? 'doubleJump' : 'jump', true); }
         f.state = 'jump';
         this.particles.push({ kind: 'ring', x: f.x, y: f.y - 20, r: 34, vr: 10, life: 12, maxLife: 12, color: '#7dd3fc' });
         this.spawnCallout(f.x, f.y - 220, '2× JUMP!', '#7dd3fc', 0.88);
@@ -1332,12 +1378,36 @@ export class FightingEngine {
       }
     }
 
-    // Air attack
+    // All 5 Smash V2 Air Attacks + All 4 Air Specials with authentic stage movement!
     if (!f.grounded && f.state === 'jump' && action && action !== 'throw') {
       const moveKey = this.resolveActionKey(f, action, dirs);
-      if (moveKey === 'airAttack' || moveKey === 'airPunch') {
+      const isAirNormal = ['neutralAir', 'forwardAir', 'backAir', 'upAir', 'downAir', 'airAttack', 'airPunch'].includes(moveKey);
+      if (isAirNormal) {
         f.startMove(moveKey);
+        return;
       }
+      if (action === 's1' && moveKey && this.canCastNormalProjectile(f, moveKey, wantEX) && f.startMove(moveKey, wantEX, chargeDir)) {
+        const airKey = dirs.up ? 'airSpecialUp' : dirs.down ? 'airSpecialDown' : (dirs.forward || dirs.back) ? 'airSpecialSide' : 'airSpecialNeutral';
+        if (assets.getFighterAssets(f.def.id)?.images?.[airKey]) f.setAnim(airKey, true);
+        // Authentic fighter-specific mid-air movement physics!
+        if (f.def.id === 'mat' && dirs.up) { f.vy = -720; f.vx = f.facing * 240; }
+        else if (f.def.id === 'britt' && (dirs.forward || dirs.back)) { f.vy = Math.min(f.vy, 18); f.vx *= 0.35; } // Camera Flash floating stall!
+        else if (f.def.id === 'britt' && dirs.up) { f.vy = -760; f.vx = -f.facing * 210; } // Glitter scarf retreat tornado!
+        else if (f.def.id === 'dale' && dirs.down) { f.vy = 980; f.vx = 0; } // Bowser-style instant meteor belly-slam!
+        else if (f.def.id === 'janice' && dirs.up) { f.vy = -660; f.vx = -f.facing * 260; } // Champagne-rocket cork lift!
+        else if (f.def.id === 'amelia' && (dirs.forward || dirs.back)) { f.vx = f.facing * 680; f.vy = -120; } // Hairdryer jetpack glide!
+        else if (f.def.id === 'amelia' && dirs.up) { f.vy = -620; f.vx = (dirs.forward ? f.facing : dirs.back ? -f.facing : 0) * 320; } // Steerable helicopter mixer!
+        else if (f.def.id === 'robin' && (dirs.forward || dirs.back)) { f.vx = f.facing * 620; f.vy = 320; } // Diving air slide tackle!
+        if (f.currentMove?.isEX) this.triggerExBurst(f);
+        return;
+      }
+      return;
+    }
+
+    // Running Dash Attack directly out of a forward sprint!
+    if (f.grounded && f.state === 'dashForward' && action === 'atk') {
+      f.startMove('dashAttack');
+      f.vx = f.facing * 380;
       return;
     }
 
@@ -1471,7 +1541,7 @@ export class FightingEngine {
       f.upGraceTimer = 0;
       f.state = dash > 0 ? 'dashForward' : 'dashBack';
       f.dashTimer = 14;
-      const dashSpd = f.gear2Timer > 0 ? Math.round(690 * 1.15) : 690;
+      const dashSpd = f.gear2Timer > 0 ? Math.round(690 * 1.25) : 690;
       f.vx = f.facing * dash * dashSpd;
       f.setAnim(dash > 0 ? 'dashForward' : 'dashBack', true);
       if (dash < 0) f.invulnTimer = 8;
@@ -1537,7 +1607,7 @@ export class FightingEngine {
     f.crouching = false;
 
     // Walk forward / back (boosted +15% during Gear 2, slowed 24% after stepping on LEGO!)
-    const g2Spd = f.gear2Timer > 0 ? 1.15 : 1;
+    const g2Spd = f.gear2Timer > 0 ? 1.25 : 1;
     const slowMult = f.slowTimer > 0 ? 0.76 : 1;
     if (dirs.forward) {
       f.vx = f.facing * f.def.walkForwardSpeed * g2Spd * slowMult;
@@ -1640,7 +1710,8 @@ export class FightingEngine {
     defender.vx = 0;
     defender.vy = 0;
     defender.hiddenForBakedThrow = false;
-    defender.setAnim('hitAir', true);
+    const defImgs = assets.getFighterAssets(defender.def.id)?.images;
+    defender.setAnim(defImgs?.grabbed ? 'grabbed' : 'hitAir', true);
 
     const clampX = (x) => Math.max(this.stageLeft + 24, Math.min(this.stageRight - 24, x));
     let throwLabel;
@@ -2010,7 +2081,9 @@ export class FightingEngine {
         f.grounded = false;
         f.crouching = false;
         f.fastFalling = false;
-        f.vy = f.def.jumpVel;
+        const jInp = f.isCpu ? null : (f.slot === 1 ? this.input.p1 : this.input.p2);
+        const isShortHop = !f.isCpu && jInp && !jInp.pressed.jump;
+        f.vy = isShortHop ? Math.round(f.def.jumpVel * 0.72) : f.def.jumpVel;
         if (jDirs.forward) {
           f.vx = f.facing * f.def.jumpSpeedX;
           f.jumpType = 'forward';
@@ -5219,6 +5292,7 @@ export class FightingEngine {
           pr.kind === 'cricketBall' ? '#ef4444' :
           pr.kind === 'briefcase' ? '#d97706' :
           pr.kind === 'paniniSticker' ? '#facc15' :
+          pr.kind === 'vinyl' ? '#facc15' :
           pr.kind === 'anchor' ? '#94a3b8' :
           pr.kind === 'fishingHook' ? '#38bdf8' :
           '#fde047';
@@ -6452,7 +6526,7 @@ export class FightingEngine {
       dmg *= Math.max(0.50, 1 - (attacker.projSpamCount - 2) * 0.15);
     }
     if (attacker.gear2Timer > 0 && !isSuperMove) {
-      dmg *= 1.08;
+      dmg *= 1.20;
     }
     if (move.sweetSpotDist && Math.abs(attacker.x - defender.x) >= move.sweetSpotDist) {
       dmg = Math.round(dmg * (move.sweetSpotMult || 1.32));
@@ -6479,17 +6553,19 @@ export class FightingEngine {
 
     this.applyDamage(attacker, defender, finalDmg, move.hitstop || 6, false);
 
-    // Hit reaction & knockback + ALL 21 unique directional charged attack flavors!
+    // Hit reaction & knockback + ALL 21 unique directional charged attack flavors + Smash V2 HP-scaled launch!
     const atWall = defender.x <= this.stageLeft + 18 || defender.x >= this.stageRight - 18;
     const isSpiral = charge >= 0.35;
     const isVerticalSpiral = isSpiral && attacker.chargeDir === 'up';
+    const hpMissingRatio = Math.max(0, Math.min(1, 1 - (defender.hp / Math.max(1, defender.def.maxHp))));
+    const smashKbScale = 1 + hpMissingRatio * 0.42; // Early combos stay tight; low HP launches farther like Smash!
     const cFlavor = isSpiral ? getChargeFlavor(attacker.def, attacker.chargeDir || 'fwd') : null;
     if ((isSpiral || move.wallBounce || cFlavor?.wallBounce) && !isVerticalSpiral && !defender.wallBounceUsed && cFlavor?.suctionKb === undefined) {
       defender.pendingWallBounce = true;
     }
     let kb = isVerticalSpiral
       ? Math.round(55 + charge * 45)
-      : (isSpiral ? Math.round(780 + charge * 320) : (move.knockback ?? 260));
+      : (isSpiral ? Math.round((780 + charge * 320) * smashKbScale) : Math.round((move.knockback ?? 260) * smashKbScale));
     if (cFlavor) {
       if (cFlavor.suctionKb !== undefined) kb = cFlavor.suctionKb;
       else if (cFlavor.extraKb && !isVerticalSpiral) kb += cFlavor.extraKb;
@@ -6553,6 +6629,21 @@ export class FightingEngine {
         kind: 'ring', x: impactX, y: impactY, r: 52,
         vr: 12, life: 16, maxLife: 16, color: cFlavor?.color || (isVerticalSpiral ? '#38bdf8' : '#f97316'),
       });
+    } else if (move.meteorSpike && !defender.grounded) {
+      // Smash V2 Down-Air meteor spike straight into turf bounce!
+      defender.vy = Math.max(760, move.launchY || 760);
+      defender.grounded = false;
+      defender.spiralTimer = 0;
+      defender.spiralMode = null;
+      this.spawnCallout(impactX, impactY - 105, 'SPIKE!', '#f43f5e', 1.24);
+      const defAssets = assets.getFighterAssets(defender.def.id);
+      defender.setAnim(defAssets?.images?.groundBounce ? 'groundBounce' : 'hitAir', true);
+    } else if (move.tripTarget && defender.grounded && assets.getFighterAssets(defender.def.id)?.images?.tripped) {
+      defender.vy = move.launchY || -440;
+      defender.grounded = false;
+      defender.spiralTimer = 0;
+      defender.spiralMode = null;
+      defender.setAnim('tripped', true);
     } else if (isOTG || move.launchY || !defender.grounded || move.knockdown) {
       defender.spiralTimer = 0;
       defender.spiralAngle = 0;
@@ -10742,6 +10833,43 @@ export class FightingEngine {
         ctx.fillRect(-22,-10,36,18); ctx.strokeRect(-22,-10,36,18);
         ctx.fillStyle = '#fef08a'; ctx.fillRect(-16,-4,24,6);
       }
+    } else if (pr.kind === 'vinyl') {
+      ctx.rotate(pr.rot * 2.1);
+      // Pink glitter boomerang ring
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.75)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 1.45);
+      ctx.stroke();
+      // Gleaming gold vinyl disc
+      const vGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, 26);
+      vGrad.addColorStop(0, '#fef9c3');
+      vGrad.addColorStop(0.55, '#facc15');
+      vGrad.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = vGrad;
+      ctx.strokeStyle = '#713f12';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Subtle record grooves
+      ctx.strokeStyle = 'rgba(113, 63, 18, 0.45)';
+      ctx.lineWidth = 1.4;
+      for (const gr of [15, 20]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, gr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Pink Eras center label + spindle hole
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
     } else if (pr.kind === 'anchor') {
       ctx.rotate(pr.rot * 1.3);
       const s = 1.25;

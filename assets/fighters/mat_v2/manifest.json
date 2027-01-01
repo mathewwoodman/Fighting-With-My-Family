@@ -8,7 +8,7 @@
   "baselineY": 224,
   "animations": {
     "idle": {
-      "src": "assets/fighters/mat/idle.webp",
+      "src": "assets/fighters/mat_v2/idle.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -28,7 +28,7 @@
       "qaScore": 96
     },
     "crouch": {
-      "src": "assets/fighters/mat/crouch.webp",
+      "src": "assets/fighters/mat_v2/crouch.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -48,7 +48,7 @@
       "qaScore": 98
     },
     "specialUp": {
-      "src": "assets/fighters/mat/specialUp.webp",
+      "src": "assets/fighters/mat_v2/specialUp.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -69,7 +69,7 @@
       "scaleWarning": "body looks too small (0.70x expected standing size \u2014 possible weapon shrink)"
     },
     "chargeUp": {
-      "src": "assets/fighters/mat/chargeUp.webp",
+      "src": "assets/fighters/mat_v2/chargeUp.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -89,7 +89,7 @@
       "qaScore": 95
     },
     "selectConfirm": {
-      "src": "assets/fighters/mat/selectConfirm.webp",
+      "src": "assets/fighters/mat_v2/selectConfirm.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -109,7 +109,7 @@
       "qaScore": 95
     },
     "intro": {
-      "src": "assets/fighters/mat/intro.webp",
+      "src": "assets/fighters/mat_v2/intro.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -129,7 +129,7 @@
       "qaScore": 92
     },
     "taunt": {
-      "src": "assets/fighters/mat/taunt.webp",
+      "src": "assets/fighters/mat_v2/taunt.webp",
       "frames": 10,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -149,7 +149,7 @@
       "qaScore": 98
     },
     "victory": {
-      "src": "assets/fighters/mat/victory.webp",
+      "src": "assets/fighters/mat_v2/victory.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -169,7 +169,7 @@
       "qaScore": 95
     },
     "walkForward": {
-      "src": "assets/fighters/mat/walkForward.webp",
+      "src": "assets/fighters/mat_v2/walkForward.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -189,7 +189,7 @@
       "qaScore": 95
     },
     "walkBack": {
-      "src": "assets/fighters/mat/walkBack.webp",
+      "src": "assets/fighters/mat_v2/walkBack.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -209,7 +209,7 @@
       "qaScore": 96
     },
     "run": {
-      "src": "assets/fighters/mat/run.webp",
+      "src": "assets/fighters/mat_v2/run.webp",
       "frames": 8,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -229,7 +229,7 @@
       "qaScore": 95
     },
     "dashBack": {
-      "src": "assets/fighters/mat/dashBack.webp",
+      "src": "assets/fighters/mat_v2/dashBack.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -249,7 +249,7 @@
       "qaScore": 95
     },
     "turnAround": {
-      "src": "assets/fighters/mat/turnAround.webp",
+      "src": "assets/fighters/mat_v2/turnAround.webp",
       "frames": 4,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -269,7 +269,7 @@
       "qaScore": 95
     },
     "jump": {
-      "src": "assets/fighters/mat/jump.webp",
+      "src": "assets/fighters/mat_v2/jump.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -289,7 +289,7 @@
       "qaScore": 95
     },
     "doubleJump": {
-      "src": "assets/fighters/mat/doubleJump.webp",
+      "src": "assets/fighters/mat_v2/doubleJump.webp",
       "frames": 8,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -309,7 +309,7 @@
       "qaScore": 95
     },
     "land": {
-      "src": "assets/fighters/mat/land.webp",
+      "src": "assets/fighters/mat_v2/land.webp",
       "frames": 4,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -329,7 +329,7 @@
       "qaScore": 95
     },
     "fastFall": {
-      "src": "assets/fighters/mat/fastFall.webp",
+      "src": "assets/fighters/mat_v2/fastFall.webp",
       "frames": 6,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -349,7 +349,7 @@
       "qaScore": 95
     },
     "flipForward": {
-      "src": "assets/fighters/mat/flipForward.webp",
+      "src": "assets/fighters/mat_v2/flipForward.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -370,7 +370,7 @@
       "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
     },
     "flipBack": {
-      "src": "assets/fighters/mat/flipBack.webp",
+      "src": "assets/fighters/mat_v2/flipBack.webp",
       "frames": 10,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -391,7 +391,7 @@
       "scaleWarning": "body looks too small (0.69x expected standing size \u2014 possible weapon shrink)"
     },
     "jabCombo": {
-      "src": "assets/fighters/mat/jabCombo.webp",
+      "src": "assets/fighters/mat_v2/jabCombo.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -411,7 +411,7 @@
       "qaScore": 95
     },
     "dashAttack": {
-      "src": "assets/fighters/mat/dashAttack.webp",
+      "src": "assets/fighters/mat_v2/dashAttack.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -431,7 +431,7 @@
       "qaScore": 98
     },
     "sideTilt": {
-      "src": "assets/fighters/mat/sideTilt.webp",
+      "src": "assets/fighters/mat_v2/sideTilt.webp",
       "frames": 10,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -451,7 +451,7 @@
       "qaScore": 95
     },
     "upTilt": {
-      "src": "assets/fighters/mat/upTilt.webp",
+      "src": "assets/fighters/mat_v2/upTilt.webp",
       "frames": 10,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -471,7 +471,7 @@
       "qaScore": 95
     },
     "downTilt": {
-      "src": "assets/fighters/mat/downTilt.webp",
+      "src": "assets/fighters/mat_v2/downTilt.webp",
       "frames": 10,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -491,7 +491,7 @@
       "qaScore": 98
     },
     "chargeHold": {
-      "src": "assets/fighters/mat/chargeHold.webp",
+      "src": "assets/fighters/mat_v2/chargeHold.webp",
       "frames": 6,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -511,7 +511,7 @@
       "qaScore": 95
     },
     "chargeNeutral": {
-      "src": "assets/fighters/mat/chargeNeutral.webp",
+      "src": "assets/fighters/mat_v2/chargeNeutral.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -531,7 +531,7 @@
       "qaScore": 95
     },
     "chargeFwd": {
-      "src": "assets/fighters/mat/chargeFwd.webp",
+      "src": "assets/fighters/mat_v2/chargeFwd.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -552,7 +552,7 @@
       "scaleWarning": "body looks too small (0.70x expected standing size \u2014 possible weapon shrink)"
     },
     "chargeDown": {
-      "src": "assets/fighters/mat/chargeDown.webp",
+      "src": "assets/fighters/mat_v2/chargeDown.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -572,7 +572,7 @@
       "qaScore": 98
     },
     "neutralAir": {
-      "src": "assets/fighters/mat/neutralAir.webp",
+      "src": "assets/fighters/mat_v2/neutralAir.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -593,7 +593,7 @@
       "scaleWarning": "body looks too small (0.72x expected standing size \u2014 possible weapon shrink)"
     },
     "block": {
-      "src": "assets/fighters/mat/block.webp",
+      "src": "assets/fighters/mat_v2/block.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -613,7 +613,7 @@
       "qaScore": 96
     },
     "specialDown": {
-      "src": "assets/fighters/mat/specialDown.webp",
+      "src": "assets/fighters/mat_v2/specialDown.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -634,7 +634,7 @@
       "scaleWarning": "body looks too small (0.69x expected standing size \u2014 possible weapon shrink)"
     },
     "parry": {
-      "src": "assets/fighters/mat/parry.webp",
+      "src": "assets/fighters/mat_v2/parry.webp",
       "frames": 6,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -654,7 +654,7 @@
       "qaScore": 98
     },
     "upAir": {
-      "src": "assets/fighters/mat/upAir.webp",
+      "src": "assets/fighters/mat_v2/upAir.webp",
       "frames": 10,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -675,7 +675,7 @@
       "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
     },
     "downAir": {
-      "src": "assets/fighters/mat/downAir.webp",
+      "src": "assets/fighters/mat_v2/downAir.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -695,7 +695,7 @@
       "qaScore": 95
     },
     "airSpecialNeutral": {
-      "src": "assets/fighters/mat/airSpecialNeutral.webp",
+      "src": "assets/fighters/mat_v2/airSpecialNeutral.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -715,7 +715,7 @@
       "qaScore": 98
     },
     "airSpecialSide": {
-      "src": "assets/fighters/mat/airSpecialSide.webp",
+      "src": "assets/fighters/mat_v2/airSpecialSide.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -736,7 +736,7 @@
       "scaleWarning": "body looks too small (0.62x expected standing size \u2014 possible weapon shrink)"
     },
     "airSpecialUp": {
-      "src": "assets/fighters/mat/airSpecialUp.webp",
+      "src": "assets/fighters/mat_v2/airSpecialUp.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -756,7 +756,7 @@
       "qaScore": 95
     },
     "airSpecialDown": {
-      "src": "assets/fighters/mat/airSpecialDown.webp",
+      "src": "assets/fighters/mat_v2/airSpecialDown.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -777,7 +777,7 @@
       "scaleWarning": "body looks too small (0.65x expected standing size \u2014 possible weapon shrink)"
     },
     "pummel": {
-      "src": "assets/fighters/mat/pummel.webp",
+      "src": "assets/fighters/mat_v2/pummel.webp",
       "frames": 8,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -797,7 +797,7 @@
       "qaScore": 95
     },
     "forwardThrow": {
-      "src": "assets/fighters/mat/forwardThrow.webp",
+      "src": "assets/fighters/mat_v2/forwardThrow.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -817,7 +817,7 @@
       "qaScore": 100
     },
     "backThrow": {
-      "src": "assets/fighters/mat/backThrow.webp",
+      "src": "assets/fighters/mat_v2/backThrow.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -837,7 +837,7 @@
       "qaScore": 95
     },
     "upThrow": {
-      "src": "assets/fighters/mat/upThrow.webp",
+      "src": "assets/fighters/mat_v2/upThrow.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -857,7 +857,7 @@
       "qaScore": 95
     },
     "downThrow": {
-      "src": "assets/fighters/mat/downThrow.webp",
+      "src": "assets/fighters/mat_v2/downThrow.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -877,7 +877,7 @@
       "qaScore": 98
     },
     "shieldGrab": {
-      "src": "assets/fighters/mat/shieldGrab.webp",
+      "src": "assets/fighters/mat_v2/shieldGrab.webp",
       "frames": 8,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -897,7 +897,7 @@
       "qaScore": 95
     },
     "grab": {
-      "src": "assets/fighters/mat/grab.webp",
+      "src": "assets/fighters/mat_v2/grab.webp",
       "frames": 8,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -917,7 +917,7 @@
       "qaScore": 100
     },
     "specialNeutral": {
-      "src": "assets/fighters/mat/specialNeutral.webp",
+      "src": "assets/fighters/mat_v2/specialNeutral.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -937,7 +937,7 @@
       "qaScore": 95
     },
     "specialSide": {
-      "src": "assets/fighters/mat/specialSide.webp",
+      "src": "assets/fighters/mat_v2/specialSide.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -958,7 +958,7 @@
       "scaleWarning": "body looks too small (0.70x expected standing size \u2014 possible weapon shrink)"
     },
     "forwardAir": {
-      "src": "assets/fighters/mat/forwardAir.webp",
+      "src": "assets/fighters/mat_v2/forwardAir.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -979,7 +979,7 @@
       "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
     },
     "backAir": {
-      "src": "assets/fighters/mat/backAir.webp",
+      "src": "assets/fighters/mat_v2/backAir.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1000,7 +1000,7 @@
       "scaleWarning": "body looks too small (0.68x expected standing size \u2014 possible weapon shrink)"
     },
     "hitStand": {
-      "src": "assets/fighters/mat/hitStand.webp",
+      "src": "assets/fighters/mat_v2/hitStand.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1020,7 +1020,7 @@
       "qaScore": 98
     },
     "hitAir": {
-      "src": "assets/fighters/mat/hitAir.webp",
+      "src": "assets/fighters/mat_v2/hitAir.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1041,7 +1041,7 @@
       "scaleWarning": "body looks too small (0.72x expected standing size \u2014 possible weapon shrink)"
     },
     "knockdown": {
-      "src": "assets/fighters/mat/knockdown.webp",
+      "src": "assets/fighters/mat_v2/knockdown.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1061,7 +1061,7 @@
       "qaScore": 95
     },
     "ko": {
-      "src": "assets/fighters/mat/ko.webp",
+      "src": "assets/fighters/mat_v2/ko.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1081,7 +1081,7 @@
       "qaScore": 98
     },
     "spotDodge": {
-      "src": "assets/fighters/mat/spotDodge.webp",
+      "src": "assets/fighters/mat_v2/spotDodge.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1101,7 +1101,7 @@
       "qaScore": 96
     },
     "rollDodge": {
-      "src": "assets/fighters/mat/rollDodge.webp",
+      "src": "assets/fighters/mat_v2/rollDodge.webp",
       "frames": 11,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1121,7 +1121,7 @@
       "qaScore": 98
     },
     "airDodge": {
-      "src": "assets/fighters/mat/airDodge.webp",
+      "src": "assets/fighters/mat_v2/airDodge.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1142,7 +1142,7 @@
       "scaleWarning": "body looks too small (0.71x expected standing size \u2014 possible weapon shrink)"
     },
     "wakeup": {
-      "src": "assets/fighters/mat/wakeup.webp",
+      "src": "assets/fighters/mat_v2/wakeup.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1162,7 +1162,7 @@
       "qaScore": 98
     },
     "guardBreak": {
-      "src": "assets/fighters/mat/guardBreak.webp",
+      "src": "assets/fighters/mat_v2/guardBreak.webp",
       "frames": 12,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1182,7 +1182,7 @@
       "qaScore": 95
     },
     "flyingSpiral": {
-      "src": "assets/fighters/mat/flyingSpiral.webp",
+      "src": "assets/fighters/mat_v2/flyingSpiral.webp",
       "frames": 12,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1202,7 +1202,7 @@
       "qaScore": 98
     },
     "wakeupAttack": {
-      "src": "assets/fighters/mat/wakeupAttack.webp",
+      "src": "assets/fighters/mat_v2/wakeupAttack.webp",
       "frames": 7,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1222,7 +1222,7 @@
       "qaScore": 98
     },
     "burst": {
-      "src": "assets/fighters/mat/burst.webp",
+      "src": "assets/fighters/mat_v2/burst.webp",
       "frames": 8,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1242,7 +1242,7 @@
       "qaScore": 95
     },
     "groundBounce": {
-      "src": "assets/fighters/mat/groundBounce.webp",
+      "src": "assets/fighters/mat_v2/groundBounce.webp",
       "frames": 8,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1263,7 +1263,7 @@
       "scaleWarning": "body looks too small (0.41x expected standing size \u2014 possible weapon shrink)"
     },
     "wallBounce": {
-      "src": "assets/fighters/mat/wallBounce.webp",
+      "src": "assets/fighters/mat_v2/wallBounce.webp",
       "frames": 8,
       "cellWidth": 384,
       "cellHeight": 320,
@@ -1284,7 +1284,7 @@
       "scaleWarning": "body looks too small (0.54x expected standing size \u2014 possible weapon shrink)"
     },
     "grabbed": {
-      "src": "assets/fighters/mat/grabbed.webp",
+      "src": "assets/fighters/mat_v2/grabbed.webp",
       "frames": 6,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1304,7 +1304,7 @@
       "qaScore": 98
     },
     "dizzy": {
-      "src": "assets/fighters/mat/dizzy.webp",
+      "src": "assets/fighters/mat_v2/dizzy.webp",
       "frames": 8,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1324,7 +1324,7 @@
       "qaScore": 95
     },
     "tripped": {
-      "src": "assets/fighters/mat/tripped.webp",
+      "src": "assets/fighters/mat_v2/tripped.webp",
       "frames": 8,
       "cellWidth": 280,
       "cellHeight": 240,
@@ -1342,6 +1342,50 @@
       },
       "tier": "volume",
       "qaScore": 96
+    },
+    "super_v2_1": {
+      "src": "assets/fighters/mat_v2/super_v2_1.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.7764
+    },
+    "super_v2_2": {
+      "src": "assets/fighters/mat_v2/super_v2_2.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.7764
+    },
+    "super_v2_3": {
+      "src": "assets/fighters/mat_v2/super_v2_3.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.7764
+    },
+    "super_v2_4": {
+      "src": "assets/fighters/mat_v2/super_v2_4.webp",
+      "frames": 12,
+      "cellWidth": 384,
+      "cellHeight": 320,
+      "anchorX": 192,
+      "baselineY": 288,
+      "fps": 12,
+      "loop": false,
+      "scaleApplied": 0.7764
     }
   },
   "lockedScale": 0.76423,

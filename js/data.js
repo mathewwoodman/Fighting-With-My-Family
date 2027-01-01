@@ -441,6 +441,72 @@ export const COMMON_MOVES = {
     spark: 'heavy',
     sound: 'throw',
   },
+  // --- Smash V2 Universal Normals & Full 5-Air Kit (gracefully fall back to legacy sheets on un-rebuilt fighters) ---
+  jabCombo: {
+    anim: 'jabCombo', fallbackAnim: 'lightPunch', type: 'attack', height: 'mid',
+    startup: 4, active: 10, recovery: 10, damage: 52, chip: 5,
+    hitstun: 18, blockstun: 10, hitstop: 4, pushback: 18, knockback: 230, meterGain: 7, guardDmg: 8,
+    canCancelInto: ['sideTilt', 'upTilt', 'downTilt', 'special1', 'special2', 'specialUp', 'specialDown', 'super'],
+    hitbox: { x: 36, y: -255, w: 132, h: 90 }, spark: 'light', sound: 'punchLight',
+  },
+  dashAttack: {
+    anim: 'dashAttack', fallbackAnim: 'heavyKick', type: 'attack', height: 'mid',
+    startup: 6, active: 10, recovery: 16, lungeX: 360, damage: 88, chip: 10,
+    hitstun: 26, blockstun: 13, hitstop: 6, pushback: 28, knockback: 380, launchY: -360, meterGain: 10, guardDmg: 14,
+    canCancelInto: ['special1', 'special2', 'specialUp', 'super'],
+    hitbox: { x: 26, y: -220, w: 160, h: 120 }, spark: 'heavy', sound: 'kickHeavy',
+  },
+  sideTilt: {
+    anim: 'sideTilt', fallbackAnim: 'lightKick', type: 'attack', height: 'mid',
+    startup: 6, active: 7, recovery: 11, damage: 72, chip: 8,
+    hitstun: 21, blockstun: 12, hitstop: 5, pushback: 24, knockback: 310, meterGain: 8, guardDmg: 11,
+    canCancelInto: ['special1', 'special2', 'specialUp', 'specialDown', 'super'],
+    hitbox: { x: 40, y: -225, w: 162, h: 96 }, spark: 'light', sound: 'kickLight',
+  },
+  upTilt: {
+    anim: 'upTilt', fallbackAnim: 'heavyPunch', type: 'attack', height: 'mid',
+    startup: 5, active: 8, recovery: 12, damage: 68, chip: 7,
+    hitstun: 28, blockstun: 11, hitstop: 5, pushback: 12, knockback: 110, launchY: -620, meterGain: 8, guardDmg: 10,
+    canCancelInto: ['specialUp', 'super'],
+    hitbox: { x: 10, y: -320, w: 150, h: 210 }, spark: 'light', sound: 'punchHeavy',
+  },
+  downTilt: {
+    anim: 'downTilt', fallbackAnim: 'crouchKick', type: 'attack', height: 'low', crouching: true,
+    startup: 5, active: 6, recovery: 10, damage: 56, chip: 6,
+    hitstun: 24, blockstun: 10, hitstop: 4, pushback: 14, knockback: 130, launchY: -470, tripTarget: true, meterGain: 7, guardDmg: 9,
+    canCancelInto: ['sideTilt', 'upTilt', 'special1', 'special2', 'specialUp', 'super'],
+    hitbox: { x: 30, y: -115, w: 156, h: 96 }, spark: 'light', sound: 'sweep',
+  },
+  neutralAir: {
+    anim: 'neutralAir', fallbackAnim: 'airPunch', type: 'airAttack', height: 'mid',
+    startup: 4, active: 14, recovery: 9, damage: 64, chip: 7,
+    hitstun: 20, blockstun: 11, hitstop: 5, pushback: 20, knockback: 260, launchY: -310, meterGain: 8, guardDmg: 10,
+    canCancelInto: [], hitbox: { x: -45, y: -235, w: 195, h: 165 }, spark: 'light', sound: 'kickLight',
+  },
+  forwardAir: {
+    anim: 'forwardAir', fallbackAnim: 'airKickForward', type: 'airAttack', height: 'high',
+    startup: 6, active: 14, recovery: 10, damage: 82, chip: 9,
+    hitstun: 23, blockstun: 14, hitstop: 6, pushback: 26, knockback: 340, launchY: -330, meterGain: 9, guardDmg: 13,
+    canCancelInto: [], hitbox: { x: 20, y: -220, w: 148, h: 130 }, spark: 'heavy', sound: 'kickHeavy',
+  },
+  backAir: {
+    anim: 'backAir', fallbackAnim: 'airKickBack', type: 'airAttack', height: 'high',
+    startup: 7, active: 12, recovery: 10, damage: 92, chip: 11,
+    hitstun: 25, blockstun: 14, hitstop: 7, pushback: 32, knockback: 420, launchY: -340, meterGain: 10, guardDmg: 15,
+    canCancelInto: [], hitbox: { x: 10, y: -220, w: 148, h: 118 }, spark: 'heavy', sound: 'kickHeavy',
+  },
+  upAir: {
+    anim: 'upAir', fallbackAnim: 'airPunch', type: 'airAttack', height: 'mid',
+    startup: 5, active: 12, recovery: 9, damage: 72, chip: 8,
+    hitstun: 27, blockstun: 12, hitstop: 6, pushback: 10, knockback: 120, launchY: -590, meterGain: 9, guardDmg: 11,
+    canCancelInto: [], hitbox: { x: -18, y: -325, w: 148, h: 165 }, spark: 'heavy', sound: 'kickLight',
+  },
+  downAir: {
+    anim: 'downAir', fallbackAnim: 'airKickForward', type: 'airAttack', height: 'high', meteorSpike: true,
+    startup: 8, active: 12, recovery: 12, damage: 96, chip: 11,
+    hitstun: 32, blockstun: 14, hitstop: 8, pushback: 18, knockback: 180, launchY: 760, meterGain: 11, guardDmg: 16,
+    canCancelInto: [], hitbox: { x: -12, y: -150, w: 140, h: 165 }, spark: 'heavy', sound: 'knockdownSlam',
+  },
 };
 
 export const FIGHTERS = [
@@ -459,7 +525,7 @@ export const FIGHTERS = [
     jumpSpeedX: 330,
     stats: { power: 8, speed: 7, range: 9, defense: 7 },
     portraitSrc: 'assets/fighters/mat/portrait.png',
-    manifestSrc: 'assets/fighters/mat/manifest.json',
+    manifestSrc: 'assets/fighters/mat_v2/manifest.json',
     homeStage: 'dunham_croft',
     victoryQuotes: [
       '"Mind the floral shirt, I ironed it for once."',
@@ -541,9 +607,9 @@ export const FIGHTERS = [
       super: {
         id: 'duelOfFates',
         name: 'DUEL OF THE FATES',
-        anim: 'super_1',
-        superSequence: ['super_1', 'super_2', 'super_3', 'super_2', 'super_3', 'super_4'],
-        superSeqSplits: [0, 22, 54, 88, 118, 152, 180],
+        anim: 'super_v2_1',
+        superSequence: ['super_v2_1', 'super_v2_2', 'super_v2_3', 'super_v2_4'],
+        superSeqSplits: [0, 42, 86, 134, 180],
         type: 'multiSuper',
         superKind: 'duelOfFates',
         height: 'mid',
@@ -599,17 +665,17 @@ export const FIGHTERS = [
     jumpSpeedX: 355,
     stats: { power: 7, speed: 9, range: 8, defense: 7 },
     portraitSrc: 'assets/fighters/britt/portrait.png',
-    manifestSrc: 'assets/fighters/britt/manifest.json',
+    manifestSrc: 'assets/fighters/britt_v2/manifest.json',
     homeStage: 'princess_cays',
     victoryQuotes: [
       '"Hold still a sec — that one\'s going in the family chat."',
       '"I win the last cuppa. Rules are rules."',
       '"Not bad between album eras, eh?"',
-      '"Anchors away, who\'s up for another go?"',
+      '"Gold record spun, who\'s up for another go?"',
     ],
     moveList: [
-      { name: 'Anchor Toss', input: 'S1 / QCB+P', desc: 'Swings out a heavy steel boomerang anchor' },
-      { name: 'Camera Flash', input: 'S2 / QCF+P', desc: 'Quick close-up flash that leaves foes blinking' },
+      { name: 'Vinyl Boomerang', input: '5S (Neutral)', desc: 'Spins out a gold vinyl record that zips back to her hand' },
+      { name: 'Camera Flash', input: '6S/4S (Side)', desc: 'Quick close-up flash that leaves foes blinking' },
       { name: 'The Eras Encore', input: 'SUPER (100%)', desc: 'Full stadium setlist ending in a guitar smash' },
       { name: 'Dash / Evade', input: 'Tap Fwd / Back x2', desc: 'Quick forward step and backdash' },
       { name: 'Low Sweep', input: 'Down + Kick', desc: 'Sliding sweep into a knockdown' },
@@ -617,9 +683,10 @@ export const FIGHTERS = [
     ],
     moves: {
       special1: {
-        id: 'anchorToss',
-        name: 'ANCHOR TOSS',
-        anim: 'special1',
+        id: 'vinylBoomerang',
+        name: 'VINYL BOOMERANG',
+        anim: 'specialNeutral',
+        fallbackAnim: 'special1',
         type: 'projectile',
         startup: 18,
         active: 8,
@@ -628,8 +695,8 @@ export const FIGHTERS = [
         meterGain: 14,
         sound: 'anchor',
         projectile: {
-          name: 'ANCHOR TOSS',
-          kind: 'anchor',
+          name: 'VINYL BOOMERANG',
+          kind: 'vinyl',
           startup: 18,
           active: 8,
           recovery: 38,
@@ -688,8 +755,8 @@ export const FIGHTERS = [
       super: {
         id: 'erasEncore',
         name: 'THE ERAS ENCORE',
-        anim: 'super_1',
-        superSequence: ['super_1', 'super_2', 'super_3', 'super_4'],
+        anim: 'super_v2_1',
+        superSequence: ['super_v2_1', 'super_v2_2', 'super_v2_3', 'super_v2_4'],
         superSeqSplits: [0, 28, 86, 144, 186],
         type: 'multiSuper',
         superKind: 'erasEncore',
@@ -2698,12 +2765,12 @@ const PHASE3_KITS = {
       down: { id: 'karmaSweep',   name: 'KARMA SWEEP',       color: '#c084fc', extraKb: 220, flashSpark: true },
     },
     moveList: [
-      { name: 'Anchor Toss', input: '5S (Neutral)', desc: 'Steel anchor that sails out and loops back' },
-      { name: 'Camera Flash', input: '6S/4S (Side)', desc: 'Short-range flash that stuns for follow-ups' },
-      { name: 'Ribbon Rising Spin', input: '8S (Up)', desc: 'Rising spin anti-air with a slight hop back' },
+      { name: 'Vinyl Boomerang', input: '5S (Neutral)', desc: 'Gold vinyl record that zips out and loops back to her hand' },
+      { name: 'Camera Flash', input: '6S/4S (Side)', desc: 'Quick flash (floats mid-air!) that leaves foes dizzy' },
+      { name: 'Glitter Scarf Twirl', input: '8S (Up)', desc: 'Sweeping retreat tornado pulling her up and safely back' },
       { name: 'Shake It Off', input: '2S (Down)', desc: 'Shrugs off a hit and answers with an Eras counter' },
-      { name: 'The Eras Encore', input: 'SUPER (100%)', desc: 'Stadium spotlight setlist and encore shockwave' },
-      { name: 'Bear Hug Toss', input: 'Close + Grab', desc: 'Spinning hug throw behind you' },
+      { name: 'The Eras Encore', input: 'SUPER (100%)', desc: 'Stadium spotlight setlist and guitar smash finisher' },
+      { name: 'Bear Hug Toss', input: 'Close + Grab', desc: 'Directional throw that slings foes into the vinyl return' },
     ],
   },
   robin: {
@@ -2813,7 +2880,8 @@ const PHASE3_KITS = {
       active: 4,
       recovery: 18,
       spawnFrame: 9,
-      lungeX: -220, // Crisp hop-back spacing reset as she pops the cork!
+      riseVelY: -640, // True champagne-rocket upward escape!
+      lungeX: -260, // Crisp hop-back spacing reset as she pops the cork!
       slideFriction: 0.90,
       meterGain: 12,
       sound: 'pokeball',
@@ -3178,7 +3246,7 @@ for (const f of FIGHTERS) {
   if (!k) continue;
   f.archetype = k.archetype;
   f.archetypeColor = k.archetypeColor;
-  f.doubleJump = !!k.doubleJump;
+  f.doubleJump = true; // Universal Smash V2 double jump (Robin keeps fastest agile hop!)
   f.airDash = !!k.airDash;
   f.neutralSpecial = k.neutralSpecial;
   f.sideSpecial = k.sideSpecial;
